@@ -16,7 +16,7 @@ jobs:
       AVANTI_FAKE_DRIVE: "1"
       AVANTI_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           # Match prod (the VM runs Python 3.11.2) so CI tests what actually ships.
