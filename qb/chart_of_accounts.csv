@@ -1,0 +1,25 @@
+Number,Type,Name,CRM_Mapping
+1005,Bank,Chase Business Checking (last 4),
+1010,Bank,Chase CD,
+1100,Accounts Receivable,Accounts Receivable,
+1200,Other Current Asset,Undeposited Funds,
+1300,Other Current Asset,Officer Advance (officer name),"audit-sensitive, see FINANCIAL_HISTORY"
+2000,Accounts Payable,Accounts Payable,
+3050,Equity,Retained Earnings,
+3100,Equity,Unrestricted Net Assets,class: Unrestricted
+3200,Equity,Net Assets w/ Donor Restrictions,class: Restricted
+4010,Income,Foundation & Institutional Grants,"tag=Institution, acct.type!=Corporate"
+4020,Income,Individual Contributions,"tag=Individual, direct"
+4030,Income,Corporate Contributions,acct.type=Corporate
+4040,Income,Online Giving (Benevity/Stripe/Crowdrise),tag=Individual + online platform
+4050,Income,Matching Gifts (Workplace),tag=Workplace-Match
+4060,Income,In-Kind Contributions,legacy 12000
+4900,Income,Other Income,tag=Revenue (YouTube/interest) - not in giving ledger
+4910,Income,Interest Income,Chase CD
+5005,Expense,Personnel: Salaries & Wages,
+6005,Expense,Program: Grants Disbursed,to AF India / Dasra / Udhyam
+7005,Expense,Professional Fees: Accounting,
+7010,Expense,Professional Fees: Legal,
+8000,Expense,Travel,
+9000,Expense,Operations (Rent/Office/Subscriptions),
+9065,Expense,Bank & Merchant Fees,Benevity/Stripe fee adjustments (Reconciliation rows)

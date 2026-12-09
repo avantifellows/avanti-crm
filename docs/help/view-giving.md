@@ -1,0 +1,388 @@
+# Giving (the dashboard)
+
+The home screen — your money at a glance, for one entity (AF India or AF USA) and one fiscal year
+at a time. It answers three questions fast: *who are we chasing?*, *what's likely to come in?*,
+and *what's already committed?*
+
+![The Giving dashboard](img/dashboard.png)
+
+## The three tiles
+
+Click a tile to list what is behind it. The page **opens on Committed** — the money already
+agreed, with what needs attention on each — and you switch to Pipeline or Cultivation from there.
+
+- **Cultivation** — the early chases being worked, before a proposal is out (*Qualified lead →
+  Concept note*), including blank-amount asks from **Mark for outreach**. Shows a **count of
+  chases**, not a money total — these usually have no amount yet. This is where a funder you've
+  just started pursuing (e.g. a fresh *Qualified lead* grant) shows up.
+- **Pipeline (weighted)** — open asks with a live proposal out (*Sent* / *Final stages*), each
+  counted at its stage's probability of landing. So a proposal that's *Sent* counts more than one
+  at *Concept note*. The small **raw** figure beneath is the unweighted sum (every open ask at face
+  value). The gap between weighted and raw tells you how *early* your pipeline is.
+- **Committed** — money approved or signed for the selected year (organisations + individuals),
+  counted at 100%. This **includes organisation gifts that have no grant record** — a foundation or
+  company that simply *gave* (e.g. a DAF gift like WAM's $50K) counts toward the Committed total and
+  appears in an **"Organisations that gave — no grant record"** table when you drill in. No
+  double-count: an organisation that already has a grant stays in the grants section only.
+  Below it, **Money on its way** lists gifts that aren't in the bank yet (a cheque not deposited,
+  a bank transfer clearing). They are in no total until they land.
+  *(We say "organisations" here, not "institutions", to keep it distinct from the **Institutions**
+  page in the left nav.)*
+
+The three tiles mirror the funnel: **Cultivation → Pipeline → Committed**. Advance an ask's status
+and it moves rightward on its own (see [the pipeline](page:pipeline)).
+
+> **Example.** "Pipeline (weighted) ₹1.49Cr · raw ₹2.45Cr" means you have ₹2.45Cr of open asks,
+> but risk-adjusted they're worth ~₹1.49Cr. A big gap = lots of early-stage asks; close it by
+> advancing or closing them.
+
+## How to use it
+
+1. **Switch entity** — the **AF India / AF USA** toggle (top right). AF India books on the fiscal
+   year (Apr–Mar); AF USA on the calendar year. The numbers and the funder list both follow.
+2. **Switch year** — the **FY** dropdown. Current year shows live pipeline + committed; pick a
+   **past** year to see what was committed then. (A past year shows **no** pipeline — pipeline is
+   forward-looking by definition.) The first option is **next year** — **FY28 (next year)** for
+   AF India, **2027 (next year)** for AF USA — for gifts already committed or asked for next year
+   (see **Next year** below).
+3. **Drill in** — click the **Cultivation**, **Pipeline**, or **Committed** tile to list the
+   funders in it. The **Organisations** table comes first, and the **Individuals** show as a
+   collapsible section directly **below** it — **collapsed** by default, with their count and total
+   on the header line; click it (or its **Show** button) to open. On a long list, the **Individuals
+   · N ↓** button just above the Organisations table opens the section and scrolls down to it. (They used to sit behind a separate
+   *Individuals* sub-tab, which meant their tags and asks went unchecked because nobody clicked
+   across; one page now shows both.) The Organisations table shows **one row per account and funder
+   type**: a funder with several grants (e.g. Example Education Fund's Mumbai and Pune grants)
+   appears **once**, with the amounts **summed** and the grant count shown — unless its grants are of
+   *different* types, in which case it gets **one row per type** (see [The Type column](#the-type-column)
+   below). Expand the **▸** row to break it out by grant and year. That **▸** drawer shows the
+   account's grants **in the entity you're viewing** (on AF India, only its AF India grants; switch
+   to AF USA for the others), every status, with four year columns: the two years before the one
+   you're viewing, that year, and **the year after** (so FY28 shows while FY27 is current). It can
+   list more grants than the row's scoped count; that's expected. The tile counts read as *accounts*, not
+   grants. On **Committed**, below the grants there's an **"Organisations that gave — no grant
+   record"** table — foundations/companies that *gave* (e.g. a DAF gift) but have no grant record, so
+   their money still shows. Collapse the Individuals section with the caret on its header; it stays
+   collapsed as you move between tiles until you open it again.
+4. **Open a funder** — click the name to jump to its account; click anywhere else on the row
+   to open its **▸** drawer. To move several grants to a stage at once, editors press **Select**
+   in the toolbar: a checkbox appears on each row (on a multi-grant row it selects **all** of
+   that account's grants). Press **Done selecting** to hide them again.
+5. **Export to CSV** — the **⤓ CSV** button (next to Search / Filters) downloads the grants **in the
+   current view** — the entity, the fiscal year, **and the tile you're on**, narrowed by whatever
+   you've typed in Search and ticked in the filter pills. On **Committed · AF India · FY22** you get
+   `AF India FY22 committed grants.csv` with just those grants; switch to **Pipeline** and you get
+   the pipeline ones. (It used to hand you every grant in the year whichever tile you had open.)
+   It carries **institutions and individuals together** — an individual's grant used to be left
+   out unless you had clicked through to the Individuals section. Organisations in the "gave — no
+   grant record" table, and individuals who only ever *donated*, have no grant record at all, so
+   they still aren't in a grants file.
+
+   Two columns describe where a grant stands, and they answer different questions. **Status** is
+   the CRM status on the grant — *Signed*, *Qualified lead*, *Final stages of approval*.
+   **Phase** is the tile it came from — *Cultivation*, *Pipeline* or *Committed* — so it matches
+   what you were looking at when you hit export. Each row carries the **full grant
+   record** — every CRM field, including the **linked files** (Proposal, Budget, MoU, Reports, KPI,
+   Drive folder), status, funnel phase, dates, POCs, and the amount for that period — so it's a
+   complete dump you can slice in a sheet.
+
+   It also carries a **Funds available** column for **every year from the one you're viewing
+   forward** — *Funds available FY27*, *FY28*, *FY29* and so on (for AF USA: *2026*, *2027*, …).
+   Each is that year's budget **plus** what the grant carries into it — the same number the year
+   column on screen shows, so you can lay out a multi-year plan in one sheet without adding the
+   two halves up yourself. A year where a grant has **neither** is left blank rather than `0`, so
+   an empty cell means "nothing booked" and not "budgeted nothing". The raw halves
+   (`fy27_amount`, `fy27_carry`, …) are in the dump too if you want to see the split.
+
+   Each year reads as three clearly named columns — **Budgeted FY27**, **Carry forward FY27**,
+   **Funds available FY27** (for AF USA, *Budgeted 2026* and so on) — instead of the `Fy27 Amount` /
+   `Fy27 Carry` / *Amount* jumble that gave one year four money columns you couldn't tell apart.
+
+   The column headed **Budgeted FY27** is only that half — it used to read just *Amount*, which
+   made a grant living entirely off carry forward look like it had nothing. Those grants also
+   now **sort by what they actually hold**, and a past-year export **keeps** them; before, a year
+   where a grant had only carry forward dropped it from the file even though the page showed the
+   money.
+
+## Each tile has its own columns
+
+Each tile shows the columns its question needs, and nothing else:
+
+| Tile | Columns |
+|---|---|
+| **Committed** | Account · POC · Grant · Status · **FY27 funds** · **Utilised** · **Attention** |
+| **Pipeline** | Account · POC · Grant · Stage · **FY27 ask** · Likelihood · Decision · Needs |
+| **Cultivation** | Account · POC · Stage · Funder type · Needs |
+
+On Pipeline the money is labelled **ask**: it is what the open proposal asks for, not funds
+anyone holds. **Decision** is the earliest decision date across the row's grants. Health,
+Why and Flags only ever rated committed grants, so they are not on Pipeline or Cultivation at
+all (they used to be columns of dashes there). Every year label follows the year picker,
+including after 1 April, when the AF India year rolls over.
+
+## The year column is Funds available
+
+The Committed money column — **FY27 funds**, or **2026 funds** for AF USA — is the
+grant's budget for the year *plus* anything it carried in unspent from last year. Hover the
+figure for the split (`₹8.91Cr budgeted + ₹1.79Cr carry forward`). It is one number: don't add the carry to it again. How the two
+halves work, and which grant a carry forward belongs on, is in
+[Received vs Committed](page:received-vs-committed).
+
+## Next year
+
+Pick **FY28 (next year)** (AF India) or **2027 (next year)** (AF USA) at the top of the year
+dropdown to see money people have already put on next year: a pledge signed now for a centre
+that opens in 2028, the second year of a multi-year grant, a renewal ask going out for next
+year. The header reads **Giving · next year**.
+
+- It lists **only grants with money in that year** (budgeted or carried in), the same rule as a
+  past year. A grant still in cultivation with no amount for next year won't appear.
+- The tiles work as usual: **Committed** is next year's Approved + Signed money, **Pipeline** is
+  next year's open asks (Sent / Renewal due / Final stages), weighted by stage; its tile says how many
+  orgs are [renewal due](page:renewal-due). An individual who has signed a
+  grant for next year shows on the **Individuals** card with that grant's amount.
+- The money is **Funds available** for next year: its budget plus any carry forward into it.
+- Each entity keeps its own year. AF India's next year is **FY28** (Apr 2027–Mar 2028, the
+  grant's *FY28* amount). AF USA's is **2027** (Jan–Dec 2027), which AF USA grants hold in the
+  *FY27* amount field, because AF USA books calendar years. So to put a US gift on next year,
+  enter it in the grant's 2027 amount (shown as *CY27* on the grant page).
+- Only one year ahead. Later years stay on the grant page and in the CSV's **Funds available**
+  columns.
+- **⤓ CSV** works here too and names the file for the year, e.g. `AF USA 2027 committed grants.csv`.
+
+## The grant code on a row
+
+Under the grant name you'll see its **grant code** — `SAM-ONL`, `HOV-ALM`. That's the key the
+Budget app and finance join on, so you can read it straight off the row instead of opening the
+grant. A row covering several grants shows *"N grants"* instead; expand the **▸** drawer and each
+grant there carries its own code. The same code shows on an account's **Asks & Giving** tab, against
+each of its grants.
+
+## The Type column
+
+The **funder type** shows in small grey text under the account name (with FC / NFC beside
+it), and as its own column on Cultivation. It is the **funder type** — what kind of money this is:
+
+- **CSR** — an Indian company's statutory CSR spend (Section 135). A **finance** classification:
+  it feeds the budget tool's CSR flag, so it is only ever set by a person, never filled in for you.
+- **Corporate** — company money that is **not confirmed as CSR**: a foreign company (Sample Global),
+  any AF USA corporate gift, or a corporate grant finance has not yet classified.
+- **Foundation** — a grant-making foundation or trust (including a company's foundation arm).
+- **Individual** — a personal gift, even where it's recorded as a grant.
+- **Award** — a prize or competition we entered. Never assigned automatically; someone sets it.
+
+It is a **property of the funder, not of the individual grant**, so it reads the same on the
+account: the [Accounts](page:view-accounts) list has a **Funder type** column and filter, and the
+account page shows it beside the account type in the header.
+
+**Where the value comes from.** The grant's own **Type** (on the [grant page](page:view-grant-detail),
+under *Stage*) always wins. A grant created **without** one inherits its account's type —
+*Corporate → Corporate*, *Foundation → Foundation*, *Individual → Individual* — so you never have to
+set it twice. An account typed **Other**, or with no type set, implies nothing: those rows show a
+**—**, which is the nudge to set the type on the grant (or fix the account type).
+
+> **An account whose grants differ gets one row per type.** A foundation that also makes a
+> personal gift shows twice — *Foundation* and *Individual* — each row summing only its own
+> grants. The tile and tab counts still say **organisations**, counting the account once.
+
+Note that **Type** and the account's own **type** answer different questions: the account type
+(*Corporate / Foundation / Individual / Other*) is what the funder **is** and drives receipt
+classification; the funder type is what the **money** is. A Corporate account's grant reads
+**Corporate** until finance confirms it as **CSR**.
+
+## The Attention column
+
+On **Committed**, each row's last column answers *does this donor need something from me?* in
+one line:
+
+- a **dot** for the row's Health — red, amber or green (the only colour on the row);
+- the **single most serious issue**, say *Q1 overdue* or *Budget mismatch · ₹6.0L over*;
+- **+N** when there are more;
+- the account's **open needs** (tasks and follow-ups), right-aligned, e.g. *6 needs*.
+
+**Hover** the cell for the full list and the reason in words. **Expand ▸** for the detail per
+grant. Until November 2026 the row carried three columns that restated each other (Health, Why
+and Flags) and ran 200 px tall on average; the detail now lives in the drawer.
+
+The open needs arrive a moment after the rows (they are slow to count). They fill in a space
+already kept for them, so the page does not move, and an open drawer stays open.
+
+**What an issue means.** Either a document or a number is missing or late (paperwork and budget
+hygiene from the CRM and the Budget app), or it is a **concern** read by AI from the donor's own
+channel, which is marked **Donor:** (*Donor: Second tranche delayed to January*). Treat a Donor:
+item as a pointer to go and read the channel, not a CRM fact.
+
+### A worked example
+
+**Sample Logistics — CoE Chandigarh (DEX-COE)**, Signed, ₹20 L. Its Attention cell reads
+**● Quarterly Report 1 overdue +1** with a red dot; the drawer lists both:
+
+- `REPORTING` **Quarterly Report 1 overdue** — due 30 Jun, still open.
+- `REPORTING` **Quarterly Report 2 due in 7d** — due 30 Sep.
+
+A report **tied to this grant** is past due, so Health is **Red**. Nothing else is wrong with it:
+the MoU and budget are on file, and the Budget app agrees with the grant.
+
+Mark Q1 done on the grant's Reporting card and the red clears on the next load — leaving the Q2
+reminder, which makes it **Amber**.
+
+### The flags
+
+| Flag | Severity | What it means |
+|---|---|---|
+| *report* **overdue** | Red if the report is tied to this grant; Amber if it is an account-level report | An open reporting row is past its deadline |
+| *report* **due in Nd** | Amber | An open report is due within 14 days |
+| **No MoU** | Amber | Committed grant with no signed agreement linked |
+| **No budget doc** | Amber | Committed grant with no budget *document* linked |
+| **No budget** | Red | The *Budget app* has no line items under the grant's code |
+| **Budget mismatch · ₹X over** | Red | The Budget app commits *more* than the grant holds — almost always a duplicated line in the Budget app (a lump sum beside its own breakdown). Fix it there. |
+| **Under-allocated · ₹X** | Amber | The Budget app has allocated *less* than the grant holds — the money is real, part of it just has no plan yet. An allocation gap, not an error: allocate the rest in the Budget app. |
+| | | Gaps of **₹1,000 or less** either way are not flagged: below that it is rounding, not a plan to change. (It was ₹1, which flagged a ₹106 gap.) |
+| **No reporting dates** | *(drawer only)* | The grant says it reports (say, Quarterly) but nothing is scheduled |
+| **N needs** | *(no severity)* | Open tasks on the account, at the right of the Attention cell |
+
+### How fresh the Budget flags are
+
+At the right of the status line above the table, a note says how old the Budget-app numbers are:
+
+- **live pull Nh ago** is when the CRM last read the Budget app. It reads it **every night**,
+  **after every deploy**, and whenever an editor presses **↻ Refresh** on that line. **No budget**
+  is judged from this pull, so a budget someone just entered clears after a refresh. If the pull is
+  over a day and a half old, the line turns amber (⚠): the nightly read is failing.
+- **committed amounts from a hand export, N days old** is the Budget app's *Committed* figure per
+  grant, which **Budget mismatch** and **Under-allocated** are measured against. The Budget app has no feed for it yet, so it
+  changes only when someone re-exports it — **↻ does not refresh it**. A mismatch that looks wrong
+  after a Budget-app fix is usually this export being old, not the fix failing.
+
+### The reason in words, and concerns from the channel
+
+The drawer (and the Attention hover) says, in words, why a row is red or amber — leading with whatever set the colour. The
+paperwork part comes from the CRM and the Budget app ("No signed MoU on file; the Budget app
+commits ₹6.0L more than the grant holds."). The part after **From the channel:** is different
+in kind: it is the concern from the account's [AI summary](page:ai-summaries), rewritten
+nightly from the donor's notes, grants, gifts, Discord channel and email. A concern is one of five
+things: the funder is unhappy, their money is held or at risk, Avanti is delivering less than it
+committed, a promise to them is overdue, or their next tranche waits on Avanti. One about a single
+grant shows only on that grant's row; one about their giving in general shows on every committed
+grant. The same finding shows as a **Donor:** issue, with its short headline. In the drawer it sits in its own
+paragraph labelled **From the channel (AI read)**, under the paperwork reason.
+
+Treat a concern as a pointer, not a fact: it is a model's reading of the conversation, dated
+("as of …") by the latest message it rests on. It only sees channels and email the CRM already
+ingests — a problem discussed only in a programme channel or on WhatsApp will not appear. On a
+multi-grant row, the hover shows the worst grant's reason; the drawer shows every grant's.
+
+**Closing a concern.** Every live concern is also a task on [Tasks](page:view-tasks), under the
+**Concern** tab, owned by the account's FR POC. Once the team has dealt with it, mark that task
+done (or mark the item **✓ resolved** on the account's summary card): the **Donor:** flag leaves
+this page and the task leaves Tasks, and the AI cannot reopen that item. It comes back only if a
+message dated **after** you closed it raises the problem again, which is what you would want to
+see.
+
+### How Health is decided
+
+- **Red** — a report *tied to this grant* is overdue, **or** the AI read found a **serious**
+  concern (red), **or** there are paperwork problems in **two areas at once** (say, a missing MoU
+  *and* a Budget-app mismatch). An amber concern never counts toward "two areas".
+- **Amber** — problems in one area only, or an amber concern from the channel.
+- **OK** — nothing outstanding.
+- **—** — nothing on the row is committed yet, so no paperwork is owed. Only **Approved** and
+  **Signed** grants are rated; an ask still in the pipeline has no agreement by definition.
+
+A single flag in one area never turns a row red on its own, except a tied overdue report. That is
+deliberate: a rating where most rows are red tells nobody where to look.
+
+### Two things that are easy to mix up
+
+- **No budget doc** vs **No budget.** The first is a missing *document* on the grant. The second
+  means the *Budget app* has planned nothing against the grant's code. Different fixes, different
+  owners — they used to share the words "No budget" in adjacent columns.
+- **Account-level reports.** A reporting row can belong to an account without being tied to one
+  grant. It shows on *every* grant of that account, marked *account-level*, and scores **Amber** —
+  so one untied row cannot turn a whole donor red. Tie it to its grant and it scores normally.
+
+### Reading a grouped row
+
+A row covering several grants takes the **worst** Health of its grants, shows the most severe
+issue across them, and counts each distinct issue once (**No MoU ×2** in the hover when several
+grants share it). Expand the **▸** drawer for each grant's own dot and full list of issues — including
+**No reporting dates**, which is kept out of the row.
+
+One line above the table counts how many rows **need attention** (red and amber, zero counts
+left out) and how many reports are overdue, for whatever is on screen, with a link through to
+[Agreements](page:view-agreements) to fix paperwork in one place.
+
+**The ▸ drawer** shows the viewed year and the two years before it, labelled in the account's
+own year (FY for AF India, CY for AF USA). Money there is in the same short form as the rows
+(₹7.03Cr, not ₹70,290,000).
+
+A flag clears when you fix the record it points at — there is nothing to dismiss. AF USA grants are
+never given Budget-app flags. A flexible grant is **not** exempt from **No budget**: one line,
+"General Funds", is enough.
+
+## Filter and sort the list
+
+**Filter pills** next to the search box slice the drilled-in list by **any parameter a grant
+carries**. Four show all the time: **FR POC**, **Status**, **Grant type** and **Cost centre**.
+**More filters** opens a second row with the rest: Ops POC, account type, FC/NFC, currency,
+likelihood, flexibility, line-item adherence, utilisation rule, MoU status, reserves & surplus, review status, reporting frequency, comms cadence and period. Its button
+shows how many of those are in use, so a filter never hides.
+
+**Every one of them takes several values at once.** Click a pill for a searchable checkbox list with
+**Select all** / **Clear**; the pill then shows how many you've ticked. Within one pill the values
+are **OR**'d, and the pills are **AND**'d — so *Status: Approved + Signed* shows both, and adding
+*Grant type: CSR* narrows that to the CSR ones. The panel stays open while you tick, so a multi-pick
+is one visit. Each pill lists only the values that actually appear in what you're looking at, so an
+empty field never appears at all. Every value you tick becomes a **chip** you can click off one at a
+time, and **Clear all** resets the lot. **Has open needs** narrows the list to accounts with open
+tasks.
+
+**Account type vs Grant type.** Two pills, two questions: *account type* is what the organisation
+**is** (Corporate / Foundation / Other — the account's own field, as on
+[Accounts](page:view-accounts)); *grant type* is what the **money** is (CSR / Corporate /
+Foundation / Individual / Award). A Corporate account's grant reads Corporate until finance
+confirms it as CSR.
+
+- **"Show me everything Asha owns"** — the **FR POC** pill → tick *Asha Example*. The grant's
+  own POC wins; where a grant hasn't set one it falls back to the account's.
+- **"Show me every corporate ask that's still open"** — **Account type** → *Corporate*, then
+  **Status** → *Sent* + *Final stages of approval*.
+- **Cost centre** and **reporting frequency** hold a *list* on many grants ("Delhi PMU, JNV PMU"),
+  so picking one matches any grant that includes it — not only grants where it's the sole value.
+- Search covers the funder, grant name, status, **grant code**, **POC** and cost centre.
+
+**POC** is a column on every table, and in the **▸** drawer. **Click any column header
+to sort** — POC included, so you can group a list by owner and read down it.
+
+> **Note.** Individuals and organisations-that-gave-without-a-grant carry only three of these
+> parameters — **FR POC**, **account type** and **grant type** — and those three do filter them.
+> Pick one that only exists on a grant (say cost centre) and those two tables go empty on purpose —
+> there are no individuals in a cost centre — rather than quietly ignoring your filter.
+
+## Renewals due, and lapsed donors
+
+On **Pipeline**, the Individuals section lists **renewals due**: donors whose target ask falls in
+this year, or who hold an open grant. A donor who has **already given this year** is on
+**Committed** instead, never on both, and an ask marked **given** or **skipped** is not a renewal
+due. A donor who last gave **more than three years** before the
+viewed year is **lapsed**: hidden, and left out of the Pipeline tile, unless you press
+**Show N lapsed** at the top of the section. (It listed 90 renewals for AF India, many last heard
+from in 2011.) A donor who has never given is a first ask, not lapsed, and always shows.
+
+## When to use it
+
+- Start of day, to see where the quarter stands.
+- Before a forecast conversation — the weighted number is the honest one to quote.
+- To spot stalls: a large raw-vs-weighted gap means asks are sitting early; go advance them.
+
+## Watch out
+
+- The numbers are only as good as each ask's **status**. If a proposal really went out, set it to
+  *Sent* — otherwise it's under-counted. See [the pipeline](page:pipeline).
+- Entity matters: an AF USA donor won't show under AF India. Check the toggle if a funder seems
+  missing.
+
+## Related
+
+- [The pipeline & funnel](page:pipeline) — what "weighted" and the stages mean.
+- [Accounts](page:view-accounts) — the full funder list with filters.

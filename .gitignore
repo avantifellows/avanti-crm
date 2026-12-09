@@ -1,0 +1,149 @@
+# Secrets — never commit
+.env
+credentials.json
+token.json
+client_secret_*.json
+service_account.json
+zoho_credentials.json
+zoho_token.json
+zoho_token_*.json
+
+# Python
+.venv/
+venv
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Compiled Tailwind CSS — built at deploy by scripts/build_css.sh, never committed.
+apps_script/tailwind.build.css
+
+# Local data outputs (lives in GCS in cloud deployment)
+data/
+dossiers/
+logs/
+*.parquet
+*.csv
+PORTFOLIO_SUMMARY.md
+new_donors_candidates.csv
+new_contacts_candidates.csv
+
+# Generated CRM editing artifacts
+crm_workbook.xlsx
+*.sqlite
+node_modules/
+
+# OS
+.DS_Store
+
+# Claude Code local state (the shared settings.json is committed)
+.claude/*
+!.claude/settings.json
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/crm-cloud-deploy/
+
+# Cloudflare wrangler build cache
+cloudflare/.wrangler/
+
+# Raw bank statements + tax filings — donor PII, never commit.
+# Authoritative copies live in GCS (NOT Dropbox — that half of the old comment was
+# never true). Statements → gs://.../bank_statements/{chase,boa}/; tax returns and the
+# aggregator raw reports → gs://.../local-state/. See the internal LOCAL-STATE-MAP doc.
+Avanti Fellows - BoA Statements/
+Chase Statements/
+AF USA Tax Returns & Annual Filings/
+Benevity USA Reports/
+Benevity India/
+Bonterra/
+
+# Source CSVs (donor data — keep out of repo)
+FY*budget*.csv
+Master_Contact_List*.csv
+team_emails.txt
+web_oauth_client.json
+notion_config.json
+tokens/
+schema_fingerprints.json
+pipeline_alerts.jsonl
+
+# Operational state with donor PII — authoritative copy lives in GCS (gcs_sync)
+donor_links.json
+prospects.json
+channel_links.json
+ignore_list.json
+todo_dismissals.json
+
+# One-off reorg / VM migration scripts + their state (superseded by webdb
+# _migrate_* funcs; the JSONs carry donor/grant data — keep out of the repo)
+reorg/vm_*.py
+reorg/_*.json
+reorg/*.pdf
+reorg/build_receipt_policy_pdf.py
+
+# Drive-audit working docs (planning artifacts, not shipped code)
+drive-audit/
+
+# Ad-hoc one-off scripts
+pull_board_minutes.py
+
+# Drive refile (refile.py) runtime state — regenerable; changelogs are local audit
+reorg/_*_done.txt
+reorg/cleanup_logs/
+reorg/CHANGELOG_*.csv
+reorg/manifests/*/CHANGELOG_*.csv
+docs/help/help_embeddings.json
+qb/gl/
+.mcp.json
+data/sources/receipt_links.json
+
+# Board Chair signature (sensitive — fetched from GCS at runtime)
+assets/
+
+# sqlite WAL sidecars (the .sqlite files themselves are ignored above)
+*.sqlite-wal
+*.sqlite-shm
+
+# Mailchimp import-undo restore dumps (member payloads = PII, >1MB). Never commit.
+mailchimp_import_undo_restore*.json
+
+# Mailchimp import candidate CSVs (contact PII). Never commit.
+mailchimp_import_ready.csv
+mailchimp_import_pending.csv
+
+# CRM contact cleanup dry-run report (PII). Never commit.
+crm_contact_cleanup.csv
+mailchimp_import_enriched.csv
+
+# One-off analyses + plans kept as working notes at the repo root. Donor/grant
+# amounts, and superseded the moment the work lands — backed up to
+# gs://.../local-state/root-artifacts/. See the internal LOCAL-STATE-MAP doc.
+bot.md
+donor-grant-retag-errors.md
+donor-grant-tagging-issues.md
+# budget-app Committed export: names individual donors against amounts -> lives on the VM
+# at /data/budget_exports/, never in git (budget_api.ALLOC_CSV_PATH)
+data/sources/grant_allocations_monthly_*.csv
+budget_exports/
+
+# Budget-app projection dump: per-person staff cost (names, AF IDs, annual INR). Never in git.
+# The live API (budget_api.PROJECTION_PATH) is the source; a backup copy is in
+# gs://avantifellows-avanti-crm/local-state/data-sources/.
+data/sources/budget_projection_*.csv
+
+# Scrubbed from the tree 2026-12 (PII / donor / finance data). Real copies live in GCS:
+#   gs://avantifellows-avanti-crm/qb/sources/, data/sources/, local-state/repo-scrub-2026-12/
+trips/
+qb/sources/
+data/sources/cost_centre_budgets_*.csv
+data/sources/receipt_backfill.json
+reorg/_*.log
+reorg/_*.tsv
+reorg/_run_*.sh
+reorg/donor_roots.json
+
+# The backlog lives in the Claude Code shared drive (avanti-crm-backlog/), never in this public repo.
+Next steps*.md
+
+# Help-page screenshots show real data: they live in the deployment bucket (private_assets.py)
+docs/help/img/

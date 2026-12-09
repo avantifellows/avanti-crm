@@ -1,0 +1,45 @@
+# Avanti CRM — canonical VM crontab (source of truth; tracked in git).
+# Install/refresh on the VM with:  vm/cron/install_crontab.sh
+# All times UTC (IST = UTC + 5:30). Cron runs the three CHAINS in chains/; each chain
+# runs single-purpose task scripts (tasks/) in dependency order. Staggered so no two
+# heavy runs overlap on the shared VM (e2-medium, 4 GB since 2026-11-21). Each logs to /opt/avanti-crm/logs/<name>.log.
+
+# 01:00, 07:00, 13:00, 19:00 — money: bank_pull → razorpay_pull → stripe_pull → reconcile → receipts_autogen → fidelity_pull (6-hourly).
+# 6-hourly, not 12, because the bank feed is the CRM's slowest input: a Chase line that
+# Stripe has fetched should not wait half a day for the next run.
+0 1,7,13,19 * * * /opt/avanti-crm/vm/cron/chains/money.sh >> /opt/avanti-crm/logs/money.log 2>&1
+
+# 01:30 & 13:30 — checks: checks_archive → checks_enrich (after money, so gifts exist).
+30 1,13 * * * /opt/avanti-crm/vm/cron/chains/checks.sh >> /opt/avanti-crm/logs/checks.log 2>&1
+
+# 21:30 (03:00 IST) — nightly: pipeline → promote/file/detect comms → AI summaries → backup.
+# Was 02:00 (07:30 IST): with the web server's own daily job at the same hour it ran past
+# 09:30 IST and stalled the app for the India team's morning (Nov 2026). It takes ~2h, so it
+# ends ~23:30, before the web job (05:30 IST = 00:00) and the 01:00 money run.
+30 21 * * * /opt/avanti-crm/vm/cron/chains/nightly.sh >> /opt/avanti-crm/logs/pipeline.log 2>&1
+
+# :45 hourly — Donor Files: add new Drive files under donor folders (insert-only, capped, cheap when idle).
+45 * * * * /opt/avanti-crm/vm/cron/tasks/donor_files_sync.sh >> /opt/avanti-crm/logs/donor_files_sync.log 2>&1
+
+# 03:15, 05:15, 08:15, 12:15 — budget Committed export: load /data/budget_exports/ if it changed.
+# The Mac task drops it once a morning (08:06 IST = 02:36 UTC); the later runs catch a late
+# upload. One md5 and no write when unchanged. Was hourly (24 runs, three Python processes
+# each, for one file a day). Stopgap until the budget app's API has it.
+15 3,5,8,12 * * * /opt/avanti-crm/vm/cron/tasks/committed_pickup.sh >> /opt/avanti-crm/logs/committed_pickup.log 2>&1
+
+# :40 hourly — Google Contacts: pull each connected user's address book into their private CRM
+# book (incremental after the first run; read-only against Google). Was :35, the same minute as
+# google_tasks_sync, so two heavy Python starts landed together every hour.
+40 * * * * /opt/avanti-crm/vm/cron/tasks/google_contacts_sync.sh >> /opt/avanti-crm/logs/google_contacts_sync.log 2>&1
+
+# Every 15 min (:05/:20/:35/:50) — Google Tasks: opted-in users' open CRM tasks → their "Avanti CRM"
+# task list; a task ticked off in Google is marked Done in the CRM. No write when nothing changed.
+5,20,35,50 * * * * /opt/avanti-crm/vm/cron/tasks/google_tasks_sync.sh >> /opt/avanti-crm/logs/google_tasks_sync.log 2>&1
+
+# Sun 04:00 (09:30 IST) — Student stories roster: warehouse → GCS snapshot the story matching reads.
+0 4 * * 0 /opt/avanti-crm/vm/cron/tasks/student_roster.sh >> /opt/avanti-crm/logs/student_roster.log 2>&1
+
+# 02:30 — connector health: probe every external feed, email the admin only if one is failing
+# (after the 01:00 money pull, so bank-feed freshness reflects the morning run). 08:00 IST.
+*/10 * * * * /opt/avanti-crm/vm/cron/tasks/summaries_refresh.sh >> /opt/avanti-crm/logs/summaries_refresh.log 2>&1
+30 2 * * * /opt/avanti-crm/vm/cron/tasks/connector_health.sh >> /opt/avanti-crm/logs/connector_health.log 2>&1

@@ -1,0 +1,14 @@
+# Review gate on the files that cause incidents (git-review O1.3).
+# Only these high-risk paths require a review; everything else self-merges.
+# GitHub matches the LAST matching pattern, so the catch-all must come first.
+
+*                       @asaxena
+
+# High-risk: DB layer, auth, deploy, VM/prod config → require @pritamps review.
+/webdb.py               @pritamps
+/datastore.py           @pritamps
+/server.py              @pritamps
+/deploy.sh              @pritamps
+/deploy-staging.sh      @pritamps
+/vm/                    @pritamps
+/litestream.yml         @pritamps

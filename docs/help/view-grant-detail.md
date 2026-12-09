@@ -1,0 +1,119 @@
+# The grant page
+
+One ask, in full — proposal, budget, money by year, term, links, and status. This is where a grant
+is worked through its life, and almost everything edits inline.
+
+![A grant detail page](img/grant-detail.png)
+
+## Finding your way around the page
+
+- **Jump chips.** Under the header is a row of chips, one per card: Funds, Budget by year, Line
+  items, Projection, Documents (with how many links are filled), MoU summary, Notes, AI read, Comms
+  plan, Reporting and Meetings (with counts). Click one to jump to that card. The row stays at the
+  top as you scroll. On a narrow screen a **Details & people** chip jumps to the Stage / Term /
+  Classification / People cards, which sit below the others there.
+- **Collapsible cards.** Click a card's title to collapse it to one line; click the line to open it
+  again. **Line items**, **Projection** and the **AI read** start collapsed because they are long
+  and read-only here. Your choices are remembered on this computer and apply to every grant.
+  **Expand all** / **Collapse all** sit at the end of the chips.
+- **Actions keep your place.** Marking a report done, reopening or deleting one, saving the
+  reporting or meeting form, or marking a meeting held or missed refreshes the page without
+  jumping back to the top.
+- **The right-hand column scrolls on its own.** Stage, Term, Key dates, Classification and People
+  stay beside you as you scroll; if they don't all fit on screen, scroll inside that column.
+
+## What a grant carries
+
+- **Status** — the pipeline stage: Qualified lead → Outreach made → In conversation → Concept
+  note → Sent → Final stages of approval → Approved / Signed, plus Grant Complete / Ended,
+  Rejected and On hold.
+  This single field drives the account's funnel position and the weighted pipeline.
+- **Grant code** — a short, human-readable key (e.g. `SMC-ALM`) the budget tool matches on. Required
+  when the grant is created, **unique** among live grants, and editable inline under Classification.
+  (The internal id in the URL never changes, so renaming the code is safe.) A committed grant with no
+  budget behind its code gets a banner on this page. See [Grant codes](page:grant-codes).
+- **Amounts per year** (`fy26_amount`, `fy27_amount`, …) — what's booked in each year. **What that
+  year MEANS depends on the entity:** AF India books on the fiscal year (`fy27` = FY 2026-27), AF
+  USA on the **calendar** year (`fy26` = CY 2026). The column labels follow the grant's entity
+  everywhere now — a table holding both entities says *FY/CY* rather than picking a side.
+- **Term dates**, **entity** (AF India / AF USA), **currency**, **FC/NFC**. An AF USA grant is always in **USD**: the CRM refuses INR on one, because AF USA totals are dollar totals and a rupee amount would be read as dollars.
+- **Cost centres** — the budget line items this grant funds (drives
+  [Cost Centres](page:view-cost-centres)).
+- **Line-item adherence** — does the donor hold us to **each line item** of the budget (**Yes**),
+  or only to the overall total (**No**)? Some donors (Example Bank, at least until last year) require
+  spend to match every line; others accept movement between lines. The FR owner sets it under
+  Classification from the MoU or the donor's terms. Blank means **not set yet**, not No. It goes
+  to the Budget app with the grant, so finance knows where spend can move — mostly non-personnel and
+  shared costs, which are allocated across grants.
+- **Utilisation rule** — must the grant be spent **in full** within its period (**Full utilisation**),
+  or may unspent money roll forward (**Carry forward allowed**)? Underspending is only acceptable
+  on a carry-forward grant; **overspending the total is never allowed** on any grant. Set it with
+  Line-item adherence, from the donor's terms. It uses the Budget app's own wording, so both tools
+  say the same thing.
+- **MoU status** (Attached / Draft / WIP / No MoU) on the MoU summary card, and **Utilised** with
+  its **as of** date on the Funds card, shown as a percentage of that year's funds available. See
+  [MoU status and utilised amount](page:mou-status-and-utilised).
+- **Owners** — **Ops POC**, set here. The **FR POC** is shown but not editable on a grant:
+  a grant's fundraising owner is its **account's** owner, so there is one owner per donor
+  relationship and it cannot drift. Click it to open the account and change it there.
+- **Document links** — proposal, budget, MoU, KPI, reports — and the Drive folder.
+- **Reporting** — the obligations (cadence, deadlines) the funder expects.
+- **Meetings** — scheduled/held update meetings.
+- **Line-item budget** — a card showing this grant's own budget **line by line**, straight from the
+  Budget app: for each line, what the donor **committed**, what the budget app has **allocated** to
+  it, and what its current **projection** expects to spend — plus each line's monthly profile
+  (Apr→Mar) as a small bar strip. Two gaps are called out in words when they appear: committed money
+  the budget hasn't allocated, and committed money with **no month against it** (the annual figure
+  exceeds the 12-month split). If the Budget app has no rows under this grant's code, the card says
+  so — that means nobody has planned how the money is spent, and it is usually either a grant missing
+  from the Budget app or a **grant code that doesn't match** between the two systems.
+  The **allocated** and **projection** columns refresh from the Budget app every night; the
+  **committed** column is what the donor promised per line, which the Budget app does not yet
+  publish, so it is loaded from an export by hand — the card's footer says the date of each.
+  This is the **Budget app's** view of the grant's budget. The **Budgets** page shows the FR team's
+  *Consolidated Budgets* sheet instead, and the two do not always agree — where they differ, neither
+  is silently preferred. Amounts are edited in the Budget app.
+- **Budget-Dashboard projection** — a card showing how this grant's money is projected to be spent,
+  from the Budget Dashboard's cost-centre export: the allocation **by expense head** (one of 24
+  canonical heads) and **by cost centre**, plus reconciliation flags where the projection disagrees
+  with this grant's cost-centre tag (the CRM tag is the source of truth). See the reconciliation
+  section on the [Budgets](page:view-budgets) page.
+
+All of these — doc links, reporting cadence + dates, cost centre, FY26/27 amounts — are edited here
+in the CRM (the grant page is the source of truth). Reporting deadlines are added on the grant too.
+
+## How to use it
+
+1. **Edit inline** — click any value to change it: status, amounts, dates, links, cost centres.
+   It saves immediately.
+2. **Advance the stage** — change **status** as the ask progresses; the funnel and forecast update
+   automatically. *(Set it to Sent the day the proposal actually goes out — that's what moves it
+   into the weighted pipeline.)*
+3. **Tag cost centres** — open the picker and add the real budget centres it funds; see
+   [tag cost centres](page:how-tag-cost-centres).
+4. **Reporting** — add reporting deadlines in the **Reporting timeline** card; each becomes a task
+   two weeks before it's due. The sheet's cadence (e.g. *Quarterly*) shows here, and explicit report
+   dates from the sheet appear as deadlines automatically. **Reporting is edited here on the grant**
+   — the account page shows a read-only roll-up across all its grants.
+5. **Send a meeting invite** — **📅 Send invite** (Update meetings card) emails the ops + FR POC a
+   calendar invitation. See [Calendar invites](page:calendar-invites).
+6. **Mark Rejected** — set status Rejected and record the reason; the account can then be
+   re-cultivated.
+
+## When to use it
+
+- After a proposal goes out / a decision lands — update status + amounts the same day.
+- When finance asks "what does this funder cover?" — check/fix the cost-centre tags.
+
+## Watch out
+
+- A grant links to its account **by name** — don't rename the funder on the account without
+  reason, or the grant can come unlinked.
+- Tagging a cost centre that isn't a real budget line shows up as **Unmatched** in Cost Centres
+  and won't count — always pick from the picker.
+
+## Related
+
+- [Cost Centres](page:view-cost-centres) · [The account page](page:view-account-detail) ·
+  [The pipeline & funnel](page:pipeline)
+- [Calendar invites](page:calendar-invites)

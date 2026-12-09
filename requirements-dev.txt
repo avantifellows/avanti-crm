@@ -1,0 +1,20 @@
+# Local development only — NOT installed on the VM.
+#
+# `deploy.sh` installs `requirements.lock` and nothing else, so anything listed here
+# stays off prod. That is the point: between them these two pull ~26 transitive
+# packages (mcp, rich, typer, opentelemetry-api, PyJWT, jsonschema, sse-starlette …)
+# and would bump `idna` on a memory-capped box, to run tests the VM never runs and an
+# MCP server only a laptop talks to.
+#
+# Full local setup after a fresh clone:
+#   python3 -m venv venv
+#   ./venv/bin/pip install -r requirements.lock -r requirements-dev.txt
+#
+# CI installs pytest + pytest-xdist itself (.github/workflows/test.yml) and does not read this file.
+
+# the test suite (pytest-xdist: `-n 4` runs it across cores — see tests/README.md)
+pytest>=8
+pytest-xdist>=3.6
+
+# the local SQLite MCP server that .mcp.json points Claude at
+mcp-server-sqlite>=2025.4.25

@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    env:
+      AVANTI_DATASTORE: sqlite
+      # Match how the suite is meant to run: offline fakes, non-prod env (so the
+      # prod fail-closed secret assertion is a no-op and no test hits the network).
+      AVANTI_FAKE_LLM: "1"
+      AVANTI_FAKE_DRIVE: "1"
+      AVANTI_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # Match prod (the VM runs Python 3.11.2) so CI tests what actually ships.
+          python-version: "3.11"
+      - name: Install deps
+        run: |
+          python -m pip install -U pip
+          # Install the LOCK — the exact set prod ships (requirements.lock), so CI
+          # tests what runs in prod. requirements.txt is loose and was missing
+          # pdfplumber/pgeocode, so the bank-import modules went untested in green CI.
+          pip install -r requirements.lock
+          pip install pytest pytest-xdist
+      - name: Import-smoke the bank/geo modules
+        # These lazily import pdfplumber/pgeocode inside functions, so a missing
+        # dep didn't fail collection — it just silently skipped coverage. Import
+        # them explicitly so a broken/missing dep is a red build.
+        run: |
+          python -c "import boa_pdf_import, chase_pdf_import, chase_csv_import, zip_lookup"
+          python -c "import pdfplumber, pgeocode; print('bank/geo deps import OK')"
+      # Full suite is the blocking gate — it's green and the project's self-test
+      # net. Includes the donations-integrity + tag-preservation regression guards.
+      - name: Test suite
+        run: pytest tests/ -q -n auto

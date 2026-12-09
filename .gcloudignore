@@ -1,0 +1,18 @@
+# Keep donor data + secrets out of the Cloud Build upload context.
+.git/
+.venv/
+data/
+*.parquet
+*.sqlite
+*.sqlite-*
+service_account.json
+credentials.json
+.env
+zoho_token*.json
+tokens/
+logs/
+dossiers/
+__pycache__/
+*.pyc
+node_modules/
+todo_dismissals.json

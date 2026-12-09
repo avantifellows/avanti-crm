@@ -1,0 +1,8 @@
+# Litestream: continuously replicate the local SQLite DB to GCS.
+# On Cloud Run the service account provides credentials (ADC) — no key file.
+dbs:
+  - path: /data/crm.sqlite
+    replicas:
+      - type: gcs
+        bucket: avantifellows-avanti-crm
+        path: litestream/crm.sqlite

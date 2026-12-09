@@ -1,0 +1,28 @@
+discord.py>=2.3
+google-api-python-client>=2.100
+google-auth>=2.30
+google-auth-oauthlib>=1.2
+google-cloud-storage>=2.18
+google-cloud-secret-manager>=2.20
+google-genai>=1.0
+pandas>=2.2
+pyarrow>=17
+python-dotenv>=1.0
+reportlab>=4.0
+requests>=2.31
+fastapi>=0.110
+uvicorn[standard]>=0.29
+
+itsdangerous>=2.0
+
+# donor-KB: parse uploaded Office files (docx/pptx/xlsx) from bytes
+python-docx
+python-pptx
+openpyxl
+
+Pillow
+
+# bank-statement import (boa/chase PDFs, qb receipts) + ZIP→geo lookup. Were only
+# in requirements.lock, so CI (which installed requirements.txt) never tested them.
+pdfplumber>=0.11
+pgeocode>=0.5

@@ -1,0 +1,24 @@
+[Unit]
+Description=Avanti CRM STAGING (second uvicorn :8081, own SQLite, no bot/Litestream)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=akshay
+WorkingDirectory=/opt/avanti-crm-staging
+# Lean + capped: no Discord bot, no Litestream, and a hard memory ceiling so a
+# staging process (or a local pipeline run) can't OOM and take prod down on the
+# shared VM (docs/STAGING-STRATEGY.md caveat 1). Restart on-failure only —
+# don't fight an OOM kill in a tight loop.
+# Raised 350M→512M (2026-06-26): the app's boot footprint (pandas + google-genai +
+# the full DB + embeddings) outgrew 350M, so staging OOM'd before /healthz answered
+# and the staging-first deploy gate was unusable. 512M still leaves headroom for prod
+# on the box. The VM went to e2-medium (4 GB) on 2026-11-21, so this cap is no longer tight. Applying a change here needs `sudo systemctl daemon-reload` on the VM.
+MemoryMax=512M
+ExecStart=/opt/avanti-crm-staging/vm/run_staging.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

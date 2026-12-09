@@ -1,0 +1,5 @@
+# Copy this file to team_emails.txt and add one staff email per line.
+# Each address is impersonated by the service account via Workspace DWD.
+# Comments (lines starting with #) are ignored.
+person1@example.org
+person2@example.org

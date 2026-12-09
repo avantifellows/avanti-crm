@@ -1,0 +1,140 @@
+"""Derived columns for the Giving page's CSV export (server.exportGivingView).
+
+Owns two things only that export needs:
+
+  - the entity's fiscal calendar — which `fyNN_amount` column IS "this year", and what
+    a human calls it. AF India books grants on the fiscal year (Apr-Mar, current = FY27
+    = fy27); AF USA books on the calendar year (current = CY2026 = fy26), so USA is one
+    column behind India. Mirrors getPipeline's `_gyear`.
+
+  - the FUNDS AVAILABLE columns, one per year from the viewed one forward:
+
+        funds available (year) = fyNN_amount (Budgeted) + fyNN_carry (Carry forward)
+
+    Both halves live on the grant and are stored apart so the split survives; they are
+    summed at read time so there is one number to plan against. That is the same sum the
+    Giving screen shows (server.getPipeline) and the budget feed carries
+    (budget_feed._CARRY_COL). A carry belongs to the grant still SPENDING the money;
+    stored on the old grant as well, it double-counts.
+
+A year's cell is left BLANK when the grant has neither half for it, so the out-years
+don't fill the sheet with zeros that look like real planning figures.
+"""
+import re
+
+# The last year the grants table has columns for (webdb.HUMAN_DDL amounts run fy21-fy32,
+# carries fy26-fy32). Bump both together or the export silently stops at the old horizon.
+LAST_YEAR = 32
+
+# The first year that has a carry column at all. Earlier years have an amount only, so
+# their funds available IS the amount — still true, just never a sum.
+FIRST_CARRY_YEAR = 26
+
+
+def _num(v) -> float:
+    try:
+        return float(re.sub(r"[^0-9.\-]", "", str(v))) if v not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+# The Giving view looks back any number of years, and ONE year ahead: back = NEXT (-1) is
+# FY28 for AF India and calendar 2027 for AF USA (which books 2027 in fy27_amount). That is
+# where a gift committed for next year lives — a pledge toward a centre opening in 2028 — and
+# without it the money was on the grant but on no screen. One year, not more: further out the
+# grants carry long-tail instalments that belong on the grant page, not a year's funnel.
+NEXT = -1
+
+
+def view_back(back) -> int:
+    """The `back` a Giving view may use: an int, never further ahead than NEXT. Junk → 0."""
+    try:
+        return max(int(back or 0), NEXT)
+    except (TypeError, ValueError):
+        return 0
+
+
+def year_of(entity, back=0) -> int:
+    """The two-digit fyNN year a Giving view is looking at. `back` shifts N years earlier
+    (negative = later: NEXT is the year after the current one)."""
+    return (26 if (entity or "AF India") == "AF USA" else 27) - int(back or 0)
+
+
+def year_label(entity, nn: int) -> str:
+    """How the entity names that year: AF USA counts calendar years ("2026"), AF India
+    fiscal ones ("FY27")."""
+    return str(2000 + nn) if (entity or "AF India") == "AF USA" else "FY%02d" % nn
+
+
+def period(entity, back=0):
+    """(amount-column, period-label) for a Giving view."""
+    nn = year_of(entity, back)
+    return "fy%d_amount" % nn, year_label(entity, nn)
+
+
+def funds_years(entity, back=0) -> list[int]:
+    """The years the export carries a Funds available column for: the viewed year and
+    every later one the schema has columns for. Forward-looking on purpose — this is the
+    money a grant still has to spend, so a past year's is history, not a plan."""
+    return list(range(year_of(entity, back), LAST_YEAR + 1))
+
+
+def funds_column(nn: int) -> str:
+    return "_funds_fy%d" % nn
+
+
+def funds_total(grant: dict, nn: int) -> float:
+    """Budgeted + Carry forward for one year, always numeric (0.0 for nothing).
+
+    This is the figure to SCOPE and SORT a Giving view by, because it is what getPipeline
+    puts on screen. Using the budgeted half alone is a bug with teeth: six live AF India
+    grants hold FY27 money that is *entirely* carry forward (one alone Rs 1.79 cr; the six
+    Rs 3.82 cr between them). Filtering or
+    ranking on `fyNN_amount` reads all six as zero, which dropped them from every past-year
+    export and sank them to the bottom of the current one while the screen showed the money.
+    """
+    return _num(grant.get("fy%d_amount" % nn)) + _num(grant.get("fy%d_carry" % nn))
+
+
+def funds_available(grant: dict, nn: int):
+    """The CELL value: funds_total, or "" when the grant has neither half for that year —
+    so an empty cell reads as "nothing booked" rather than "budgeted nothing"."""
+    amt, carry = grant.get("fy%d_amount" % nn), grant.get("fy%d_carry" % nn)
+    if str(amt or "").strip() == "" and str(carry or "").strip() == "":
+        return ""
+    return _num(amt) + _num(carry)
+
+
+def add_funds_columns(row: dict, entity, back=0) -> dict:
+    """Write the Funds available cells onto an export row (in place); returns the row."""
+    for nn in funds_years(entity, back):
+        row[funds_column(nn)] = funds_available(row, nn)
+    return row
+
+
+# Every year the grants table holds an amount column for. Carries start at FIRST_CARRY_YEAR.
+FIRST_AMOUNT_YEAR = 21
+
+
+def export_labels(entity, back=0, currency="") -> dict:
+    """Column key -> CSV header for EVERY money column in the export. The backend owns these
+    because only it knows whether the entity counts fiscal or calendar years.
+
+    The raw columns are named `fy27_amount` / `fy27_carry`, which header-ise to "Fy27 Amount"
+    and "Fy27 Carry" — and with twelve amount years and seven carry years beside a
+    "Funds available FY27" and a "_period_amount", the file had four different FY27 money
+    columns and no way to tell which was which. Naming all three halves of a year in the same
+    words the page uses is the whole fix:
+
+        Budgeted FY27 (INR) · Carry forward FY27 (INR) · Funds available FY27 (INR)
+    """
+    suffix = " (%s)" % currency if currency else ""
+    out: dict[str, str] = {}
+    for nn in range(FIRST_AMOUNT_YEAR, LAST_YEAR + 1):
+        yr = year_label(entity, nn)
+        out["fy%d_amount" % nn] = "Budgeted %s%s" % (yr, suffix)
+        if nn >= FIRST_CARRY_YEAR:
+            out["fy%d_carry" % nn] = "Carry forward %s%s" % (yr, suffix)
+    for nn in funds_years(entity, back):
+        out[funds_column(nn)] = "Funds available %s%s" % (year_label(entity, nn), suffix)
+    return out

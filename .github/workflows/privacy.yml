@@ -1,0 +1,63 @@
+name: privacy
+
+# The repo is public: no PII, donor data or secrets may enter it (CLAUDE.md, "PUBLIC REPO: NO PII,
+# EVER"). This is the server-side half of the gate; the pre-commit hook is the local half. Mark
+# both jobs, with the tests, as required checks on `main`.
+#
+# CI has no copy of the private name list (real CRM names and addresses never leave the
+# maintainers' machines), so the name rule runs only in the pre-commit hook. Every other rule
+# (secrets, emails, phones, PAN, Aadhaar, IFSC, bank accounts, public IPs, data files, >1 MB)
+# runs here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pii-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # every commit in the PR, not only the tip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Whole tree
+        run: python scripts/pii_scan.py --no-names
+      - name: Every commit in the pull request
+        if: github.event_name == 'pull_request'
+        # A finding added in one commit and removed in a later one is still in history,
+        # and history is public. So each commit is scanned, not only the final tree.
+        run: python scripts/pii_scan.py --no-names --range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.21.2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (release binary, checksum-verified)
+        # The gitleaks GitHub Action needs a paid licence for organisation repos; the binary
+        # does not.
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/$tarball"
+          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $tarball\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tarball" gitleaks
+      - name: Scan
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            ./gitleaks git --redact --no-banner \
+              --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" .
+          else
+            ./gitleaks git --redact --no-banner .
+          fi

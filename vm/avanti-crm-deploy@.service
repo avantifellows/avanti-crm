@@ -1,0 +1,13 @@
+[Unit]
+Description=Avanti CRM: deploy main to %i (started from the CRM's Deploy page)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# A separate unit, so the deploy survives the restart of avanti-crm that it causes.
+# Starting it again while it runs is a no-op: one deploy per target at a time.
+# Installed by vm/deploy_button_setup.sh (deploy.sh does not install this file).
+Type=oneshot
+User=akshay
+ExecStart=/bin/bash /opt/avanti-crm/vm/deploy_from_vm.sh %i
+TimeoutStartSec=1800

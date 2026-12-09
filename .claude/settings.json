@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Google_Sheets__get_values",
+      "mcp__Google_Sheets__update_values",
+      "mcp__Avanti_Data_Assistant__crm_query",
+      "mcp__Avanti_Data_Assistant__crm_list_tables",
+      "mcp__Avanti_Data_Assistant__crm_describe_table",
+      "mcp__Avanti_Data_Assistant__crm_methods",
+      "mcp__Avanti_Data_Assistant__crm_call"
+    ]
+  }
+}

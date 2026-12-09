@@ -1,0 +1,83 @@
+# Vetted exceptions for scripts/pii_scan.py. Every line needs a reason after "  #".
+# NEVER add a real person's email, phone, ID number or name here — use fake data instead
+# (CLAUDE.md "PUBLIC REPO: NO PII, EVER"). Only shared role mailboxes, public
+# organisation identifiers and system senders belong here.
+
+[email]
+# Avanti's own shared role mailboxes (not a person's)
+contact@avantifellows.org  # public contact address on the website
+info@avantifellows.org  # public contact address
+partnerships@avantifellows.org  # shared partnerships mailbox
+ceos@avantifellows.org  # shared co-CEO mailbox
+social@avantifellows.org  # shared social-media mailbox
+zoom@avantifellows.org  # Zoom service account
+zapier@avantifellows.org  # Zapier service account
+crm@avantifellowsusa.org  # AF USA receipts mailbox the app sends from
+contact@avantifellowsusa.org  # AF USA public contact address
+grants@avantifellowsusa.org  # AF USA shared grants mailbox
+# System senders the importers and mail filters match on (no person behind them)
+fcgf@fmr.com  # Fidelity Charitable grant-notification sender; the Fidelity importer keys on it
+microsoftoffice365@messaging.microsoft.com  # Microsoft 365 system sender (mail filter)
+mailer-daemon@googlemail.com  # Gmail bounce sender (mail filter)
+noreply@uber.com  # receipt sender (mail filter)
+support@luma.com  # event-platform sender (mail filter)
+comments-noreply@docs.google.com  # Google Docs comment sender (mail filter)
+invoice+statements@mail.anthropic.com  # vendor billing sender (mail filter)
+virtualofficeservices@mystartupcfo.com  # virtual-office vendor's service mailbox; the archiver keys on it
+
+[name]
+calendar invite  # generic phrase; also a junk CRM contact name
+zelle payment  # generic phrase (payment method)
+avanti  # the organisation's own name (a team row for a role mailbox)
+akshay  # the maintainer: README maintainer line, and the VM login user in deploy scripts
+akshay saxena  # the maintainer, named only in the README maintainer line (decision 2026-12-09)
+# Not people or funders: phrases that happen to equal a CRM record's name
+service account  # Google service accounts
+test account  # fixture wording
+test contact  # fixture wording
+ravi test  # fixture name (CLAUDE.md fake-data convention)
+test donor  # fixture name (CLAUDE.md fake-data convention)
+no reply  # mail header wording
+do not reply  # mail header wording
+no reply alerts  # mail header wording
+account management  # mailbox wording
+avanti team  # Avanti itself
+ceo office  # a cost centre
+avanti fellows usa af usa  # Avanti's own US entity
+acc afusa  # Avanti's own US entity's account id
+afu org  # grant code of AF USA's own general grant to AF India
+afu flex fy26  # grant code of AF USA's own flexible grant to AF India
+anonymous af usa  # placeholder account for anonymous gifts
+anonymous af india  # placeholder account for anonymous gifts
+not shared by donor  # placeholder wording
+# Banks and giving platforms the code parses statements and payouts from
+hdfc bank  # Avanti's bank; statement parser
+youtube revenue  # Avanti's own earned-revenue bucket account
+retail contributions platform giving individuals  # a platform-giving bucket account, not a person
+contact us  # page-heading wording
+calendar invite  # UI wording (a CRM record happens to carry this name)
+zelle payment  # bank-statement wording for a Zelle transfer
+acc anon us  # placeholder account id for anonymous US gifts
+acc givefreely  # giving platform's account id
+goldman sachs philanthropy fund  # public DAF sponsor; giving-vehicle list
+goldman sachs philanthropy  # match keyword for that public DAF sponsor
+goldman sachs gives  # the same sponsor's public DAF programme name
+new hampshire charitable foundation  # public DAF sponsor; giving-vehicle list
+calendar notification  # mailbox wording
+give freely  # giving platform; payout CSV importer
+merlin giving  # giving platform; the bank-deposit classifier matches on it
+india philanthropy  # giving platform; the bank-deposit classifier matches on it
+caf america  # giving platform
+charities aid foundation  # giving platform
+
+[literal]
+AACTA7882Q  # Avanti Fellows' own PAN, printed on every 80G receipt and the public legal page
+
+[path]
+.claude/settings.json  # Claude Code project settings, no data
+discord_mcp/package.json  # npm manifest
+discord_mcp/package-lock.json  # npm lockfile
+docs/help/manifest.json  # Learn-page index
+docs/*.doc.json  # Claude Doc sidecars (doc ids only)
+data/sources/geonames_*  # public GeoNames reference tables
+qb/chart_of_accounts.csv  # QuickBooks account list, no people

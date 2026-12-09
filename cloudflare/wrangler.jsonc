@@ -1,0 +1,14 @@
+{
+  // Reverse-proxy Worker: crm.avantifellows.org -> the Cloud Run web app.
+  // The custom_domain route makes Cloudflare provision the proxied DNS record
+  // + edge cert for crm.avantifellows.org and send all its traffic to this
+  // Worker (no separate orange-cloud DNS record to add by hand). The Worker
+  // then fetch()es ORIGIN (the run.app URL) — see worker.js.
+  // Deploy:  cd cloudflare && npx wrangler deploy
+  "name": "avanti-crm-proxy",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-20",
+  "routes": [
+    { "pattern": "crm.avantifellows.org", "custom_domain": true }
+  ]
+}

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Pre-commit gate for this public repo: no PII, donor data or secrets in what is being committed.
+# Runs scripts/pii_scan.py on the staged changes, plus gitleaks when it is installed.
+#
+# Wiring: do NOT set `core.hooksPath` in this clone. That would replace the global hooks path
+# and silently drop the global ship-gate pre-push hook. Instead, the global hooks directory
+# carries a small delegating pre-commit that runs this file when a repo has one:
+#     ~/.config/git/hooks/pre-commit  →  exec "$(git rev-parse --show-toplevel)/.githooks/pre-commit"
+# (setup in CLAUDE.md, "PUBLIC REPO: NO PII, EVER").
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+python3 scripts/pii_scan.py --staged || {
+  echo "pre-commit: PII scan failed. Replace the flagged data with fake data (CLAUDE.md)." >&2
+  exit 1
+}
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner || {
+    echo "pre-commit: gitleaks found a secret in the staged changes." >&2
+    exit 1
+  }
+fi

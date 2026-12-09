@@ -1,0 +1,13 @@
+# Data + transient artifacts — never in git (per repo rule: no data file >1MB, no PII).
+# All regenerable from manifests + CRM + the durable DB.
+*.sqlite
+*.xlsx
+*.csv
+*.log
+__pycache__/
+_desc_cache.json
+_all_desc_cache.json
+_fleet_logs/
+
+# Tracked: scripts only — single_donor_dump.py, all_donors_dump.py, index_db.py,
+# desc_worker.py, run_fleet.py, plus this .gitignore.

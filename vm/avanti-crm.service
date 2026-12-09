@@ -1,0 +1,33 @@
+[Unit]
+Description=Avanti CRM (FastAPI web + co-hosted Discord bot, SQLite on /data, Litestream backup)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=akshay
+WorkingDirectory=/opt/avanti-crm
+# Toggles flipped at cutover; defaults here are the production values.
+Environment=AVANTI_RUN_BOT=1
+Environment=AVANTI_LITESTREAM=1
+ExecStart=/opt/avanti-crm/vm/run.sh
+# Re-grant the MCP connector's account READ on the CRM database. The '+' runs it as
+# root (the service itself is unprivileged); it is idempotent and silent when nothing
+# has drifted. Without it, a database recreated by a Litestream restore comes back 0600
+# and the connector's CRM tools go dark. See vm/ensure_crm_readable.sh.
+ExecStartPost=+/opt/avanti-crm/vm/ensure_crm_readable.sh
+Restart=always
+RestartSec=5
+# Memory guard on the shared VM — e2-medium, 4 GB since 2026-11-21 (was a 1 GB e2-micro,
+# where swap made every page 4-10x slower). Also hosts staging [capped 512M], Litestream,
+# org-chart and the two data-assistant MCP connectors [capped ~300M each]. MemoryHigh
+# throttles/reclaims under pressure (soft, does NOT kill); MemoryMax is a runaway backstop
+# so a leak here can't OOM the whole box. Prod sat at ~715M half an hour after a boot, so
+# the old 768M/896M caps throttled normal operation — raised to 1.5G/2G with the resize.
+# NOTE: applying this needs `systemctl daemon-reload && systemctl restart avanti-crm`
+# on the VM (deploy.sh rsyncs the unit but does not reload systemd).
+MemoryHigh=1536M
+MemoryMax=2048M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,109 @@
+{
+  "sections": [
+    {
+      "title": "What's new",
+      "pages": [
+        "whats-new"
+      ]
+    },
+    {
+      "title": "Start here",
+      "pages": [
+        "home",
+        "start-here"
+      ]
+    },
+    {
+      "title": "Concepts",
+      "pages": [
+        "received-vs-committed",
+        "pipeline",
+        "renewal-due",
+        "funnel",
+        "engagement",
+        "board-poc",
+        "reporting",
+        "grant-codes",
+        "grant-flexibility",
+        "mou-status-and-utilised",
+        "ai-summaries"
+      ]
+    },
+    {
+      "title": "Views",
+      "pages": [
+        "view-giving",
+        "view-accounts",
+        "view-account-detail",
+        "giving-vehicles",
+        "view-kb",
+        "view-grant-detail",
+        "view-contacts", "contact-photos",
+        "private-contacts",
+        "contacts-on-your-phone",
+        "view-institutions",
+        "view-cost-centres",
+        "view-budgets",
+        "view-bank-recon",
+        "view-agreements",
+        "view-compliance-tracker",
+        "view-comms-plan",
+        "view-comms-engagement",
+        "view-field-stream",
+        "field-photo-library",
+        "view-student-stories",
+        "view-mailing",
+        "view-events",
+        "view-tasks",
+        "tasks-overdue-grid",
+        "tasks-in-google",
+        "view-duplicates",
+        "view-bin",
+        "view-email-search",
+        "view-drive",
+        "donor-files",
+        "view-team",
+        "view-settings"
+      ]
+    },
+    {
+      "title": "How do I\u2026",
+      "pages": [
+        "how-search",
+        "how-add-records",
+        "how-mark-outreach",
+        "how-inline-edit",
+        "how-tag-cost-centres",
+        "how-tag-bank-credit",
+        "how-archive-restore",
+        "how-link-email",
+        "gmail-sync",
+        "locations"
+      ]
+    },
+    {
+      "title": "Tools",
+      "pages": [
+        "assistant",
+        "calendar-invites",
+        "edit-from-claude",
+        "stripe-bank-link",
+        "receipts",
+        "india-80g-receipts",
+        "donor-giving-page",
+        "give-page",
+        "fundraisers",
+        "fundraiser-donors"
+      ]
+    },
+    {
+      "title": "Under the hood",
+      "pages": [
+        "nightly-routine",
+        "virtual-office-archive",
+        "finance-reconciliation",
+        "admin-lists"
+      ]
+    }
+  ]
+}
