@@ -10,7 +10,7 @@ pyarrow>=17
 python-dotenv>=1.0
 reportlab>=4.0
 requests>=2.31
-fastapi>=0.110
+fastapi>=0.165.2
 uvicorn[standard]>=0.29
 
 itsdangerous>=2.0
