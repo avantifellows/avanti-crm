@@ -17,7 +17,7 @@ jobs:
       AVANTI_ENV: test
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           # Match prod (the VM runs Python 3.11.2) so CI tests what actually ships.
           python-version: "3.11"
