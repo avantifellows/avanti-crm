@@ -42,3 +42,17 @@ def test_cors_only_for_the_donate_sites():
                headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in r.headers
     assert "https://avantifellowsusa.org" in giving_embed.ORIGINS
+
+
+def test_one_time_only_form_still_starts():
+    """AF India offers one-time gifts only while RECURRING is off: its fragment carries a single
+    hidden frequency input, not a checked radio. embed.js read `input[name=frequency]:checked`,
+    got null, threw inside start(), and the catch showed "couldn't load" on avantifellows.org/donate
+    (10 Dec 2026). It reads form.elements.frequency, which covers both shapes."""
+    import giving_india
+    f = c.get("/give/embed/india").text
+    if not giving_india.RECURRING:
+        assert '<input type="hidden" name="frequency" value="once">' in f
+    js = c.get("/give/embed.js").text
+    assert "frequency]:checked" not in js and "form.elements.frequency.value" in js
+    assert 'console.error("Avanti giving form failed to load"' in js   # never fail silently

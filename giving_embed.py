@@ -101,7 +101,8 @@ EMBED_JS = r"""(function () {
   var root = host.attachShadow({mode: "open"});
   fetch(base + "/give/embed/" + ent).then(function (r) { if (!r.ok) throw r; return r.text(); })
     .then(function (h) { root.innerHTML = h; start(JSON.parse(root.getElementById("cfg").textContent)); })
-    .catch(function () {
+    .catch(function (x) {
+      console.error("Avanti giving form failed to load", x);
       root.innerHTML = '<p>Our donation form couldn\'t load. <a href="' + base +
         (ent === "india" ? "/give/india" : "/give") + '">Give here instead</a>.</p>';
     });
@@ -119,7 +120,9 @@ EMBED_JS = r"""(function () {
     var form = $("give"), chips = $("chips"), other = $("amount"), go = $("go"), err = $("err");
     var WORD = {once: "", month: " a month", year: " a year"};
     form.action = base + form.getAttribute("action"); form.target = "_top";   // no-JS-style fallback
-    var freq = function () { return form.querySelector("input[name=frequency]:checked").value; };
+    // form.elements.frequency is the radio group (its .value = the checked one) or, when a side
+    // offers one-time gifts only (AF India while RECURRING is off), a single hidden input.
+    var freq = function () { return form.elements.frequency.value || "once"; };
     var money = function (n) { return c.symbol + n.toLocaleString(c.locale); };
     function label() {
       var p = form.querySelector("input[name=preset]:checked"), v = other.value.trim() || (p && p.value);
