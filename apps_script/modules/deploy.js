@@ -21,8 +21,16 @@
   var S=null, timer=null, confirmFor='';
   // A prod deploy restarts this server for ~3 minutes, so a failed status call while one runs is
   // expected: keep polling quietly instead of showing the usual RPC error.
+  // A request in flight when the old server stops can also never be answered at all, and the RPC
+  // shim's fetch has no timeout: the page then waited forever on it and stopped polling (10 Dec
+  // 2026). So each call here gives up after CALL_TIMEOUT_MS and goes to its failure handler, which
+  // for a poll means "try again"; a late answer after that is ignored.
+  var CALL_TIMEOUT_MS=25000;
   function call(method,args,ok,bad){
-    google.script.run.withSuccessHandler(ok).withFailureHandler(bad||function(e){_toast(String(e&&e.message||e),true);})[method].apply(null,args||[]);
+    var fail=bad||function(e){_toast(String(e&&e.message||e),true);}, done=false;
+    var guard=setTimeout(function(){if(done)return;done=true;fail({message:'No answer from the CRM in '+(CALL_TIMEOUT_MS/1000)+'s'});},CALL_TIMEOUT_MS);
+    function once(fn){return function(x){if(done)return;done=true;clearTimeout(guard);fn(x);};}
+    google.script.run.withSuccessHandler(once(ok)).withFailureHandler(once(fail))[method].apply(null,args||[]);
   }
   function poll(){
     clearTimeout(timer);
@@ -74,6 +82,8 @@
   window._dpAsk=function(k){confirmFor=k;draw();};
   window._dpGo=function(k){
     confirmFor='';
-    call('startDeploy',[k],function(d){S=d;draw();_toast(d.already_running?'A deploy to '+k+' is already running':'Deploy to '+k+' started');timer=setTimeout(poll,3000);});
+    call('startDeploy',[k],function(d){S=d;draw();_toast(d.already_running?'A deploy to '+k+' is already running':'Deploy to '+k+' started');timer=setTimeout(poll,3000);},
+      // No answer may still mean it started: show the error, then let the status poll tell.
+      function(e){_toast(String(e&&e.message||e),true);timer=setTimeout(poll,3000);});
   };
 })();
