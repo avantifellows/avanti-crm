@@ -9,7 +9,7 @@
     "setup": "npm install --no-audit --no-fund"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "discord.js": "^14.14.0"
   }
 }
