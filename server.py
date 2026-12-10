@@ -1049,10 +1049,9 @@ def getPipeline(user, back=0):
         budgeted = _num(g.get(_gfield(ent)))
         carry = _num(g.get(_cfield(ent)))
         amt = _funds_available(g, _gyear(ent))       # = budgeted + carry; one owner (above)
-        # Historical view: only show grants that had money in the picked year.
-        # Current view (back=0): show all live grants (pipeline grants have no
-        # amount yet but are still valid).
-        if back and not amt:
+        # Scope (giving_export.in_view): money in the viewed year, or no money in any year
+        # (an open ask with none yet rides the current and next views).
+        if not giving_export.in_view(g, _gyear(ent), back, _fz):
             continue
         # Resolve the donor link by the grant's own account_id first — the
         # grant's short "account" name (e.g. "Acme") often doesn't match the
@@ -1256,7 +1255,10 @@ def getPipeline(user, back=0):
     # catches institutions/foundations that GAVE without a grant record (e.g. a DAF gift like
     # WAM's $50K) which were otherwise invisible on the Giving page. Excluding grant-having
     # accounts means no double-count with the grants section.
-    grant_accts = {ent: {g.get("account_id") for g in out[ent]["grants"] if g.get("account_id")}
+    # Every live grant of the entity, not only those on this year's view: a grant whose money is in
+    # another year is still a grant record, so its funder's gifts are not "no-grant" giving.
+    grant_accts = {ent: {g.get("account_id") or name2id.get(g.get("account") or "") for g in _rows("grants")
+                         if (g.get("entity") or "AF India") == ent and not str(g.get("archived") or "").strip()}
                    for ent in out}
     inst_rollup: dict = {}
     for d in _donations():
@@ -1309,8 +1311,8 @@ def getPipeline(user, back=0):
 
 def exportGivingView(user, entity="AF India", back=0, grant_ids=None, tab=""):
     """Full grant dump for ONE Giving view — a single entity + fiscal period (the current FY, or
-    `back` years earlier). Scope mirrors getPipeline: the entity's non-archived grants, past years
-    showing only grants that carried money that year. Every grant CRM field is included (doc/file
+    `back` years earlier). Scope mirrors getPipeline (giving_export.in_view): the entity's
+    non-archived grants with money that year, plus undated open asks on the current/next year. Every grant CRM field is included (doc/file
     links, dates, POCs, flexibility, notes, all fyNN amounts …) plus derived `_phase`
     (Committed/Proposal/Other), the `_period` label, and a `_funds_fyNN` FUNDS AVAILABLE column
     per year from the viewed one forward — Budgeted
@@ -1369,13 +1371,8 @@ def exportGivingView(user, entity="AF India", back=0, grant_ids=None, tab=""):
             continue
         if str(g.get("archived") or "").strip():
             continue
-        amt = _num(g.get(col))
-        # Scope on FUNDS AVAILABLE (Budgeted + Carry), which is what getPipeline scopes on —
-        # NOT on the budgeted half. Six live AF India grants hold FY27 money that is entirely
-        # carry forward (six grants, Rs 3.82 cr together); reading `fyNN_amount` alone called all six empty and
-        # dropped them from every past-year export while the screen still showed the money.
-        funds = giving_export.funds_total(g, year)
-        if back and not funds:          # past years: only grants that carried money (mirror getPipeline)
+        # Same scope as getPipeline, on FUNDS AVAILABLE (Budgeted + Carry): giving_export.in_view.
+        if not giving_export.in_view(g, year, back):
             continue
         phase = _grant_phase(g.get("status"))
         row = dict(g)

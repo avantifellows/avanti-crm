@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**10 Dec 2026 · Each Giving year lists only its own grants; chases carry forward.** The current year (FY27, or 2026 for AF USA) now lists only grants with money in that year, the same rule past years already used. A renewal or proposal whose money is all in FY28 is on the FY28 view only; before, it also sat in FY27's Pipeline at ₹0. Chases and other open asks with no amount in any year now show on next year's view as well as this year's, instead of only on the current year. The CSV export follows the same rule. See [Giving](page:view-giving).
+
 **9 Dec 2026 · A refund voids its receipt.** When a gift that already had a receipt is refunded (or re-tagged Reimbursement), its receipt is voided automatically: the number stays on record, the PDF the CRM made is renamed **VOID …**, the donor's account log notes it (and whether the receipt had been emailed), and the Receipts queue lists it under a new **Void** tab. The donor is not emailed; finance decides. Refunds already dropped out of giving totals and the donor's Giving page. See [Donor receipts](page:receipts).
 
 **9 Dec 2026 · AI-raised tasks go to the account's FR POC.** A task the CRM picks up from an email or Discord message now belongs to the account's FR POC, even when the mail landed in someone else's inbox. Before, the inbox won: a board member copied on a thread got the task instead of the fundraiser who owns the donor. When an account's FR POC changes, its open AI-raised tasks follow straight away. An account with no FR POC still sends the task to whoever's inbox the mail arrived in, and a **Transfer** still wins. See [Tasks](page:view-tasks).
