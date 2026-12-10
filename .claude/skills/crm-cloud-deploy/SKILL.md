@@ -144,25 +144,30 @@ its dashboard. Leave the older Stripe endpoint for avantifellowsusa.org alone.
 printed) and posts through Discord's REST API. Needs `discord.com` (section 0) and section 1.
 
 ```bash
-DISCORD_SECRET=<secret> bash .claude/skills/crm-cloud-deploy/discord_send.sh --whoami     # which bot; read-only
-DISCORD_SECRET=<secret> bash .claude/skills/crm-cloud-deploy/discord_send.sh <channel_or_thread_id> "message"
+DISCORD_PROJECT=<project> DISCORD_SECRET=<secret> bash .claude/skills/crm-cloud-deploy/discord_send.sh --whoami     # which bot; read-only
+DISCORD_PROJECT=<project> DISCORD_SECRET=<secret> bash .claude/skills/crm-cloud-deploy/discord_send.sh <channel_or_thread_id> "message"
 ```
 It prints `SENT ok · msg_id=…` or `FAILED: HTTP <code> …` (403 = the bot can't see that
 channel). `@`-mentions are not pinged (`allowed_mentions` is empty), so a pasted mention can't
 page anyone by accident.
 
-Bot tokens in project `avantifellows` (checked with `--whoami`, 10 Dec 2026):
+Bot tokens in Secret Manager (checked with `--whoami`, 10 Dec 2026). `DISCORD_PROJECT` defaults to
+`avantifellows`:
 
-| Secret | Bot |
-|---|---|
-| `avanti-discord-bot-token` | **Avanti CRM** (the CRM's own bot; the script's default) |
-| `org-tool-discord-token` | **Avanti Org Reader** |
+| `DISCORD_PROJECT` | `DISCORD_SECRET` | Bot |
+|---|---|---|
+| `af-org-tool` | `discord-admin-bot-token` | **af-akshay-task-bot**, the CRM owner's task bot: use this for updates in threads |
+| `avantifellows` | `avanti-discord-bot-token` | **Avanti CRM** (the CRM's own bot; the script's default) |
+| `avantifellows` | `org-tool-discord-token` | **Avanti Org Reader** |
 
-The CRM owner's personal task bot is **not** in Secret Manager: its token is in that bot's `.env`
-on the owner's laptop. To post as it from the cloud, the owner stores it once from the laptop,
-piping it in so it is never shown:
-`grep ^DISCORD_TOKEN= <bot dir>/.env | cut -d= -f2- | tr -d '\n' | gcloud secrets create <name> --project avantifellows --replication-policy=automatic --data-file=-`,
-then `DISCORD_SECRET=<name>`. Run `--whoami` before the first post with any secret.
+```bash
+DISCORD_PROJECT=af-org-tool DISCORD_SECRET=discord-admin-bot-token \
+  bash .claude/skills/crm-cloud-deploy/discord_send.sh <thread_id> "update"
+```
+A thread's id: list the server's active threads with the same token
+(`GET /guilds/<guild>/threads/active`, then match on `name`), or Discord Developer Mode → Copy ID.
+A cloud post is a plain message: it does not re-anchor the thread to this session (that is the
+laptop bot's `send.py`). A thread already anchored stays anchored.
 
 Posting is outward-facing: confirm the channel and the text unless the owner just asked for that
 exact post.

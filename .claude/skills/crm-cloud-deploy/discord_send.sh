@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Post to Discord as a bot whose token is in Secret Manager (project avantifellows).
+# Post to Discord as a bot whose token is in Secret Manager
+# (project $DISCORD_PROJECT, default avantifellows).
 #   DISCORD_SECRET=<secret-name> discord_send.sh <channel_or_thread_id> "message"
 #   DISCORD_SECRET=<secret-name> discord_send.sh --whoami
 # The token is held in a variable only and never echoed.
 set -euo pipefail
 unset CLOUDSDK_AUTH_ACCESS_TOKEN
 SECRET="${DISCORD_SECRET:-avanti-discord-bot-token}"
-TOKEN=$(gcloud secrets versions access latest --secret "$SECRET" --project avantifellows 2>/dev/null) \
+TOKEN=$(gcloud secrets versions access latest --secret "$SECRET" --project "${DISCORD_PROJECT:-avantifellows}" 2>/dev/null) \
   || { echo "FAILED: cannot read secret $SECRET (gcloud signed in?)"; exit 1; }
 API=https://discord.com/api/v10
 if [ "${1:-}" = "--whoami" ]; then
