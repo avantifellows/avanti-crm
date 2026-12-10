@@ -1,6 +1,6 @@
 ---
 name: crm-cloud-deploy
-description: Deploy the CRM, restart prod, or touch Google Cloud (Secret Manager, the VM) from a Claude Code CLOUD session, where there is no gcloud login and port 22 is blocked. Signs gcloud in as the CRM owner, reaches the VM over an IAP tunnel, and runs the normal deploy-staging.sh / deploy.sh. Also sets up the cloud environment that makes this possible (IAP tunnel + discord.com allowed) and posts to Discord as a bot with its token read from Secret Manager. Use whenever a cloud session needs to ship, restart, read logs on the VM, create secrets or post to Discord, and when a step fails with a proxy 403 on tunnel.cloudproxy.app or discord.com. This is the standard way going forward (the CRM owner, 27 Nov 2026).
+description: Deploy the CRM, restart prod, or touch Google Cloud (Secret Manager, the VM) from a Claude Code CLOUD session, where there is no gcloud login and port 22 is blocked. Signs gcloud in as the CRM owner, reaches the VM over an IAP tunnel, and runs the normal deploy-staging.sh / deploy.sh. Also sets up the cloud environment that makes this possible (IAP tunnel + discord.com allowed) and posts to Discord as a bot (af-akshay-task-bot included: token in project af-org-tool) with its token read from Secret Manager. Use whenever a cloud session needs to ship, restart, read logs on the VM, create secrets or post to Discord, and when a step fails with a proxy 403 on tunnel.cloudproxy.app or discord.com. This is the standard way going forward (the CRM owner, 27 Nov 2026).
 ---
 
 # Deploying the CRM from a cloud session
@@ -13,6 +13,25 @@ shipping #720–#722; this is how deploys from a cloud session are done from now
 
 The usual ship order still holds (CLAUDE.md "Ship discipline"): tests → staging → PR →
 **the CRM owner merges** (or says "merge") → prod. This skill only replaces *where* it runs from.
+
+## Trip-ups (10 Dec 2026): read before starting
+
+Each of these cost a round trip once:
+
+1. **Proxy 403 on `tunnel.cloudproxy.app` or `discord.com`** means the session is on the wrong
+   cloud environment. Switch to `avanti-crm` (section 0); don't retry, and don't look for another host.
+2. **The task bot's token is in project `af-org-tool`, secret `discord-admin-bot-token`**, not
+   in `avantifellows` and not only in the laptop's `.env`. The `avantifellows` bot secrets are
+   *other* bots (Avanti CRM, Avanti Org Reader). Before any post, run `--whoami` and check the
+   name it prints is the bot you mean.
+3. **Don't ask for a saved network secret** (`request_credential`) for Discord. The CRM owner
+   declined that; tokens come from Secret Manager at use time (section 5).
+4. **Commit and push only on an explicit ask** (CLAUDE.md). The session's permission check blocks
+   a commit otherwise, even when a stop hook asks for one. Ask once in plain words, then wait.
+5. **A staging run through the tunnel can print nothing and still have shipped.** Check on the VM
+   (section 3) before re-running it, so you don't deploy twice.
+6. **gcloud survives a worker restart** in the same container. Run `gcloud auth list` before
+   sending the owner a new login link.
 
 ## 0. The cloud environment (once per session: check it)
 
