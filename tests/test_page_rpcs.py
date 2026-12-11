@@ -115,7 +115,8 @@ def test_dashboard_pipeline_keyed_by_entity():
             assert {"grant_name", "account", "account_id", "type", "status", "amount"} <= set(g.keys())
         assert isinstance(data["individuals"], list)
     # Example Foundation's grant lands under AF USA (its account is a Foundation, AF USA entity).
-    usa = pipe["AF USA"]
+    # Its money is in fy27 = calendar 2027 for AF USA, so it is on the NEXT year's view.
+    usa = server.getPipeline(USER, -1)["AF USA"]
     assert any(g["account"] == "Example Foundation" for g in usa["grants"])
 
 

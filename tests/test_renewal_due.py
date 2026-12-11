@@ -81,9 +81,9 @@ def test_next_year_giving_has_its_own_renewal_column_weighted_at_70(crm):
     assert ind["Sent"] == 1000000.0               # not folded into Sent
     assert {g["grant_id"] for g in ind["grants"]} == {"G-REN", "G-ASK"}
     assert ind["weighted"] == pytest.approx(12000000 * 0.70 + 1000000 * 0.60)
-    # current year (FY27) has no money on it, but it is still a live ask on the list
+    # its money is all FY28, so it is not on the current (FY27) view (giving_export.in_view)
     cur = crm.getPipeline(USER, 0)["AF India"]
-    assert "G-REN" in {g["grant_id"] for g in cur["grants"]} and cur["Renewal"] == 0
+    assert "G-REN" not in {g["grant_id"] for g in cur["grants"]} and cur["Renewal"] == 0
 
 
 def test_account_stage_is_pipeline(crm):

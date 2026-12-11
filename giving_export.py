@@ -138,3 +138,38 @@ def export_labels(entity, back=0, currency="") -> dict:
     for nn in funds_years(entity, back):
         out[funds_column(nn)] = "Funds available %s%s" % (year_label(entity, nn), suffix)
     return out
+
+
+def has_any_funds(grant: dict) -> bool:
+    """True if the grant holds Budgeted or Carry forward money in ANY year the schema has."""
+    return any(funds_total(grant, nn) for nn in range(FIRST_AMOUNT_YEAR, LAST_YEAR + 1))
+
+
+def in_view(grant: dict, nn: int, back=0, funnel: dict | None = None) -> bool:
+    """Does a grant belong on the Giving view for year fyNN? The one scope rule that
+    getPipeline and exportGivingView share.
+
+      - Money in the viewed year (Budgeted + Carry > 0) → yes, in every view. Funds
+        available, not the budgeted half: some grants hold a year's money entirely as carry
+        forward, and reading `fyNN_amount` alone dropped them while the screen showed it.
+      - Money only in OTHER years → no. A grant whose first money is in FY28 belongs on the
+        FY28 view only; listing it on FY27 put next year's renewals and proposals in this
+        year's Pipeline at ₹0.
+      - No money in any year (an "undated" grant) → it cannot be placed in a year, so it
+        shows on the current view, and, when it is still an open ask (a chase, a Qualified
+        lead, a proposal not yet priced), on the next year's view too, so a chase is carried
+        forward instead of vanishing when the picker moves on. Past years never show it.
+
+    `funnel` is a grant_funnel.funnel() to reuse inside a loop (optional).
+    """
+    if funds_total(grant, nn):
+        return True
+    if has_any_funds(grant):
+        return False
+    back = view_back(back)
+    if back == 0:
+        return True
+    if back != NEXT:
+        return False
+    import grant_funnel                  # lazy: grant_funnel reads the admin lists
+    return grant_funnel.bucket(grant.get("status"), funnel) in ("cultivation", "pipeline")

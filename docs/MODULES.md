@@ -969,7 +969,7 @@ grants also carry a **submission deadline** (`app_deadline`) — shown as a
 (`_grant_deadline_items`). Bulk stage-moves via `bulkSetGrantStatus`. Shown on the
 **Giving** dashboard (`getDashboard` → `renderDash`), split Pipeline (Sent + Final)
 vs Committed (Approved + Signed) — where **Grant Complete / Ended** (realised) grants also count as
-Committed for the year they carried money. **Grant amounts book per entity on
+Committed for the year they carried money. **Year scope** (`giving_export.in_view`, shared by `getPipeline` and `exportGivingView`): every year view, the current one included, lists a grant only if it has funds available (budgeted + carry) in that year; a grant with no money in ANY year (a chase / Qualified lead, an unpriced ask) shows on the current view and, while still an open ask (Cultivation or Pipeline bucket), on the next-year view, never on a past one. **Grant amounts book per entity on
 different calendars: AF USA = calendar year** (the `fyNN_amount` column means
 **CY20NN**, so the current column is `fy26` for CY2026), **AF India = fiscal year**
 (`fy27` = FY27). `getPipeline` reads the entity-correct column (`_gfield`), and the

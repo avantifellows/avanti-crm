@@ -45,6 +45,13 @@ and it moves rightward on its own (see [the pipeline](page:pipeline)).
    forward-looking by definition.) The first option is **next year** — **FY28 (next year)** for
    AF India, **2027 (next year)** for AF USA — for gifts already committed or asked for next year
    (see **Next year** below).
+
+   **Which grants a year lists.** Every year, the current one included, lists the grants with
+   money in that year (budgeted or carried in). A grant whose money is all in FY28 (a renewal or
+   proposal logged now for next year) is on the **FY28** view only, not in FY27's Pipeline. A
+   grant with **no amount in any year** (a chase, a Qualified lead, an ask not yet priced) shows
+   on the current year and, while it is still an open ask, on next year too, so chases carry
+   forward. Past years never show it.
 3. **Drill in** — click the **Cultivation**, **Pipeline**, or **Committed** tile to list the
    funders in it. The **Organisations** table comes first, and the **Individuals** show as a
    collapsible section directly **below** it — **collapsed** by default, with their count and total
@@ -135,8 +142,10 @@ dropdown to see money people have already put on next year: a pledge signed now 
 that opens in 2028, the second year of a multi-year grant, a renewal ask going out for next
 year. The header reads **Giving · next year**.
 
-- It lists **only grants with money in that year** (budgeted or carried in), the same rule as a
-  past year. A grant still in cultivation with no amount for next year won't appear.
+- It lists the grants with money in that year (budgeted or carried in), the same rule as every
+  other year, plus the open asks with no amount in any year yet: your chases (Cultivation) and
+  unpriced proposals carry forward here from the current year. A grant whose only money is in
+  FY27 won't appear.
 - The tiles work as usual: **Committed** is next year's Approved + Signed money, **Pipeline** is
   next year's open asks (Sent / Renewal due / Final stages), weighted by stage; its tile says how many
   orgs are [renewal due](page:renewal-due). An individual who has signed a

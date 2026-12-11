@@ -1,6 +1,6 @@
 ---
 name: crm-cloud-deploy
-description: Deploy the CRM, restart prod, or touch Google Cloud (Secret Manager, the VM) from a Claude Code CLOUD session, where there is no gcloud login and port 22 is blocked. Signs gcloud in as the CRM owner, reaches the VM over an IAP tunnel, and runs the normal deploy-staging.sh / deploy.sh. Use whenever a cloud session needs to ship, restart, read logs on the VM, or create secrets. This is the standard way going forward (the CRM owner, 27 Nov 2026).
+description: Deploy the CRM, restart prod, or touch Google Cloud (Secret Manager, the VM) from a Claude Code CLOUD session, where there is no gcloud login and port 22 is blocked. Signs gcloud in as the CRM owner, reaches the VM over an IAP tunnel, and runs the normal deploy-staging.sh / deploy.sh. Also sets up the cloud environment that makes this possible (IAP tunnel + discord.com allowed) and posts to Discord as a bot (af-akshay-task-bot included: token in project af-org-tool) with its token read from Secret Manager. Use whenever a cloud session needs to ship, restart, read logs on the VM, create secrets or post to Discord, and when a step fails with a proxy 403 on tunnel.cloudproxy.app or discord.com. This is the standard way going forward (the CRM owner, 27 Nov 2026).
 ---
 
 # Deploying the CRM from a cloud session
@@ -13,6 +13,48 @@ shipping #720–#722; this is how deploys from a cloud session are done from now
 
 The usual ship order still holds (CLAUDE.md "Ship discipline"): tests → staging → PR →
 **the CRM owner merges** (or says "merge") → prod. This skill only replaces *where* it runs from.
+
+## Trip-ups (10 Dec 2026): read before starting
+
+Each of these cost a round trip once:
+
+1. **Proxy 403 on `tunnel.cloudproxy.app` or `discord.com`** means the session is on the wrong
+   cloud environment. Switch to `avanti-crm` (section 0); don't retry, and don't look for another host.
+2. **The task bot's token is in project `af-org-tool`, secret `discord-admin-bot-token`**, not
+   in `avantifellows` and not only in the laptop's `.env`. The `avantifellows` bot secrets are
+   *other* bots (Avanti CRM, Avanti Org Reader). Before any post, run `--whoami` and check the
+   name it prints is the bot you mean.
+3. **Don't ask for a saved network secret** (`request_credential`) for Discord. The CRM owner
+   declined that; tokens come from Secret Manager at use time (section 5).
+4. **Commit and push only on an explicit ask** (CLAUDE.md). The session's permission check blocks
+   a commit otherwise, even when a stop hook asks for one. Ask once in plain words, then wait.
+5. **A staging run through the tunnel can print nothing and still have shipped.** Check on the VM
+   (section 3) before re-running it, so you don't deploy twice.
+6. **gcloud survives a worker restart** in the same container. Run `gcloud auth list` before
+   sending the owner a new login link.
+
+## 0. The cloud environment (once per session: check it)
+
+The network allowlist blocks the hosts this skill needs until the session runs in the
+**`avanti-crm`** cloud environment (personal, created 10 Dec 2026). Beyond package registries and
+MCP servers it allows exactly:
+
+| Host | Why |
+|---|---|
+| `tunnel.cloudproxy.app` | Google's IAP tunnel: SSH to the VM over HTTPS (section 2) |
+| `discord.com` | Discord REST API for bot posts (section 5) |
+
+- `get_environment` first. On **Default**, move this session with `switch_environment` to
+  `avanti-crm`, copying its `switch_statement` exactly. Don't add these hosts to Default: every
+  repo's sessions use it.
+- No `avanti-crm` environment? Propose it with `create_environment`: name `avanti-crm`, scope
+  personal, `allowed_hosts` the two above, `allow_package_managers` and `allow_mcp_servers` true,
+  `repositories` `["avantifellows/avanti-crm"]`, `switch_session` `network_only`. The CRM owner
+  approves it in the prompt.
+- Symptom of a missing host: `[agent-proxy] … connect_rejected, HTTP 403` on that host, and for
+  the tunnel `ConnectionCreationError: failed CONNECT via proxy status: 403`.
+- **No tokens are stored on the environment.** The CRM owner chose not to save a network secret.
+  Keys come from Secret Manager when they're used (section 5), which needs section 1's login.
 
 ## 1. Sign gcloud in as the CRM owner (once per container)
 
@@ -92,7 +134,7 @@ ssh -o ControlMaster=no -o ControlPath=none $VM_USER@avanti-crm-iap 'set -e
   cd $d; git fetch -q origin <branch>; git checkout -q -B branch FETCH_HEAD; git log -1 --oneline
   DEPLOY_IP=127.0.0.1 ./deploy-staging.sh'
 ```
-This is for staging (a pushed branch). Prod ships merged `main`, and the VM already does that
+This is for staging (a pushed branch). Its output can come back empty through the tunnel (10 Dec 2026: the run shipped but printed nothing), so verify on the VM, not from the log: `systemctl is-active avanti-crm-staging`, `curl -s localhost:8081/healthz`, and since staging bypasses login, call the RPC you changed directly: `curl -s -H 'Content-Type: application/json' -X POST localhost:8081/api/rpc -d '{"method":"getPipeline","args":[0]}'`. Prod ships merged `main`, and the VM already does that
 for itself: the Deploy button, or `vm/deploy_from_vm.sh prod` over ssh. The VM has no `npx`, so
 the Tailwind build is skipped and the page loads the Play CDN CSS. That is fine for staging.
 
@@ -115,7 +157,41 @@ Stripe webhook endpoints can be created by API with the key in secret `avanti-cr
 `avanti-stripe-webhook-secret`. Razorpay has no API for this: the CRM owner adds the webhook in
 its dashboard. Leave the older Stripe endpoint for avantifellowsusa.org alone.
 
-## 5. Finish
+## 5. Discord as a bot (token from Secret Manager)
+
+`discord_send.sh` in this folder reads a bot token from Secret Manager into a variable (never
+printed) and posts through Discord's REST API. Needs `discord.com` (section 0) and section 1.
+
+```bash
+DISCORD_PROJECT=<project> DISCORD_SECRET=<secret> bash .claude/skills/crm-cloud-deploy/discord_send.sh --whoami     # which bot; read-only
+DISCORD_PROJECT=<project> DISCORD_SECRET=<secret> bash .claude/skills/crm-cloud-deploy/discord_send.sh <channel_or_thread_id> "message"
+```
+It prints `SENT ok · msg_id=…` or `FAILED: HTTP <code> …` (403 = the bot can't see that
+channel). `@`-mentions are not pinged (`allowed_mentions` is empty), so a pasted mention can't
+page anyone by accident.
+
+Bot tokens in Secret Manager (checked with `--whoami`, 10 Dec 2026). `DISCORD_PROJECT` defaults to
+`avantifellows`:
+
+| `DISCORD_PROJECT` | `DISCORD_SECRET` | Bot |
+|---|---|---|
+| `af-org-tool` | `discord-admin-bot-token` | **af-akshay-task-bot**, the CRM owner's task bot: use this for updates in threads |
+| `avantifellows` | `avanti-discord-bot-token` | **Avanti CRM** (the CRM's own bot; the script's default) |
+| `avantifellows` | `org-tool-discord-token` | **Avanti Org Reader** |
+
+```bash
+DISCORD_PROJECT=af-org-tool DISCORD_SECRET=discord-admin-bot-token \
+  bash .claude/skills/crm-cloud-deploy/discord_send.sh <thread_id> "update"
+```
+A thread's id: list the server's active threads with the same token
+(`GET /guilds/<guild>/threads/active`, then match on `name`), or Discord Developer Mode → Copy ID.
+A cloud post is a plain message: it does not re-anchor the thread to this session (that is the
+laptop bot's `send.py`). A thread already anchored stays anchored.
+
+Posting is outward-facing: confirm the channel and the text unless the owner just asked for that
+exact post.
+
+## 6. Finish
 
 - Report what shipped (commit), the health result, and anything not verified.
 - `git worktree remove <scratchpad>/deploy-main`.
