@@ -86,7 +86,7 @@
       '<div><div class="text-xs text-zinc-500">Total</div><div class="text-xl font-bold text-teal-700">'+full(x.total,cur)+'</div></div></div>'+
       '<div class="flex h-3 rounded-full bg-zinc-100 overflow-hidden mt-3"><i style="width:'+rw+'%" class="block bg-teal-600"></i><i style="width:'+mw+'%" class="block bg-amber-400"></i></div>'+
       '<div class="flex justify-between text-xs text-zinc-500 mt-1"><span>'+(x.goal?Math.round(x.total/x.goal*100)+'% of '+full(x.goal,cur):'No goal')+'</span><span>'+x.donors+' gift'+(x.donors===1?'':'s')+
-      (x.match_left!=null?' · '+full(x.match_left,cur)+' of match left':'')+'</span></div></div>';
+      (x.match_left!=null?' · '+full(x.match_left,cur)+' of match left':'')+(x.match_paid?' · '+full(x.match_paid,cur)+' of the match paid':'')+'</span></div></div>';
   }
 
   function renderFundraiser(id){
@@ -123,10 +123,11 @@
       '<div class="grid md:grid-cols-2 gap-4">'+
       '<label class="block">'+lab('Charity','one per fundraiser; can\'t change once it has gifts')+'<select name="home" onchange="_frHome(this.value)" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm">'+
         '<option value="india"'+(!usa?' selected':'')+'>₹ Avanti Fellows (India) · Indian citizens · 80G</option><option value="usa"'+(usa?' selected':'')+'>$ Avanti Fellows USA · everyone · 501(c)(3)</option></select></label>'+
-      inp('match_name','Matching donor (shown on the page)',f.match_name,'maxlength="120" placeholder="Needed if there is a match"')+'</div>'+
+      inp('match_name','Matching donor (shown on the page)',f.match_name,'maxlength="120" placeholder="Needed if there is a match"')+
+      inp('match_account_id','Matching donor\'s account (optional)',f.match_account_id,'maxlength="64" placeholder="ACC-… · their own gifts here pay the match"')+'</div>'+
       '<div id="box-inr"'+(usa?' hidden':'')+'>'+matchBox(f,'inr','₹','Goal and match · rupees')+'</div>'+
       '<div id="box-usd"'+(usa?'':' hidden')+'>'+matchBox(f,'usd','$','Goal and match · dollars')+'</div>'+
-      '<p class="text-xs text-zinc-500">Matched = the gifts on this page (each counted up to the per-gift cap) × the ratio, up to the total cap. Only gifts made on this page count, and refunds drop out.</p>'+
+      '<p class="text-xs text-zinc-500">Matched = the gifts on this page (each counted up to the per-gift cap) × the ratio, up to the total cap. Only gifts made on this page count, and refunds drop out. When the matching donor\'s account is set, their own gifts on the page pay the match: they are not counted as raised, nor matched again.</p>'+
       amountsBox(f,usa)+
       '<div>'+lab('Photo','shown at the top of the page; location data is removed')+'<div class="flex items-center gap-3">'+
         '<img id="fr-photo" class="h-20 w-32 object-cover rounded-lg border border-zinc-200'+(photoSrc?'':' hidden')+'" src="'+aesc(photoSrc)+'" alt="">'+
@@ -139,7 +140,7 @@
       h+='<h2 class="text-lg font-semibold mb-2">Gifts on this page <span class="text-zinc-400 font-normal">'+g.length+'</span></h2>'+
         (g.length?'<div class="card ring-soft overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-xs uppercase text-zinc-500"><th class="p-2">Date</th><th class="p-2">Donor</th><th class="p-2 text-right">Amount</th><th class="p-2">Counts</th></tr></thead><tbody>'+
           g.map(function(x){var cur=(x.currency||'').toUpperCase(), bad=(x.tag_type==='Reimbursement'||x.tag_type==='Not a donation'||/pending|failed/.test(x.source||''));
-            return '<tr class="border-t border-zinc-100"><td class="p-2 whitespace-nowrap">'+esc(x.date)+'</td><td class="p-2">'+(x.account_id?'<a onclick="go(\'donor\',\''+esc(x.account_id)+'\')" class="text-teal-700 hover:underline cursor-pointer" title="Open this donor\'s account">'+esc(x.donor_name||'—')+'</a>':esc(x.donor_name||'—'))+(x.show_name==='1'?' <span class="text-[11px] text-zinc-400">listed</span>':'')+'</td><td class="p-2 text-right tabular-nums">'+full(x.amount,cur)+'</td><td class="p-2">'+(bad?'<span class="text-zinc-400">No ('+esc(x.tag_type||x.source)+')</span>':'Yes')+'</td></tr>';}).join('')+
+            return '<tr class="border-t border-zinc-100"><td class="p-2 whitespace-nowrap">'+esc(x.date)+'</td><td class="p-2">'+(x.account_id?'<a onclick="go(\'donor\',\''+esc(x.account_id)+'\')" class="text-teal-700 hover:underline cursor-pointer" title="Open this donor\'s account">'+esc(x.donor_name||'—')+'</a>':esc(x.donor_name||'—'))+(x.show_name==='1'?' <span class="text-[11px] text-zinc-400">listed</span>':'')+'</td><td class="p-2 text-right tabular-nums">'+full(x.amount,cur)+'</td><td class="p-2">'+(bad?'<span class="text-zinc-400">No ('+esc(x.tag_type||x.source)+')</span>':(f.match_account_id&&x.account_id===f.match_account_id&&+f['match_ratio_'+(cur==='USD'?'usd':'inr')]?'<span class="text-amber-700" title="The matching donor\'s own gift: it pays the match">Pays the match</span>':'Yes'))+'</td></tr>';}).join('')+
           '</tbody></table></div>':'<div class="text-sm text-zinc-500">No gifts yet.</div>');
     }
     setView(h);
@@ -163,7 +164,7 @@
 
   function vals(){
     var fm=document.getElementById('frform'), v={};
-    ['title','ends_on','organiser_name','organiser_email','message_for','story','home','match_name','amounts','amounts_month'].forEach(function(k){v[k]=fm.elements[k].value;});
+    ['title','ends_on','organiser_name','organiser_email','message_for','story','home','match_name','match_account_id','amounts','amounts_month'].forEach(function(k){v[k]=fm.elements[k].value;});
     v.monthly=fm.elements.monthly.checked?'1':'';
     var c=v.home==='usa'?'usd':'inr';   // only the fundraiser's own currency
     ['goal_','match_ratio_','match_cap_','match_per_gift_'].forEach(function(k){v[k+c]=fm.elements[k+c].value;});

@@ -48,6 +48,11 @@ The give form sits right under the totals, with the tax details for that charity
 The match is set per currency on the fundraiser's page in the CRM:
 
 - **Matching donor**: the name shown on the page ("matched 1:1 by …"). Needed whenever there is a match.
+- **Matching donor's account** (optional): their account id (ACC-…). Set it when the matching donor
+  pays the match by giving on the page themselves. Their own gifts there then **pay the match**: they
+  are not counted as raised, not matched again, and not listed as supporters. The CRM's totals card
+  shows how much of the match they have paid, and the gift list marks those gifts **Pays the match**.
+  Without it, a matcher's gift on the page is counted twice: once as a gift and again as the match.
 - **Match ratio**, picked from a list: **No match**, **1:2** (half of each gift), **1:1** (each gift
   doubled), **2:1** (tripled) or **3:1** (×4).
 - **Total match cap**: the most the matching donor will give. Blank = no cap.
@@ -86,7 +91,9 @@ every live page straight away. To leave the story off one fundraiser, untick **S
   (India time). The page and its totals stay up.
 
 Matched = the gifts on the page (each counted up to the per-gift cap) × the ratio, up to the
-total cap. It is worked out every time the page loads, so a refund lowers it straight away.
+total cap. It is worked out every time the page loads, so a refund lowers it straight away. Gifts
+from the matching donor's own account (when it is set) are the match being paid, so they are left
+out of both raised and matched.
 
 ## Emails to the organiser
 

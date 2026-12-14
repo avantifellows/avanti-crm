@@ -30,6 +30,12 @@ still clearing do not count (constants.NON_DONATION_TAGS / PENDING_SOURCES).
 THE MATCH is worked out, never stored: per currency,
     matched = min(Σ min(gift, per_gift_cap) × ratio, total_cap)
 with a 0 cap meaning "no cap" and a 0 ratio meaning "no match". A refund lowers it by itself.
+THE MATCHER'S OWN GIFTS PAY THE MATCH (14 Dec 2026). When `match_account_id` names the matching
+donor's account and they give on the page in a currency that has a match, that gift is the match
+being paid, not a gift to be matched: it is left out of "raised", of the gift count, of the
+supporters list and of the match itself, and shown as `match_paid`. Before this a matcher's ₹ gift
+was counted as raised and then matched 1:1 on top of the match it was paying, so the page showed
+the same money twice (is_match_payment).
 
 MONTHLY GIFTS (5 Dec 2026). A page can offer "Monthly" beside "Once" (`monthly`), with its own
 amount buttons (`amounts`, `amounts_month`; blank = the charity's, from Page content). A monthly
@@ -176,6 +182,10 @@ def _clean(values: dict) -> dict:
             datetime.strptime(out["ends_on"], "%Y-%m-%d")
         except ValueError:
             raise UserError("The last day to give must be a date")
+    if out.get("match_account_id"):
+        with webdb._conn() as c:
+            if not c.execute("SELECT 1 FROM accounts WHERE account_id = ?", (out["match_account_id"],)).fetchone():
+                raise UserError(f"No account {out['match_account_id']}: give the matching donor's account id (ACC-…)")
     return out
 
 
@@ -410,6 +420,16 @@ def _counts(d: dict) -> bool:
             and not (d.get("source") or "").startswith(PENDING_SOURCES))
 
 
+def is_match_payment(f: dict, r: dict) -> bool:
+    """True when `r` is the matching donor's own gift in a currency the page matches: it pays the
+    match rather than being matched (see THE MATCHER'S OWN GIFTS in the module docstring)."""
+    acc = (f.get("match_account_id") or "").strip()
+    if not acc or (r.get("account_id") or "") != acc:
+        return False
+    sfx = "usd" if (r.get("currency") or "").upper() == "USD" else "inr"
+    return bool(float(f.get(f"match_ratio_{sfx}") or 0))
+
+
 def matched(gifts: list[float], ratio: float, cap: float, per_gift: float) -> float:
     if not ratio:
         return 0.0
@@ -446,24 +466,31 @@ def _in_time(f: dict, r: dict) -> bool:
 
 
 def totals(f: dict, rows: list[dict]) -> dict:
-    """Per currency: raised, matched, total, donors, goal, the match terms and what is left."""
+    """Per currency: raised, matched, total, donors, goal, the match terms and what is left, and
+    match_paid (what the matching donor has given on the page towards the match)."""
     out = {}
     rows = [r for r in rows if _in_time(f, r)]
     for cur, sfx in (("INR", "inr"), ("USD", "usd")):
-        gifts = [float(r["amount"] or 0) for r in rows if (r.get("currency") or "").upper() == cur and _counts(r)]
+        mine = [r for r in rows if (r.get("currency") or "").upper() == cur and _counts(r)]
+        gifts = [float(r["amount"] or 0) for r in mine if not is_match_payment(f, r)]
+        paid = round(sum(float(r["amount"] or 0) for r in mine if is_match_payment(f, r)), 2)
         ratio, cap, per = (float(f.get(f"match_{k}_{sfx}") or 0) for k in ("ratio", "cap", "per_gift"))
         m = matched(gifts, ratio, cap, per)
         raised = round(sum(gifts), 2)
         out[cur] = {"raised": raised, "matched": m, "total": round(raised + m, 2), "donors": len(gifts),
                     "goal": float(f.get(f"goal_{sfx}") or 0), "ratio": ratio, "cap": cap, "per_gift": per,
-                    "match_left": round(max(0.0, cap - m), 2) if (ratio and cap) else None}
+                    "match_left": round(max(0.0, cap - m), 2) if (ratio and cap) else None,
+                    "match_paid": paid}
     return out
 
 
-def supporters(rows: list[dict], n: int = 12) -> list[dict]:
-    """Donors who ticked "show my first name": first name, amount, currency, date, message."""
+def supporters(rows: list[dict], n: int = 12, f: dict | None = None) -> list[dict]:
+    """Donors who ticked "show my first name": first name, amount, currency, date, message.
+    With `f`, the matching donor's own gifts are left out: the match line names them."""
     out, subs = [], set()
     for r in rows:
+        if f and is_match_payment(f, r):
+            continue
         if r.get("show_name") == "1" and _counts(r) and not (r.get("sub") and r["sub"] in subs):
             subs.add(r.get("sub") or None)
             first = (r.get("donor_name") or "").strip().split(" ")[0]
@@ -689,7 +716,7 @@ def page_html(f: dict, rows: list[dict], preview: str = "") -> str:
     ph = photo(f["fundraiser_id"])
     closed = status != "live" or ended(f)
     ends = f"Gifts close at the end of {_date(f['ends_on'])} (India time)." if f.get("ends_on") and not closed else ""
-    sup = supporters(rows) if f.get("show_supporters") == "1" else []
+    sup = supporters(rows, f=f) if f.get("show_supporters") == "1" else []
     return fundraiser_page.page_html(f, rows, totals(f, rows), sup, ph["updated_at"] or "x" if ph else None,
                                      closed, ends)
 

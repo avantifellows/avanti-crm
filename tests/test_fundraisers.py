@@ -91,6 +91,37 @@ def test_totals_count_only_banked_gifts_and_keep_currencies_apart(db):
     assert [s["name"] for s in fr.supporters(rows)] == ["Dev", "Dev", "Dev"]
 
 
+def test_matchers_own_gift_pays_the_match_not_counted_twice(db):
+    """The matching donor gives on the page to pay their match: that money is the match, so it is
+    neither raised nor matched again (it used to show twice: raised, then matched 1:1)."""
+    with webdb._conn() as c:
+        c.execute("INSERT INTO accounts (account_id, account_name) VALUES ('ACC-EXAMPLE', 'Ravi Test')")
+    f = _live(match_ratio_inr=1, match_cap_inr=0, match_per_gift_inr=0, match_account_id="ACC-EXAMPLE")
+    fid = f["fundraiser_id"]
+    _donation("DON-RAZORPAY-g1", 3000)
+    _donation("DON-RAZORPAY-g2", 2000)
+    _donation("DON-RAZORPAY-m1", 5000, account_id="ACC-EXAMPLE", donor_name="Ravi Test")
+    _donation("DON-STRIPE-m2", 50, "USD", platform="Stripe", entity="AF USA", source="stripe_api",
+              account_id="ACC-EXAMPLE")                               # no $ match: an ordinary gift
+    for ref, did in (("g1", "DON-RAZORPAY-g1"), ("g2", "DON-RAZORPAY-g2"), ("m1", "DON-RAZORPAY-m1"),
+                     ("pi_m2", "DON-STRIPE-m2")):
+        fr.link(ref, fid, did, show_name=True)
+    rows = fr._gift_rows([fid])[fid]
+    t = fr.totals(f, rows)
+    assert (t["INR"]["raised"], t["INR"]["matched"], t["INR"]["total"]) == (5000, 5000, 10000)
+    assert t["INR"]["donors"] == 2 and t["INR"]["match_paid"] == 5000
+    assert t["USD"]["raised"] == 50 and t["USD"]["match_paid"] == 0
+    assert [s["amount"] for s in fr.supporters(rows, f=f) if s["currency"] == "INR"] == [2000, 3000]
+    # Without the account set, the old behaviour: the matcher's gift is raised and matched.
+    t0 = fr.totals({**f, "match_account_id": ""}, rows)["INR"]
+    assert (t0["raised"], t0["matched"]) == (10000, 10000)
+
+
+def test_match_account_must_exist(db):
+    with pytest.raises(UserErr):
+        _live(match_account_id="ACC-NOSUCH")
+
+
 # ------------------------------------------------------------------ CRM RPCs
 @pytest.fixture(autouse=True)
 def _approvers(monkeypatch):
