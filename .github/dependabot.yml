@@ -1,13 +1,14 @@
 version: 2
 updates:
+  # Security updates only. Version-update PRs just raise floors in requirements.txt,
+  # but prod and CI install requirements.lock, so they test nothing and leave the two
+  # files disagreeing. A limit of 0 turns version updates off; security updates
+  # (on in the repo settings) are not affected. Routine upgrades = one tested lock update.
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
-    groups:
-      python-minor:
-        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 0
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
