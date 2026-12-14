@@ -75,8 +75,6 @@ AACTA7882Q  # Avanti Fellows' own PAN, printed on every 80G receipt and the publ
 
 [path]
 .claude/settings.json  # Claude Code project settings, no data
-discord_mcp/package.json  # npm manifest
-discord_mcp/package-lock.json  # npm lockfile
 docs/help/manifest.json  # Learn-page index
 docs/*.doc.json  # Claude Doc sidecars (doc ids only)
 data/sources/geonames_*  # public GeoNames reference tables
