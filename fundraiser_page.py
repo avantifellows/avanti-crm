@@ -722,7 +722,9 @@ def _give(f: dict, t: dict, home: str, base: str = "", preview: bool = False) ->
 <a class="btn" href="{AF_USA_DONATE}">Visit Avanti Fellows USA ›</a></div>"""
     india_fields = f"""<div class="row2"><label class="f"><span>PAN{REQ}</span><input name="pan" maxlength="10" style="text-transform:uppercase" placeholder="ABCDE1234F" autocomplete="off"></label>
 <label class="f">Mobile (optional)<input name="phone" type="tel" autocomplete="tel"></label></div>
-<label class="f"><span>Address, with PIN code{REQ}</span><textarea name="address" rows="2" autocomplete="street-address"></textarea></label>""" if india else ""
+<label class="f"><span>Address, with PIN code{REQ}</span><textarea name="address" rows="2" autocomplete="street-address"></textarea></label>
+<label class="f">Giving for your child or someone else? Their name (optional)<input name="gift_for" maxlength="100"></label>
+<p class="note">The receipt stays in your name, for your 80G deduction. Where the page lists givers, it shows their name instead of yours.</p>""" if india else ""
     first = ((f.get("message_for") or "").strip()
              or (f.get("organiser_name") or "").strip().split(" ")[0])   # "Messages are for", else the organiser
     public = f.get("show_supporters") == "1"
@@ -742,7 +744,7 @@ def _give(f: dict, t: dict, home: str, base: str = "", preview: bool = False) ->
 <form id="give-form" novalidate>{cit}
 <div id="fields">{freq}<div class="presets" id="presets" style="--cols:{_cols(len(am['once']))}">{chips}</div>
 <label class="f" id="otherbox" hidden><span>Your amount (<span id="range">{_e(ranges["once"])}</span>)</span><input name="amount" id="amount" inputmode="decimal" placeholder="{s['sym']}" autocomplete="off"></label>
-<label class="f"><span>Full name{REQ if india else ""}</span><input name="name" autocomplete="name"></label>
+<label class="f"><span>{"Your full name, as on your PAN" if india else "Full name"}{REQ if india else ""}</span><input name="name" autocomplete="name"></label>
 <label class="f"><span>Email{REQ if india else ""}</span><input name="email" type="email" autocomplete="email"></label>{india_fields}{message}{show}
 <button class="btn" type="submit" id="go"{" disabled" if preview else ""}>{"Gifts open once the page is approved" if preview else "Give " + _money(cur, pick)}</button><p class="pay">{_e(s['pay'])}</p></div></form>
 <div id="pay" hidden><div id="checkout"></div></div>

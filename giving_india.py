@@ -150,6 +150,9 @@ def check(form: dict) -> tuple[dict, str, str]:
          "pan": (form.get("pan") or "").strip().upper(),
          "address": " ".join((form.get("address") or "").split())[:250],
          "comments": " ".join((form.get("comments") or "").split())[:250],
+         # whom the gift is for, when a parent gives in a child's name (14 Dec 2026): the receipt
+         # names the PAN holder, this keeps the child's name with the gift
+         "gift_for": " ".join((form.get("gift_for") or "").split())[:100],
          "citizen": form.get("citizen") == "yes"}
     if not d["citizen"]:
         return d, ("This page is for Indian citizens only. If you are not one, please give "
@@ -184,7 +187,8 @@ def error_json(error: str, field: str = "") -> dict:
 def _notes(d: dict, freq: str) -> dict:
     return {"source": "crm-give", "giving_frequency": freq, "name": d["name"],
             "indian_citizen": "yes", "pan": d["pan"], "address": d["address"],
-            **({"comments": d["comments"]} if d.get("comments") else {})}
+            **({"comments": d["comments"]} if d.get("comments") else {}),
+            **({"gift_for": d["gift_for"]} if d.get("gift_for") else {})}
 
 
 def _plan_id(freq: str, paise: int) -> str:
@@ -370,7 +374,7 @@ def give_html(freq: str = "once", error: str = "", d: dict | None = None,
         <input name="amount" id="amount" inputmode="decimal" autocomplete="off" value="{v('amount')}"
           placeholder="Other amount" aria-label="Other amount in rupees"></label></fieldset>
     <fieldset><legend>Your details</legend>
-      <label class="field">Full name<span class="req" aria-hidden="true" style="color:#CD4638"> *</span><input name="name" required autocomplete="name" value="{v('name')}"></label>
+      <label class="field">Your full name, as on your PAN<span class="req" aria-hidden="true" style="color:#CD4638"> *</span><input name="name" required autocomplete="name" value="{v('name')}"></label>
       <label class="field">Email<span class="req" aria-hidden="true" style="color:#CD4638"> *</span><input name="email" type="email" required autocomplete="email" value="{v('email')}"></label>
       <label class="field">Mobile (optional)<input name="phone" type="tel" autocomplete="tel" value="{v('phone')}"></label>
       <label class="field">PAN<span class="req" aria-hidden="true" style="color:#CD4638"> *</span><input name="pan" required autocomplete="off" maxlength="10"
@@ -378,6 +382,7 @@ def give_html(freq: str = "once", error: str = "", d: dict | None = None,
         placeholder="ABCDE1234F" value="{v('pan')}"></label>
       <label class="field">Address, with PIN code<span class="req" aria-hidden="true" style="color:#CD4638"> *</span><textarea name="address" rows="2" required
         autocomplete="street-address">{v('address')}</textarea></label>
+      <label class="field">Giving for someone, such as your child? Their name (optional)<input name="gift_for" maxlength="100" value="{v('gift_for')}"></label>
       <label class="field">Comments (optional)<input name="comments" maxlength="250" value="{v('comments')}"></label>
       <p class="note" style="margin-top:0">Indian tax rules require your PAN and address for the
         80G receipt and for our report of donations to the Income Tax Department.</p>

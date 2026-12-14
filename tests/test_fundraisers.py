@@ -576,6 +576,27 @@ def test_link_previews_show_the_page_photo_else_kajal(client):
     assert "/give/pitch/india/share.jpg" in _re.search(r'property="og:image" content="([^"]+)"', home).group(1)
 
 
+def test_a_parent_can_give_gift_for_of_a_child(client):
+    """The receipt names the PAN holder (notes.name); the child's name rides along as gift_for,
+    and the page's supporters list shows it instead of the parent's."""
+    f = _live(organiser_email="asha@example.com", show_supporters="1")
+    fid = f["fundraiser_id"]
+    page = client.get(f"/give/f/{fid}").text
+    assert "Your full name, as on your PAN" in page and 'name="gift_for"' in page
+    d, err, _ = gi.check({**DONOR, "citizen": "yes", "gift_for": "  Ravi   Test "})
+    assert not err and gi._notes(d, "once")["gift_for"] == "Ravi Test"
+    assert gi._notes(gi.check({**DONOR, "citizen": "yes"})[0], "once").get("gift_for") is None
+    _donation("DON-RAZORPAY-pb1", 1000, donor_name="Priya Sharma")
+    assert fr.link_from_notes("DON-RAZORPAY-pb1", "pb1", {"fundraiser": fid, "show_name": "1",
+                                                          "gift_for": "Ravi Test"})
+    rows = fr._gift_rows([fid])[fid]
+    assert [s["name"] for s in fr.supporters(rows)] == ["Ravi"]
+    import fundraiser_notify as fn
+    assert "Priya Sharma (for Ravi Test)" in fn.gift_email(f, rows, rows[0])[1]
+    fr.link("pb1", fid, "DON-RAZORPAY-pb1", True, "")                  # a replay keeps it
+    assert fr._gift_rows([fid])[fid][0]["gift_for"] == "Ravi Test"
+
+
 def test_a_giver_can_leave_a_message(client, monkeypatch):
     f = _live(organiser_email="asha@example.com")
     fid = f["fundraiser_id"]
@@ -619,7 +640,7 @@ def test_required_fields_are_starred(client):
     f = _live()
     page = client.get(f"/give/f/{f['fundraiser_id']}").text
     star = fp.REQ
-    for label in ("Full name", "Email", "PAN", "Address, with PIN code"):
+    for label in ("Your full name, as on your PAN", "Email", "PAN", "Address, with PIN code"):
         assert f">{label}{star}<" in page or f'class="f">{label}{star}' in page, label
     assert f"Mobile (optional){star}" not in page
     us = _live(title="US run", home="usa", goal_usd=1000)

@@ -119,6 +119,7 @@ def details(p: dict) -> dict | None:
     return {"name": (notes.get("name") or "").strip(), "email": (p.get("email") or "").strip(),
             "phone": (p.get("contact") or "").strip(), "pan": (notes.get("pan") or "").strip().upper(),
             "address": (notes.get("address") or "").strip(), "comments": (notes.get("comments") or "").strip(),
+            "gift_for": (notes.get("gift_for") or "").strip(),
             "amount": round(float(p.get("amount") or 0) / 100, 2), "date": when.strftime("%d.%m.%Y"),
             "mode": MODES.get(p.get("method") or "", (p.get("method") or "Online").title()),
             "payment_id": p.get("id") or "", "monthly": notes.get("giving_frequency") == "monthly",
@@ -143,6 +144,7 @@ def email(d: dict) -> tuple[str, str]:
                        + (" · monthly gift" if d.get("monthly") else "")),
         row("Purpose of donation", e("purpose")),
     ] + ([row("Fundraiser", e("fundraiser"))] if d.get("fundraiser") else [])
+      + ([row("Given for", e("gift_for"))] if d.get("gift_for") else [])
       + ([row("Donor's comments", e("comments"))] if d.get("comments") else []))
     first = html.escape((d.get("name") or "").split(" ")[0] or "there")
     body = f"""<div style="font-family:Georgia,serif;max-width:640px;color:#141413">

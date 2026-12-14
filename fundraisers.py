@@ -101,7 +101,8 @@ LATER_COLUMNS = {"usd_follows_inr": "TEXT", "show_pitch": "TEXT", "message_for":
                  # 5 Dec 2026: the preview link, the page's own amount buttons, and "Monthly"
                  "preview_key": "TEXT", "amounts": "TEXT", "amounts_month": "TEXT", "monthly": "TEXT"}
 GIFT_LATER_COLUMNS = {"message": "TEXT",     # the giver's message (28 Nov 2026)
-                      "sub": "TEXT"}         # the subscription, for a monthly gift (5 Dec 2026)
+                      "sub": "TEXT",         # the subscription, for a monthly gift (5 Dec 2026)
+                      "gift_for": "TEXT"}   # whom a ₹ gift is for, e.g. the giver's child (14 Dec 2026)
 AMOUNT_FIELDS = {"amounts": "once", "amounts_month": "month"}
 FLAGS = ("show_supporters", "usd_follows_inr", "show_pitch", "monthly")
 MAX_MESSAGE = 250
@@ -326,23 +327,29 @@ def set_status(fid: str, status: str, by: str) -> dict:
 
 # ------------------------------------------------------------------ gifts → fundraisers
 def link(ref: str, fid: str, donation_id: str = "", show_name: bool = False, message: str = "",
-         sub: str = "") -> bool:
+         sub: str = "", gift_for: str = "") -> bool:
     """Tie one payment (Razorpay payment id / Stripe PaymentIntent id) to a fundraiser, with the
-    giver's message if they left one, and `sub`, the subscription, for a monthly gift.
-    Idempotent: a replay keeps an already-known donation id, message and subscription."""
+    giver's message if they left one, `sub`, the subscription, for a monthly gift, and
+    `gift_for`, whom the gift is for (a parent giving in a child's name; the page lists that name).
+    Idempotent: a replay keeps an already-known donation id, message, subscription and gift_for."""
     if not ref or not fid or not get(fid):
         return False
     ensure_tables()
     message = " ".join(str(message or "").split())[:MAX_MESSAGE]
+    gift_for = " ".join(str(gift_for or "").split())[:100]
     with webdb._conn() as c:
-        c.execute("INSERT INTO fundraiser_gifts (ref, fundraiser_id, donation_id, show_name, message, sub, created_at) "
-                  "VALUES (?,?,?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET fundraiser_id=excluded.fundraiser_id, "
+        c.execute("INSERT INTO fundraiser_gifts (ref, fundraiser_id, donation_id, show_name, message, sub, gift_for, "
+                  "created_at) "
+                  "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET fundraiser_id=excluded.fundraiser_id, "
                   "show_name=excluded.show_name, donation_id=CASE WHEN excluded.donation_id != '' "
                   "THEN excluded.donation_id ELSE fundraiser_gifts.donation_id END, "
                   "message=CASE WHEN excluded.message != '' THEN excluded.message "
                   "ELSE IFNULL(fundraiser_gifts.message, '') END, "
-                  "sub=CASE WHEN excluded.sub != '' THEN excluded.sub ELSE IFNULL(fundraiser_gifts.sub, '') END",
-                  (ref, fid, donation_id, "1" if show_name else "", message, sub or "", webdb.now_iso()))
+                  "sub=CASE WHEN excluded.sub != '' THEN excluded.sub ELSE IFNULL(fundraiser_gifts.sub, '') END, "
+                  "gift_for=CASE WHEN excluded.gift_for != '' THEN excluded.gift_for "
+                  "ELSE IFNULL(fundraiser_gifts.gift_for, '') END",
+                  (ref, fid, donation_id, "1" if show_name else "", message, sub or "", gift_for,
+                   webdb.now_iso()))
     return True
 
 
@@ -355,7 +362,7 @@ def link_from_notes(donation_id: str, payment_id: str, notes) -> bool:
     if not isinstance(notes, dict) or not notes.get("fundraiser"):
         return False
     return link(payment_id, str(notes["fundraiser"]), donation_id, _yes(notes.get("show_name")),
-                notes.get("comments") or "", str(notes.get("subscription") or ""))
+                notes.get("comments") or "", str(notes.get("subscription") or ""), notes.get("gift_for") or "")
 
 
 def _pi_id(pi) -> str:
@@ -442,6 +449,7 @@ def _gift_rows(fids: list[str] | None = None) -> dict:
     """fundraiser_id → [donation rows on that page, each with show_name]."""
     ensure_tables()
     q = ("SELECT g.fundraiser_id, g.show_name, IFNULL(g.message, '') AS message, IFNULL(g.sub, '') AS sub, "
+         "IFNULL(g.gift_for, '') AS gift_for, "
          "d.donation_id, d.date, "
          "d.amount, d.currency, d.donor_name, d.tag_type, d.source, IFNULL(d.account_id, '') AS account_id "
          "FROM fundraiser_gifts g "
@@ -486,14 +494,16 @@ def totals(f: dict, rows: list[dict]) -> dict:
 
 def supporters(rows: list[dict], n: int = 12, f: dict | None = None) -> list[dict]:
     """Donors who ticked "show my first name": first name, amount, currency, date, message.
-    With `f`, the matching donor's own gifts are left out: the match line names them."""
+    A gift made for someone else (gift_for, e.g. a parent giving for their child) shows that
+    person's first name instead. With `f`, the matching donor's own gifts are left out: the
+    match line names them."""
     out, subs = [], set()
     for r in rows:
         if f and is_match_payment(f, r):
             continue
         if r.get("show_name") == "1" and _counts(r) and not (r.get("sub") and r["sub"] in subs):
             subs.add(r.get("sub") or None)
-            first = (r.get("donor_name") or "").strip().split(" ")[0]
+            first = ((r.get("gift_for") or "").strip() or (r.get("donor_name") or "").strip()).split(" ")[0]
             out.append({"name": first or "A supporter", "amount": float(r["amount"] or 0),
                         "currency": (r.get("currency") or "").upper(), "date": r.get("date") or "",
                         "message": r.get("message") or "", "monthly": bool(r.get("sub"))})

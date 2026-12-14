@@ -61,7 +61,12 @@ card or bank), which the donor approves once.
   to the AF USA page.
 - **The donor's details:** name, email, **PAN** and **address** are required (mobile is
   optional). Indian tax rules need the PAN and address for the 80G receipt and for the
-  Form 10BD report of donations.
+  Form 10BD report of donations. The name field asks for **your full name, as on your PAN**, since
+  that is whose name the 80G receipt carries. A parent giving in a child's name puts the child in
+  the optional **Giving for someone?** field: it shows on the provisional receipt ("Given for") and
+  in the gift's Notes (`giving page: one-time · given for …`), while the receipt stays in the
+  payer's name. Razorpay itself does not tell us the payer's name (card holder names come back
+  blank and UPI gives only the UPI ID), so this field is the only way to know.
 - **In the CRM** each gift is a donation with platform **Razorpay**, entity **AF India**,
   attached to the donor's Individual account. **Notes** read `giving page: monthly · sub_…`.
 - **The PAN and address are stored in the CRM, admins only.** They are kept apart from the

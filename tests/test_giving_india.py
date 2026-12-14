@@ -96,6 +96,8 @@ def test_notes_text_keeps_pan_out_of_the_crm():
     n = {"source": "crm-give", "giving_frequency": "month", "name": "Priya",
          "pan": "ABCDE1234F", "address": "Pune", "subscription": "sub_7"}
     assert razorpay_api_import._notes_text(n) == "giving page: monthly · sub_7"
+    n = {"source": "crm-give", "giving_frequency": "once", "name": "Priya", "gift_for": "Asha  Example"}
+    assert razorpay_api_import._notes_text(n) == "giving page: one-time · given for Asha Example"
     assert razorpay_api_import._notes_text({"x": "1"}) == '{"x": "1"}'   # other payments unchanged
     assert razorpay_api_import._notes_text([]) == ""
 

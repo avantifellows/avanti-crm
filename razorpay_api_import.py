@@ -180,7 +180,9 @@ def _notes_text(notes) -> str:
         freq = {"once": "one-time", "month": "monthly", "year": "annual"}.get(
             notes.get("giving_frequency", ""), "")
         sub = notes.get("subscription") or ""
-        return f"giving page: {freq}" + (f" · {sub}" if sub else "")
+        who = " ".join(str(notes.get("gift_for") or "").split())
+        return (f"giving page: {freq}" + (f" · {sub}" if sub else "")
+                + (f" · given for {who}" if who else ""))
     return json.dumps(notes)
 
 

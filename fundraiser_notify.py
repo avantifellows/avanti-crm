@@ -105,7 +105,8 @@ def gift_email(f: dict, rows: list[dict], gift: dict) -> tuple[str, str]:
     amount = F._money(cur, float(gift["amount"] or 0)) + (" a month" if gift.get("sub") else "")
     before = F.totals(f, [r for r in rows if r["donation_id"] != gift["donation_id"]])[cur]["matched"]
     adds = round(F.totals(f, rows)[cur]["matched"] - before, 2)
-    who = html.escape((gift.get("donor_name") or "").strip() or "Someone")
+    who = html.escape((gift.get("donor_name") or "").strip() or "Someone") + (
+        f" (for {html.escape(gift['gift_for'])})" if gift.get("gift_for") else "")
     match = (f"<p>With {html.escape(f.get('match_name') or 'the match')}'s match, that adds another "
              f"{F._money(cur, adds)}.</p>" if adds > 0 else "")
     note = ((f'<p style="border-left:3px solid #E2750F;padding-left:12px;font-style:italic">'
@@ -121,7 +122,8 @@ def digest_email(f: dict, rows: list[dict], new: list[dict]) -> tuple[str, str]:
     import fundraisers as F
     cur, standing = _standing(f, rows)
     total = F._money(cur, sum(float(r["amount"] or 0) for r in new))
-    items = "".join(f"<li>{html.escape((r.get('donor_name') or '').strip() or 'Someone')}: "
+    items = "".join(f"<li>{html.escape((r.get('donor_name') or '').strip() or 'Someone')}"
+                    + (f" (for {html.escape(r['gift_for'])})" if r.get("gift_for") else "") + ": "
                     f"{F._money(cur, float(r['amount'] or 0))}"
                     + (f" <i>“{html.escape(r['message'])}”</i>" if r.get("message") else "") + "</li>" for r in new)
     n = len(new)

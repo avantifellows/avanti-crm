@@ -153,6 +153,12 @@ If **List supporters on the page** is ticked, the page shows recent supporters: 
 and amount only**, and only for donors who ticked "Show my first name and amount on this page"
 when they gave.
 
+On a ₹ page the name field asks for the giver's **full name, as on their PAN** (the 80G receipt is
+in that name), and an optional **Giving for your child or someone else?** field takes the name of
+whom the gift is for. When it is filled in, the supporters list shows that person's first name
+instead of the giver's, the organiser's email says "Priya Sharma (for Ravi)", and the CRM's gift
+list shows "for …" beside the donor.
+
 ## Reviewing a page
 
 1. A page proposed on `/give/start`, or made with **New fundraiser**, starts as **Waiting for
