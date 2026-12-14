@@ -65,9 +65,9 @@ Lists show 50 rows, then **Show more**. Hover any status to see what it means.
 ## Pulling the latest money
 
 New money arrives on its own every six hours. To pull it now, admins open **⟳ Pull latest** at
-the top of Bank Recon and pick **Bank, Stripe, Razorpay & Fidelity**. It runs the same steps as the six-hourly run, in
+the top of Bank Recon and pick **Bank, Stripe, Razorpay, Fidelity & Chariot**. It runs the same steps as the six-hourly run, in
 order: the latest Chase credits from the bank feed, Razorpay payments (AF India), Stripe gifts
-(AF USA, including bank transfers still clearing), Fidelity grant reports, then reconcile, which links gifts to
+(AF USA, including bank transfers still clearing), Fidelity grant reports, Chariot DAF gifts, then reconcile, which links gifts to
 their bank deposits. A message says how many new transactions each source brought in. If one source fails
 (say, a Razorpay key has expired), the others still run and the message names the one that failed.
 
@@ -86,6 +86,20 @@ credit, with your donor and any receipt you already made. If your tag names some
 is left as you tagged it. If a report can't be opened, ⟳ Pull latest
 names it and **Import a file…** still takes the CSV. It reads one new report at a time; if two arrived
 together, the message says one more is waiting, and the next pull (or the next six-hourly run) takes it.
+
+**Chariot gifts come in by themselves.** Chariot collects donor-advised-fund grants (Daffy and other
+DAF sponsors) and some workplace giving for AF USA. The money waits in AF USA's Chariot account
+until someone moves it to Chase, and one transfer can carry several gifts, so the Chase credit names
+no donor. The CRM asks Chariot for each gift once the money has reached Chariot: the donor, their
+fund, the DAF sponsor and the amount. Each becomes a gift on the **Chariot** tab, with its own
+donor account, and gets a DAF acknowledgement rather than a tax receipt. A gift Chariot still shows as
+incoming waits until it arrives. A gift Chariot marks as paid some other way (a cheque straight to
+Chase, say) is left out, because the bank already brought that money in. When the transfer reaches
+Chase, the reconcile puts the gifts under it: whole Chariot deposits, oldest first, that add up to
+the credit to the cent. If they don't add up, the credit shows as missing its gifts instead of a
+wrong match. Don't tag a Chariot credit to a donor with + Tag account; the gifts arrive on their own.
+If Chariot cancels a gift the CRM already counts, ⟳ Pull latest says so until you tag that gift
+Reimbursement.
 
 **Benevity statements.** Upload each Benevity report as downloaded. Every gift on it names the
 bank payment that paid it, so the CRM puts each gift under that exact deposit, even when one
@@ -115,7 +129,7 @@ can **attribute it to a donor now**, before the money lands, so nothing waits on
 A donor who gives through Donorbox (or any Stripe form) **from a US bank account** pays by ACH, which
 takes about **4 business days** to clear. The gift appears on the **Stripe** tab as soon as the donor
 pays, with the **pending** status, so you can see it and tag it to the donor straight away. The CRM
-checks Stripe every six hours, or straight away with **⟳ Pull latest → Bank, Stripe, Razorpay & Fidelity**.
+checks Stripe every six hours, or straight away with **⟳ Pull latest → Bank, Stripe, Razorpay, Fidelity & Chariot**.
 
 - Like a pending check, it **doesn't count** toward giving totals and **can't be receipted** yet, and
   it isn't on the donor's own page.

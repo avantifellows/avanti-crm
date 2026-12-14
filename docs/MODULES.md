@@ -2700,7 +2700,7 @@ cheques as childless `pending` rows (`recon_pending.rows`, added in `getReconcil
 
 **One money refresh (`money_refresh.refreshMoneyFeeds`, Nov 2026).** Bank Recon's **↻ Refresh bank,
 Stripe & Razorpay** button (admins, both entities) runs the money chain's steps in its order:
-`importStripeFC` → `importRazorpayAPI` → `importStripeAPI` → `fidelity_email_import.run` → `reconcile_only.run`. Each step's
+`importStripeFC` → `importRazorpayAPI` → `importStripeAPI` → `fidelity_email_import.run` → `chariot_api_import.run` → `reconcile_only.run`. Each step's
 stats or `{"error"}` come back separately; a failure is logged with a stack trace and doesn't stop
 the rest. The import dialog no longer lists the Stripe / Razorpay "API sync" options (the RPCs stay,
 for the connector's finance role). `refreshMoneyFeeds` is in `agent_rpc.OUT`. `receipts._NOISE_TAGS` is now
@@ -2719,6 +2719,23 @@ account and the credit's receipt, the credit becomes `Bank-Deposit`; else it is 
 per run, oldest first; the rest wait (`waiting`), because a run's second passcode email did not arrive (6 Nov 2026). Money chain:
 `vm/cron/tasks/fidelity_pull.sh`, the LAST step (a break in Microsoft's page must not block reconcile), runs
 `--reconcile` when it adds gifts. Staging skips it. Rows are platform `Fidelity` → `receipts.variant_for` = `daf`.
+
+**Chariot gifts from the API (`chariot_api_import.py`, Dec 2026).** Chariot holds AF USA's DAF and
+workplace gifts in a Chariot Deposit Account (Column N.A.) and pays them to Chase only on a manual
+transfer, which bundles deposits and names no donor. `fetch_donations` reads `GET /v1/donations`
+(Bearer key from secret `avanti-crm-chariot` = `{"api_key": …}` or env `CHARIOT_API_KEY`; amounts in
+cents; pages by `page_token`). Only `RECEIVED_IN_CHARIOT` becomes a gift: `INCOMING_*` waits, `*_OUTSIDE_CHARIOT`
+is never imported (the bank already has it), and a held gift Chariot later marks `CANCELED` makes `run`
+return an `error` until it is tagged `Reimbursement`. Rows: `DON-CHARIOT-<id>`, platform `Chariot`,
+`source=chariot_api`, insert-only; `bank_ref` = Chariot deposit id, `period_end` = received in Chariot,
+`net_amount` = `amount_net` (`Chariot` is in `constants.FEE_PLATFORMS`), `receipt_method` = "<sponsor>
+grant" so `receipts.variant_for` gives `daf` (workplace gifts `ack`). Linking: `link_to_chase`, called by
+`reconcile_bank_deposits` after Benevity's pass, walks Chariot Chase credits oldest first and gives each
+the oldest unlinked whole deposits, received on or before it, whose net sum equals it to the cent; the
+date-greedy pass skips Chariot, so a credit nothing adds up to stays childless (Gifts missing). The
+Chase words are a guess (`chariot`, `givechariot` in `PLATFORM_BANK_KEYWORDS` and
+`BANK_DEPOSIT_KEYWORDS`) until the first transfer shows the real descriptor. Money chain:
+`vm/cron/tasks/chariot_pull.sh`, before `reconcile`; also a step of `money_refresh`. No key → `skipped`.
 
 **Historical back-fill (`webdb._migrate_receipt_backfill`, July 2026).** The ~80 pre-existing
 manual receipts in the Donation Receipts drive were matched to their gifts (reviewed:

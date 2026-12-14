@@ -4951,15 +4951,16 @@ function _enrichChecks(){
 }
 // One button for every money API pull — the same steps as the 6-hourly money run
 // (money_refresh.refreshMoneyFeeds): Chase bank feed, Razorpay, Stripe, Fidelity grant reports
-// from the AF USA mailbox, then reconcile.
+// from the AF USA mailbox, Chariot (DAF gifts), then reconcile.
 function _refreshBank(){
-  _toast('Pulling the latest from the bank, Stripe, Razorpay and Fidelity…');
+  _toast('Pulling the latest from the bank, Stripe, Razorpay, Fidelity and Chariot…');
   run('refreshMoneyFeeds',[],function(r){
     if(!r||r.error){_toast(r&&r.error?r.error:'Refresh failed',true);return;}
-    var L={bank:'Bank',razorpay:'Razorpay',stripe:'Stripe',fidelity:'Fidelity'}, parts=[], errs=[];
+    var L={bank:'Bank',razorpay:'Razorpay',stripe:'Stripe',fidelity:'Fidelity',chariot:'Chariot'}, parts=[], errs=[];
     Object.keys(L).forEach(function(k){
       var s=r[k]||{};
       if(s.error){errs.push(L[k]+': '+s.error);return;}
+      if(k==='chariot'&&s.skipped){parts.push('Chariot not set up');return;}
       var p=L[k]+' '+(s.inserted||0)+' new';
       if(s.pending)p+=' ('+s.pending+(k==='bank'?' pending at Chase, in On its way':' pending')+')';
       if(s.waiting)p+=' ('+s.waiting+' more report'+(s.waiting>1?'s':'')+' next pull)';

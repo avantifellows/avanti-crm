@@ -105,6 +105,7 @@ BANK_DEPOSIT_KEYWORDS: list[str] = [
     "merlin giving", "merlin-givefreely",
     "our change foundation", "ourchangefoundat",
     "stripe",
+    "chariot",       # transfers out of the Chariot Deposit Account (chariot_api_import)
 ]
 
 
@@ -207,7 +208,7 @@ POST_CLASSIFY_RULES: dict[str, list[str]] = {
 # than `amount` when comparing children to the bank deposit, so platform
 # fees don't show up as partial-reconciliation deltas.
 # ---------------------------------------------------------------------
-FEE_PLATFORMS: set[str] = {"Stripe", "Razorpay"}
+FEE_PLATFORMS: set[str] = {"Stripe", "Razorpay", "Chariot"}
 
 
 # ---------------------------------------------------------------------

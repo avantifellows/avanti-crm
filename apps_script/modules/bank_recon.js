@@ -105,7 +105,7 @@ function _reconSeg(items,cur,fn){
 function _reconHeader(){
   var usa=CUR_RECON_ENT==='AF USA', admin=!!(window.ME&&ME.can_admin);
   var item=function(fn,label,tip){return '<button onclick="this.closest(\'details\').open=false;'+fn+'()" title="'+esc(tip)+'" class="block w-full text-left px-3 py-2 rounded-md text-sm hover:bg-zinc-100">'+esc(label)+'</button>';};
-  var menu=(admin?item('_refreshBank','Bank, Stripe, Razorpay & Fidelity','Pull the latest Chase credits, Stripe gifts (incl. bank transfers on their way), Razorpay payments and Fidelity grant reports (from the AF USA mailbox), then match them. Also runs every six hours.'):'')+
+  var menu=(admin?item('_refreshBank','Bank, Stripe, Razorpay, Fidelity & Chariot','Pull the latest Chase credits, Stripe gifts (incl. bank transfers on their way), Razorpay payments, Fidelity grant reports (from the AF USA mailbox) and Chariot DAF gifts, then match them. Also runs every six hours.'):'')+
     (admin&&usa?item('_enrichChecks','Cheque scans','Read the Virtual Office cheque scans and match them to gifts. Also runs twice a day.'):'')+
     item('_openImportModal','Import a file…','Upload a platform or bank file (Benevity, Fidelity, a Chase statement…)');
   var pull='<details class="relative"><summary class="list-none cursor-pointer px-3 py-2 rounded-lg bg-teal-700 text-white text-sm hover:bg-teal-800">⟳ Pull latest ▾</summary>'+

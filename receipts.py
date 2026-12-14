@@ -161,6 +161,9 @@ def variant_for(row: dict) -> str | None:
                     row.get("receipt_method") or "", row.get("receipt_donor") or "")).lower()
     if plat.startswith("Benevity") or "benevity" in ref or "amer online giv" in ref or "aogf" in ref:
         return "ack"
+    # Chariot (chariot_api_import): a DAF grant whatever its sponsor, else workplace giving.
+    if plat == "Chariot":
+        return "daf" if "DAF" in (row.get("payment_method") or "") else "ack"
     # DAF — a grant recommended through a fund, HOWEVER it arrived (a Fidelity/Schwab
     # platform row, or a Chase credit/check drawn on a DAF). Acknowledgement, not a tax
     # receipt — the donor deducted their gift to the fund sponsor, not this grant.

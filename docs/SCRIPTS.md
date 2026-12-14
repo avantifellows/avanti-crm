@@ -30,6 +30,7 @@ Every module, grouped by role, with a one-line purpose. Names link to source. Th
 | [`donations_ingest.py`](../donations_ingest.py) | Core donations table + dedup + bank-deposit reconciliation helpers |
 | [`stripe_api_import.py`](../stripe_api_import.py) | Stripe charges + fee breakdown + ledger-deterministic payout→deposit linking |
 | [`razorpay_api_import.py`](../razorpay_api_import.py) | Razorpay (India) donations via API |
+| [`chariot_api_import.py`](../chariot_api_import.py) | AF USA DAF / workplace gifts held in Chariot, via API; links them to the Chase transfer |
 | [`chase_csv_import.py`](../chase_csv_import.py) · [`chase_pdf_import.py`](../chase_pdf_import.py) | Chase activity CSV / statement PDF (the bank side) |
 | [`boa_pdf_import.py`](../boa_pdf_import.py) | Bank of America statement PDFs (pre-2017 era) |
 | [`benevity_csv_import.py`](../benevity_csv_import.py) · [`benevity_promote.py`](../benevity_promote.py) | Benevity (USA/India) disbursements |

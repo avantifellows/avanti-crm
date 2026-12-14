@@ -9,7 +9,7 @@ dependency order. Ordering is guaranteed by the chain, not by guessing cron time
 
 | Time (UTC) | Chain | Tasks, in order |
 |---|---|---|
-| `01:00`, `07:00`, `13:00`, `19:00` | [`money`](chains/money.sh) | `bank_pull` → `razorpay_pull` → `stripe_pull` → `reconcile` → `receipts_autogen` → `fidelity_pull` |
+| `01:00`, `07:00`, `13:00`, `19:00` | [`money`](chains/money.sh) | `bank_pull` → `razorpay_pull` → `stripe_pull` → `chariot_pull` → `reconcile` → `receipts_autogen` → `fidelity_pull` |
 | `01:30`, `13:30` | [`checks`](chains/checks.sh) | `checks_archive` → `checks_enrich` → `donor_hints` |
 | `21:30` (03:00 IST) | [`nightly`](chains/nightly.sh) | `pipeline` → `master_photos` → `promote_discoveries` → `media_library` → `last_contact` → `link_orphans` → `signature_enrich` → `summaries` → `receipts_verify` → `backup` |
 | `:15` hourly | — ([`committed_pickup`](tasks/committed_pickup.sh), standalone) | load the budget app's Committed export from `/data/budget_exports/` **if it changed** (md5 in `app_config`); the Mac drops it each morning. Stopgap until the budget API serves Committed. |
@@ -33,6 +33,7 @@ in the last 24 h or has not started within its window (`JOB_WINDOWS_H`).
 ## Tasks (`tasks/`) — one job each
 
 `bank_pull` (Stripe FC → Chase credits) · `razorpay_pull` (India donations) · `stripe_pull` (Stripe charges, incl. the /give page and bank transfers still clearing) ·
+`chariot_pull` (DAF and workplace gifts held in Chariot → AF USA gifts; needs secret `avanti-crm-chariot`) ·
 `reconcile` (relink deposits + create Individual accounts) · `receipts_autogen` (file receipt PDFs ahead of sending) · `fidelity_pull` (Fidelity Charitable grant reports from the AF USA mailbox → DAF gifts; last, so a break in Microsoft's encrypted-mail page never blocks reconcile) · `checks_archive`
 (inbox → Drive) · `checks_enrich` (OCR + set payer/scan-link) · `donor_hints` (suggest a donor for untagged AF USA credits from the weekly report and cheque scans; writes `tag_hint` only) · `pipeline`
 (Gmail/Cal/Discord → derived, SAFE-FLOW `/tmp` mirror) · `master_photos` (comms photo master folder → Field-stream albums) · `promote_discoveries` ·

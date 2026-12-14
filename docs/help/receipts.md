@@ -14,7 +14,8 @@ The CRM picks the right document per gift (AF USA only):
   donor's tax receipt, so AF sends a thank-you only (no tax-deductible language) —
   issuing a second tax receipt would be incorrect.
 - **Acknowledgement (DAF)** — for a grant recommended through a **donor-advised fund**
-  (Fidelity Charitable, Vanguard Charitable, Schwab, etc.). Not a tax receipt — the
+  (Fidelity Charitable, Vanguard Charitable, Schwab, Daffy, any grant that came through
+  Chariot, etc.). Not a tax receipt — the
   donor deducted their gift to the fund sponsor, not this grant.
 - **Confirmation (Foundation)** — for a gift whose tagged donor **account type is
   Foundation**. A plain confirmation of the grant + thank-you. **No** tax-receipt

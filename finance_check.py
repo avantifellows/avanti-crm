@@ -35,7 +35,8 @@ from constants import FEE_PLATFORMS
 # Platforms that ALWAYS send a per-donor CSV — a childless lump from one of these is waiting
 # for that import, not lost. (the internal FINANCE-DATA-MAP doc's change log, 2026-07-16: "Confirmed
 # Benevity/GiveFreely-Merlin/Fidelity DAF already split (no action)".)
-PENDING_CSV_PLATFORMS = ("giv", "benevity", "merlin", "givefreely", "fidelity", "bonterra")
+PENDING_CSV_PLATFORMS = ("giv", "benevity", "merlin", "givefreely", "fidelity", "bonterra",
+                         "chariot")
 # Platforms that never provide per-donor detail — these belong on the Anonymous (AF USA) account
 # donations rather than sitting as childless lumps.
 NO_DETAIL_PLATFORMS = ("crowdrise", "network for good", "nfg", "indiegogo", "mobile")

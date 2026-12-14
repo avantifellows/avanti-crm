@@ -40,6 +40,7 @@ TABS: dict[str, str] = {}
 #   Benevity USA+IN  → benevity_csv_import.py
 #   Fidelity         → fidelity_csv_import.py
 #   Razorpay         → razorpay_api_import.py
+#   Chariot (DAFs)   → chariot_api_import.py
 #   Bonterra         → bonterra_csv_import.py
 #   Give Freely      → givefreely_csv_import.py
 #   Crowdrise        → crowdrise_csv_import.py
@@ -48,7 +49,7 @@ TABS: dict[str, str] = {}
 # is now a no-op. The nightly cron entry uses reconcile_only.py.
 # Avanti receiving entity per platform.
 ENTITY = {
-    "Chase": "AF USA", "Benevity-USA": "AF USA", "Fidelity": "AF USA",
+    "Chase": "AF USA", "Benevity-USA": "AF USA", "Fidelity": "AF USA", "Chariot": "AF USA",
     "Benevity-India": "AF India", "Razorpay": "AF India",
 }
 # bank_ref / donor_name substrings used to match a Chase aggregator row back
@@ -62,6 +63,9 @@ PLATFORM_BANK_KEYWORDS = {
     "Benevity-India": ["benevity"],
     "Razorpay": ["razorpay"],
     "Fidelity": ["fidelity", "fidelity investm"],
+    # Transfers out of the Chariot Deposit Account. A guess until the first transfer lands:
+    # add Chase's actual words here if it names them differently (chariot_api_import).
+    "Chariot": ["chariot", "givechariot"],
     # Bonterra disabled for auto-reconciliation: only 3 specific CAF America
     # matching-gift CSV rows are tracked, while Chase Bonterratech.Com small
     # credits are a separate direct-donate flow. Keyword matching would
@@ -865,8 +869,15 @@ def reconcile_bank_deposits(rows: list[dict]) -> dict:
     # and leave only what it can't name to the date guess below (benevity_link).
     import benevity_link
     stats["bank_ref_linked"] = benevity_link.link_by_bank_ref(rows, chase_by_platform, used)
+    # Chariot bundles deposits into one transfer whenever someone moves the money out, so a
+    # date guess would hang them on the wrong credit: its own pass matches whole deposits to the
+    # cent, and anything it can't match stays unlinked (the date pass below skips Chariot).
+    import chariot_api_import
+    stats["chariot_linked"] = chariot_api_import.link_to_chase(rows, chase_by_platform, used)
 
     for platform, details in detail_by_platform.items():
+        if platform == "Chariot":
+            continue            # linked above, to the cent, or not at all
         details = [d for d in details if not d.get("bank_deposit_id")]
         chases = chase_by_platform.get(platform, [])
         if not chases:

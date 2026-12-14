@@ -4,7 +4,7 @@
 # runs single-purpose task scripts (tasks/) in dependency order. Staggered so no two
 # heavy runs overlap on the shared VM (e2-medium, 4 GB since 2026-11-21). Each logs to /opt/avanti-crm/logs/<name>.log.
 
-# 01:00, 07:00, 13:00, 19:00 — money: bank_pull → razorpay_pull → stripe_pull → reconcile → receipts_autogen → fidelity_pull (6-hourly).
+# 01:00, 07:00, 13:00, 19:00 — money: bank_pull → razorpay_pull → stripe_pull → chariot_pull → reconcile → receipts_autogen → fidelity_pull (6-hourly).
 # 6-hourly, not 12, because the bank feed is the CRM's slowest input: a Chase line that
 # Stripe has fetched should not wait half a day for the next run.
 0 1,7,13,19 * * * /opt/avanti-crm/vm/cron/chains/money.sh >> /opt/avanti-crm/logs/money.log 2>&1

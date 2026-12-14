@@ -11,7 +11,7 @@ How money is modelled in the CRM, and where the source records live.
   when it disagrees with the bank/QBO, trust the bank and QBO.
 
 ## How money is modelled
-- **Aggregator deposits** (Benevity, Stripe payouts, Fidelity DAF, GiveFreely/Merlin, Bonterra): the bank
+- **Aggregator deposits** (Benevity, Stripe payouts, Fidelity DAF, Chariot, GiveFreely/Merlin, Bonterra): the bank
   shows one lump (a **Bank-Deposit** parent, excluded from giving); the individual gifts are its **children**.
   The children are the donations. A deposit with no children is **un-split** (money not yet attributed).
 - **Fees:** each deposit gets one auto adjustment so gross gifts net to the amount that actually landed.

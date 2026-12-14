@@ -33,6 +33,8 @@ fenced us_giving_receipts env AVANTI_ENV=production ./venv/bin/python -m houseke
 fenced void_receipts env AVANTI_ENV=production ./venv/bin/python -m housekeeping step void_receipts
 # organisers' emails: retries any gift email that didn't go; the 13:00 UTC run (18:30 IST) sends summaries
 fenced fundraiser_digest ./venv/bin/python -m housekeeping step fundraiser_digest
+# DAF / workplace gifts held in Chariot (chariot_api_import.py); before reconcile, which links them
+fenced chariot   "$T/chariot_pull.sh"
 fenced reconcile "$T/reconcile.sh"
 fenced receipts  "$T/receipts_autogen.sh"
 # Last: it reconciles itself when it adds gifts.

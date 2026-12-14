@@ -7,6 +7,7 @@ the money chain the VM runs every six hours (vm/cron/chains/money.sh).
             bank transfers still clearing (pending gifts)
   fidelity  Fidelity Charitable grant reports from the     (fidelity_email_import.run)
             AF USA mailbox → DAF gifts
+  chariot   DAF / workplace gifts held in Chariot           (chariot_api_import.run)
   reconcile relink gifts to their bank deposits + create   (reconcile_only.run)
             an Individual account per gift
 
@@ -24,12 +25,14 @@ def refreshMoneyFeeds(user):
     import server
     if not server._is_admin(user):
         raise PermissionError("Only an admin can pull bank and payment transactions")
+    import chariot_api_import
     import fidelity_email_import
     import reconcile_only
     steps = (("bank", lambda: server.importStripeFC(user)),
              ("razorpay", lambda: server.importRazorpayAPI(user)),
              ("stripe", lambda: server.importStripeAPI(user)),
              ("fidelity", fidelity_email_import.run),
+             ("chariot", chariot_api_import.run),
              ("reconcile", reconcile_only.run))
     out = {}
     for name, step in steps:
