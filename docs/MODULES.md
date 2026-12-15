@@ -754,7 +754,8 @@ through the EA). Two stores on the account answer it:
   someone does in the decision from two markers (revised with the CRM owner on 10 Nov, before first
   deploy):
   - roles: `decision_maker` (approves / renews; signs), `executive_sponsor`, `champion` (inside
-    advocate, e.g. a deal team), `programme_csr`, `gatekeeper_ea`, `finance_compliance`;
+    advocate, e.g. a deal team), `programme_csr`, `ea` (an executive assistant; whose EA they are is
+    `contacts.ea_to_contact_id`, see **EA to** below), `finance_compliance`;
   - markers (`MARKERS`): `lead`, at most one per account (`apply` takes it off the previous
     holder and logs that), and `to_cultivate`.
 
@@ -764,22 +765,24 @@ through the EA). Two stores on the account answer it:
   already holds stays one row, the keeper's note wins, and the keeper's lead wins).
 - **Thank-you list (derived, never stored)**: everyone holding a `THANK_YOU_ROLES` role
   (decision_maker, executive_sponsor, champion, programme_csr). `for_account` sets `thank_you` per
-  row. `finance_compliance` is never on it, and a `gatekeeper_ea` is messaged only when they are the
+  row. `finance_compliance` is never on it, and an `ea` is messaged only when they are the
   only route to the person behind them.
-- **`accounts.reach_notes`** (`_COLUMN_MIGRATIONS`): free text for the rest ("Citadel's gift came
-  through Charlotte; Gustaf is the relationship"). `_INLINE_EDIT["account"]` and
+- **`accounts.reach_notes`** (`_COLUMN_MIGRATIONS`): free text for the rest ("Acme's gift came
+  through the EA; the CFO is the relationship"). `_INLINE_EDIT["account"]` and
   `agent_rpc.FIELDS["Accounts"]`.
 
 Reads: `getDonorFull` returns `people` (`for_account`: in ROLES order, lead first and to_cultivate
-last, with the contact's name, goes_by, email and title). Writes:
+last, with the contact's name, goes_by, email and title, and `ea_to_contact_id` / `ea_to_name`:
+whom that person is the EA of, from `contacts.ea_to_contact_id`). Writes:
 - `setAccountPerson(account_id, contact_id, role, on, note)`: editor RPC, used by the website.
   It returns the new list so the card redraws in place.
 - `setAccountPersonRole(account_id, contact_id, role)`: editor RPC behind the Contacts tab's
   **Role** column (a dropdown of the six roles, Dec 2026). It sets the person's one role on the
   account, replacing any other role (the note moves with it), or clears it with `""`. It refuses
   the markers and leaves them alone. The tab's **Title** column is `contacts.job_title`.
-  Labels renamed the same month, keys unchanged: `lead` shows as **Grant Lead**, `gatekeeper_ea` as
-  **EA**, `to_cultivate` as **Cultivate as Individual Donor** (`ROLES` and the JS `ROLES` list).
+  Labels renamed the same month: `lead` shows as **Grant Lead**, `ea` as
+  **EA** (key `gatekeeper_ea` until 15 Dec 2026; `role_key` still accepts it and
+  `account_people.migrate` rewrites stored rows at startup), `to_cultivate` as **Cultivate as Individual Donor** (`ROLES` and the JS `ROLES` list).
 - `agent_rpc.agentSetAccountPeople(account_id, [{contact_id, role, note?, remove?}], confirm,
   if_unchanged)`: used by the connector, preview then confirm. The fingerprint covers the
   account's current tags plus the request. It refuses two leads, and the preview names whose
@@ -790,6 +793,33 @@ Both change-log on the ACCOUNT row as field `people:<role>`. UI:
 chips `_acctRoleChips` and Role dropdown `_acctRoleCell`, a green ● for the thank-you list). Learn: `view-account-detail#who-to-talk-to`.
 Drafting rule for Claude: before messaging an organisation, read its `account_people` and
 `reach_notes`; ask only if both are empty.
+
+## EA to — whose executive assistant a contact is (`ea_links.py`, Dec 2026)
+
+The `ea` role on an account says someone is an EA, not whose. With several partners and several
+EAs at one funder, the team could not tell from the CRM which EA books which partner's time.
+
+- **Store**: `contacts.ea_to_contact_id` (`_COLUMN_MIGRATIONS`, nullable TEXT): the contact_id of
+  the person this contact assists. One way, EA → principal. The reverse ("EA: <name>" on the
+  principal's page) is read, never stored, so it cannot drift. A principal may have several EAs; an
+  EA points at one person.
+- **Rules** (`ea_links.resolve`): a live contact only (never archived, never created from the
+  picker), not themselves, not a loop of two. A typed name resolves only when exactly one live
+  contact has it; otherwise `ValueError` naming the problem.
+- **Writes**: the Edit form (SCHEMA ref field **EA to**; `saveRecord` resolves it; EDIT is
+  full-record, so the form round-trips it), the contact page's **EA to** ✎ picker
+  (`setContactEA(contact_id, ea_to)`, editors; a targeted one-column write, never a partial
+  `saveRecord`), and the connector (`agentSetEA(contact_id, ea_to_contact_id, confirm,
+  if_unchanged)`, preview then confirm; agent_permissions group `edits`). Each logs field
+  `ea_to_contact_id` on the EA's contact row.
+- **Reads**: `getContactFull` → `p.ea = {ea_to: {id, name} | null, eas: [{id, name, job_title}]}`;
+  `account_people.for_account` adds `ea_to_contact_id` / `ea_to_name`, so on the account page an
+  EA shows "EA to <name>" in **Who to talk to** and beside their Role on the Contacts tab.
+- **Merge**: `contact_merge.move_rows` → `ea_links.merge_into`: EAs of the dup now assist the
+  keeper; the keeper takes the dup's own link when it has none; a self-link is cleared.
+
+UI: `apps_script/modules/ea_links.js` (`_eaRows`, called from the contact header card;
+`_eaPick` reuses the shared contact search `_cpSearch`). Learn: `ea-to`.
 
 ## Institutions
 **Umbrella entities** that group accounts + contacts and roll up giving — e.g. a

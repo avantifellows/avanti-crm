@@ -48,7 +48,7 @@ nobody has to ask the CRM owner again before a thank-you round or an update.
   - **Executive sponsor**: a senior leader whose backing matters, even if they don't run the grant.
   - **Champion**: an inside advocate, such as Acme Capital's deal team.
   - **Programme / CSR**: day-to-day contact for reporting and visits.
-  - **EA**: an EA or gatekeeper, the way in to someone (the EA at a donor's office).
+  - **EA**: an executive assistant, the way in to someone (the EA at a donor's office). Whose EA they are is set on their contact page (**EA to**), and shows under their name here. See [EA to](page:ea-to).
   - **Finance / compliance**: receipts, utilisation certificates, FCRA paperwork.
 
   Two markers sit on top of the roles:

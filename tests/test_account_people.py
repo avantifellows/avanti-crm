@@ -18,25 +18,25 @@ def test_tag_shows_on_the_account_page_in_role_order(crm_full):
     import server
     import webdb
     _contact(webdb, "C-9", "Ekta Sharma")
-    ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-9", "gatekeeper_ea", True, "book his time through her")
+    ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-9", "ea", True, "book his time through her")
     ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-1", "champion")
     r = ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-1", "Decision maker")   # a label is accepted too
     assert [(x["contact_id"], x["role"]) for x in r["people"]] == \
-        [("C-1", "decision_maker"), ("C-1", "champion"), ("C-9", "gatekeeper_ea")]
+        [("C-1", "decision_maker"), ("C-1", "champion"), ("C-9", "ea")]
     page = server.getDonorFull(USER, "ACC-EXAMPLE")
     ekta = next(x for x in page["people"] if x["contact_id"] == "C-9")
     assert ekta["note"] == "book his time through her" and ekta["role_label"] == "EA"
     assert ekta["full_name"] == "Ekta Sharma"
     # re-tagging updates the note in place; removing drops only that role
-    ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-9", "gatekeeper_ea", True, "EA to the chair")
+    ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-9", "ea", True, "EA to the chair")
     ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-1", "champion", False)
     assert [(x["contact_id"], x["role"], x["note"]) for x in ap.for_account("ACC-EXAMPLE")] == \
-        [("C-1", "decision_maker", ""), ("C-9", "gatekeeper_ea", "EA to the chair")]
+        [("C-1", "decision_maker", ""), ("C-9", "ea", "EA to the chair")]
     with webdb._conn() as c:
         fields = [r[0] for r in c.execute("SELECT field FROM changelog WHERE table_name='accounts' "
                                           "AND row_id='ACC-EXAMPLE' AND field LIKE 'people:%'")]
-    assert fields == ["people:gatekeeper_ea", "people:champion", "people:decision_maker",
-                      "people:gatekeeper_ea", "people:champion"]
+    assert fields == ["people:ea", "people:champion", "people:decision_maker",
+                      "people:ea", "people:champion"]
 
 
 def test_one_lead_per_account_and_the_thank_you_list(crm_full):
@@ -47,7 +47,7 @@ def test_one_lead_per_account_and_the_thank_you_list(crm_full):
     ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-1", "lead")
     ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-8", "lead")          # moves the lead
     ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-8", "decision_maker")
-    ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-9", "gatekeeper_ea")
+    ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-9", "ea")
     ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-7", "finance_compliance")
     ap.setAccountPerson(USER, "ACC-EXAMPLE", "C-1", "to_cultivate")
     ps = ap.for_account("ACC-EXAMPLE")

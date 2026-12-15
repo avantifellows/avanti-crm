@@ -4,17 +4,18 @@
 // p.people). Lives here because Preview.html may only shrink: renderDonor calls
 // _acctPeopleCard (right rail), _acctRoleChips (the markers beside a Contacts-tab name) and
 // _acctRoleCell (the Contacts tab's Role column, a dropdown; setAccountPersonRole) by name.
-// Edits redraw the card and the chips in place (no route() reload).
+// Edits redraw the card and the chips in place (no route() reload). A person with an "EA to" link
+// (ea_links.py) shows whom they assist, in the card and beside an EA's Role.
 (function(){
   // Order = account_people.ROLES (lead first, to cultivate last).
   var ROLES=[['lead','Grant Lead'],['decision_maker','Decision maker'],['executive_sponsor','Executive sponsor'],
-             ['champion','Champion'],['programme_csr','Programme / CSR'],['gatekeeper_ea','EA'],
+             ['champion','Champion'],['programme_csr','Programme / CSR'],['ea','EA'],
              ['finance_compliance','Finance / compliance'],['to_cultivate','Cultivate as Individual Donor']];
   var HINT={lead:'The one person you go to first on the grant (one per account; setting it moves it)',
             decision_maker:'Approves or renews the money; signs',
             executive_sponsor:'Senior leader whose backing matters, even if they don\'t run the grant',
             champion:'Inside advocate, e.g. the deal team',programme_csr:'Day-to-day: reporting, visits',
-            gatekeeper_ea:'An EA or gatekeeper: the way in to someone',finance_compliance:'Receipts, UCs, FCRA paperwork. Never on thank-you lists',
+            ea:'An executive assistant: the way in to someone (EA to whom: set on their contact page)',finance_compliance:'Receipts, UCs, FCRA paperwork. Never on thank-you lists',
             to_cultivate:'Someone here to cultivate as an individual donor'};
   function P(){return window._dP||{};}
   function people(){return P().people||[];}
@@ -24,12 +25,17 @@
     var name=x.full_name||x.contact_id;
     return '<div class="flex items-start justify-between gap-2 py-0.5">'+
       '<div class="min-w-0 text-sm">'+(x.thank_you?'<span class="text-emerald-500 mr-1" title="On the thank-you / festival list">●</span>':'')+'<a onclick="go(\'contact\',\''+esc(x.contact_id)+'\')" class="text-teal-700 hover:underline cursor-pointer">'+esc(name)+'</a>'+
-      (x.job_title?' <span class="text-zinc-400 text-xs">· '+esc(x.job_title)+'</span>':'')+
+      (x.job_title?' <span class="text-zinc-400 text-xs">· '+esc(x.job_title)+'</span>':'')+eaTo(x)+
       (x.note?'<div class="text-xs text-zinc-500">'+esc(x.note)+'</div>':'')+'</div>'+
       (_canEdit()?'<span class="shrink-0 flex gap-1.5 text-xs">'+
         '<button title="Edit the note" onclick="_apOpen(\''+esc(x.contact_id)+'\',\''+x.role+'\')" class="text-zinc-300 hover:text-teal-700">✎</button>'+
         '<button title="Remove this tag" onclick="_apSet(\''+esc(x.contact_id)+'\',\''+x.role+'\',false,\'\')" class="text-zinc-300 hover:text-rose-600">×</button></span>':'')+
       '</div>';
+  }
+  // "EA to <name>" (contacts.ea_to_contact_id, ea_links.py): whom an EA assists.
+  function eaTo(x){
+    if(!x||!x.ea_to_contact_id)return '';
+    return '<div class="text-xs text-zinc-500">EA to <a onclick="event.stopPropagation();go(\'contact\',\''+esc(x.ea_to_contact_id)+'\')" class="text-teal-700 hover:underline cursor-pointer">'+esc(x.ea_to_name||x.ea_to_contact_id)+'</a></div>';
   }
   function body(){
     var ps=people(),h='';
@@ -69,7 +75,11 @@
       '<option value="">—</option>'+rs.map(function(r){return '<option value="'+r[0]+'"'+(r[0]===cur.role?' selected':'')+' title="'+esc(HINT[r[0]])+'">'+esc(r[1])+'</option>';}).join('')+'</select>';
   }
   window._acctRoleChips=function(a,p,c){return '<span data-apr="'+esc(c.contact_id)+'">'+chips(c.contact_id)+'</span>';};
-  window._acctRoleCell=function(c){return '<span data-aprole="'+esc(c.contact_id)+'">'+roleSel(c.contact_id)+'</span>';};
+  function roleCell(cid){
+    var ea=people().filter(function(x){return x.contact_id===cid&&x.role==='ea';})[0];
+    return roleSel(cid)+eaTo(ea);
+  }
+  window._acctRoleCell=function(c){return '<span data-aprole="'+esc(c.contact_id)+'">'+roleCell(c.contact_id)+'</span>';};
   window._apRole=function(cid,role,el){
     if(el)el.disabled=true;
     run('setAccountPersonRole',[aid(),cid,role],function(r){
@@ -79,7 +89,7 @@
   function redraw(){
     var b=document.getElementById('apBody');if(b)b.innerHTML=body();
     [].forEach.call(document.querySelectorAll('[data-apr]'),function(el){el.innerHTML=chips(el.getAttribute('data-apr'));});
-    [].forEach.call(document.querySelectorAll('[data-aprole]'),function(el){el.innerHTML=roleSel(el.getAttribute('data-aprole'));});
+    [].forEach.call(document.querySelectorAll('[data-aprole]'),function(el){el.innerHTML=roleCell(el.getAttribute('data-aprole'));});
   }
   window._apSet=function(cid,role,on,note){
     run('setAccountPerson',[aid(),cid,role,on,note||''],function(r){

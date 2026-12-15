@@ -47,7 +47,7 @@ import budget_api as _budget_api      # budget app → CRM: the per-line project
 import funder_type                    # CSR / Individual / Foundation / Award — and the account it's inherited from
 import giving_export                  # Giving CSV: the entity's FY calendar + the Funds available (Budgeted + Carry) columns
 import gazetteer                     # GeoNames city gazetteer: structured location display + search
-import partner_links                 # contacts.partner_id: a two-way contact link (called from saveRecord)
+import partner_links, ea_links       # contacts.partner_id: two-way contact link; ea_to_contact_id: whose EA (both via saveRecord)
 import private_contacts, google_contacts, google_tasks_sync  # per-user PRIVATE address book (owner-gated) + its Google sync; CRM tasks → Google Tasks
 import contact_phones, email_sync    # admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
 import donor_hints, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events  # account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
@@ -186,7 +186,7 @@ SCHEMA = {
         {"name": "board_poc", "label": "Board POC", "type": "ref", "ref": ("team", "team_id"), "team_board": True},
         {"name": "linkedin", "label": "LinkedIn", "type": "url"},
         {"name": "education", "label": "Education", "type": "multiline"}, {"name": "work_history", "label": "Recent roles", "type": "multiline"}, {"name": "profile_summary", "label": "Profile summary", "type": "multiline"}, {"name": "talking_point", "label": "Open with", "type": "text"},
-        {"name": "partner_id", "label": "Partner", "type": "ref", "ref": ("contacts", "contact_id")},   # a contact, two-way (partner_links)
+        {"name": "partner_id", "label": "Partner", "type": "ref", "ref": ("contacts", "contact_id")}, {"name": "ea_to_contact_id", "label": "EA to", "type": "ref", "ref": ("contacts", "contact_id")},   # contacts: partner two-way (partner_links); EA to = whom they assist (ea_links)
         {"name": "geoname_id", "label": "Location", "type": "geoloc"}, {"name": "location_note", "label": "Location note", "type": "text"},
         # travels_to: places they are often in, free text ("Delhi, Mumbai") — who to meet on a trip. avanti_alum /
         # collaborator: "1" or blank; a collaborator works WITH us and is kept off ask and prospect lists.
@@ -4893,9 +4893,8 @@ def getContactFull(user, cid):
     p["activity"] = getActivity(user, cid)
     p["events"] = _events_for({cid})
     p["donations"] = getContactDonations(user, cid)
-    p["lists"] = _contact_list_names(cid)   # mailing-list chips
-    # Resolve each tagged account name → id so the chips link reliably (id="" =
-    # no matching account → rendered muted, not a dead link).
+    p["lists"], p["ea"] = _contact_list_names(cid), ea_links.for_contact(cid, p["contact"])   # mailing-list chips; whose EA / their EAs
+    # each tagged account name → id, so the chips link (id "" = no such account: muted, not a dead link)
     _n2id = {a.get("account_name"): a.get("account_id") for a in _rows("accounts")}
     p["accounts"] = [{"name": nm, "id": _n2id.get(nm, "")} for nm in _acct_names(p["contact"])]
     # Resolve the contact's institution for a clickable chip in the header.
@@ -5727,9 +5726,9 @@ def getFormConfig(user, table, rowNum=None):
                 # team picker → active members (dept- or board-filtered), names shown, team_id
                 # stored (initials are a display label and are never written to a record)
                 fd["options"] = list_admin.options("board_poc") if f.get("team_board") else _team_picker_options(f.get("team_dept"))
-            elif f["name"] == "partner_id":   # contacts labelled "Name · org", plus "+ Create" (partner_links.resolve)
-                fd["options"], fd["allowCreate"] = partner_links.options(), True
-                fd["value"] = fd["value"] or existing.get("partner", "")   # a not-yet-linked name shows; resolves on save
+            elif f["name"] in ("partner_id", "ea_to_contact_id"):   # contacts "Name · org"; partner alone may "+ Create"
+                fd["options"], fd["allowCreate"] = partner_links.options(), f["name"] == "partner_id"
+                fd["value"] = fd["value"] or (existing.get("partner", "") if f["name"] == "partner_id" else "")
             else:
                 fd["options"] = sorted({str(r.get(col, "")) for r in _rows(rt) if r.get(col)})
         elif f["type"] == "multiselect":
@@ -5946,6 +5945,7 @@ def saveRecord(user, payload):
         fields["institution_id"], created_institution = _resolve_institution(fields.pop("institution"), user)
     if table == "Contacts":   # the picker's contact id, or a typed name → one contact (made if new)
         fields["partner_id"] = partner_links.resolve(fields.get("partner_id"), fields.get("account", ""), user, rowid)
+        fields["ea_to_contact_id"] = ea_links.resolve(fields.get("ea_to_contact_id"), rowid)   # whom they assist
     if tbl == "tasks":
         fields.setdefault("status", "Open")
         if not fields.get("status"):
@@ -9512,7 +9512,7 @@ RPC = {f.__name__: f for f in [
     importStripeAPI, searchAccounts, searchContacts, searchGrants, getHelp, searchHelp, helpChat, searchDonorTargets, startEmailSearch, getEmailSearch, accountForInstitution, getChannels, resolveTagging, resolveQuestion, bulkIgnoreTagging, bulkTaskAction, addDepositAdjustment, getDonationHistory,
     getCostCentreFunding, getGrantProjection, _budget_api.refreshBudgetProjection, _budget_api.getProjectionStatus, _budget_api.refreshBudgetFeeds, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
     setInlineField, setInlineFields, task_grid.setInlineCells, _gg.suggestGrantCode, gazetteer.searchLocations, searchPrivateContacts, contact_phones.getContactPhone, contact_phones.setContactPhone, contact_phones.agentWhatsappLinks, agent_permissions.getAgentPermissions, agent_permissions.setAgentPermission, donation_pan.getDonationPan, donation_pan.listDonationPans, fundraisers.listFundraisers, fundraisers.getFundraiser, fundraisers.saveFundraiser, fundraisers.setFundraiserStatus, fundraisers.setFundraiserPhoto, fundraiser_page.getFundraiserPitch, fundraiser_page.saveFundraiserPitch, fundraiser_page.setFundraiserPitchPhoto, fundraiser_page.setFundraiserDeck, deploy_button.getDeployStatus, deploy_button.startDeploy, contact_phones.backfillPhonesFromMyContacts, google_contacts.declineContacts, google_contacts.bookPhonesPlan, google_contacts.contactsSyncStatus, google_contacts.contactsPushReport, google_contacts.contactsPushDryRun, google_contacts.setContactsSyncLive, google_tasks_sync.googleTasksStatus, google_tasks_sync.syncMyGoogleTasks, email_sync.emailSyncStatus,
-    student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto,
+    student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, ea_links.setContactEA, ea_links.agentSetEA, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto,
  getArchived, listDonorFiles, seedDonorFiles,
     previewDuplicateFiles, markDuplicateFiles, previewReclassifyFiles, reclassifyDonorFiles,
     setSummary, deleteNote, editNote, pinNote,

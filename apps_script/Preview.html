@@ -4640,7 +4640,7 @@ function renderContactDetail(cid){busy();run('getContactFull',[cid],function(p){
      row('Board POC', _inlineSelKV('contact',c.contact_id,'board_poc',(c.board_poc||''),_boardOpts(c.board_poc)))+
      row('LinkedIn', liCell)+(window._profileRows?_profileRows(c,row):'')+
      row('Introduced by', c.introduced_by?esc(c.introduced_by):'—')+
-     row('Partner', c.partner_id?'<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'contact\',\''+esc(c.partner_id)+'\')">'+esc(c.partner||c.partner_id)+'</a>':(c.partner?esc(c.partner)+' <span class="text-zinc-400">(not linked)</span>':'—'))+
+     row('Partner', c.partner_id?'<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'contact\',\''+esc(c.partner_id)+'\')">'+esc(c.partner||c.partner_id)+'</a>':(c.partner?esc(c.partner)+' <span class="text-zinc-400">(not linked)</span>':'—'))+(window._eaRows?_eaRows(p,row):'')+
      row('Last contact', esc(c.last_contact_on||'—'));
   h+='</div></div>';
   // Mailing lists card (chips + add picker)

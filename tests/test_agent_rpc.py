@@ -460,7 +460,7 @@ def test_account_people_and_reach_notes_through_the_connector(db):
     """'These two are Example's champions': agentSetAccountPeople previews, then writes on confirm;
     reach_notes goes through agentPatch like any account field."""
     a, b = _contact(account="Test Foundation"), _contact(full_name="Ekta EA")   # b: not linked to the account
-    want = [{"contact_id": a, "role": "champion"}, {"contact_id": b, "role": "gatekeeper_ea", "note": "EA"}]
+    want = [{"contact_id": a, "role": "champion"}, {"contact_id": b, "role": "ea", "note": "EA"}]
     prev = _call("agentSetAccountPeople", "ACC-T", want).json()["result"]
     assert prev["preview"] and [c["action"] for c in prev["changes"]] == ["add", "add"]
     assert len(prev["warnings"]) == 1 and "Ekta EA" in prev["warnings"][0]
@@ -468,11 +468,11 @@ def test_account_people_and_reach_notes_through_the_connector(db):
     assert account_people.for_account("ACC-T") == []                     # preview wrote nothing
     stale = prev["if_unchanged"]
     done = _call("agentSetAccountPeople", "ACC-T", want, True, stale).json()["result"]
-    assert done["ok"] and {(x["contact_id"], x["role"]) for x in done["people"]} == {(a, "champion"), (b, "gatekeeper_ea")}
+    assert done["ok"] and {(x["contact_id"], x["role"]) for x in done["people"]} == {(a, "champion"), (b, "ea")}
     assert {r["source"] for r in _log("accounts") if r["field"].startswith("people:")} == {"agent"}
     # the same fingerprint cannot be replayed once the tags moved
     assert "preview again" in _call("agentSetAccountPeople", "ACC-T", want, True, stale).json()["error"]
-    rm = [{"contact_id": b, "role": "gatekeeper_ea", "remove": True}]
+    rm = [{"contact_id": b, "role": "ea", "remove": True}]
     p2 = _call("agentSetAccountPeople", "ACC-T", rm).json()["result"]
     _call("agentSetAccountPeople", "ACC-T", rm, True, p2["if_unchanged"])
     assert [x["contact_id"] for x in account_people.for_account("ACC-T")] == [a]

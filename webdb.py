@@ -312,7 +312,7 @@ HUMAN_DDL = {
     "donor_summary_state": ('CREATE TABLE IF NOT EXISTS donor_summary_state ('
                             'account_id TEXT PRIMARY KEY, fp TEXT, generated_at TEXT, next_steps_hash TEXT)'),
     # Who to talk to at an account (account_people.py): a contact's role there — primary,
-    # relationship, deal team, EA/gatekeeper, programme/CSR, signatory — plus a one-line note.
+    # relationship, deal team, EA, programme/CSR, signatory — plus a one-line note.
     # AI summaries per account / contact / active grant (summaries.py, the internal PLAN-summaries doc, not in this repo).
     # Written only by compare-and-swap on generated_at; dirty_at = when a note or correction
     # asked for a refresh. summary_history gets a row whenever a body actually changes.
@@ -486,7 +486,7 @@ def _run_schema_and_migrations():
     _migrate_wm_employer_account()
     _migrate_normalize_other_emails()
     _migrate_normalize_contact_phones()
-    __import__("partner_links").migrate(); __import__("contact_profile").repair()   # idempotent: partner links; profile/title repairs
+    __import__("partner_links").migrate(); __import__("contact_profile").repair(); __import__("account_people").migrate()   # idempotent: partner links; profile/title repairs; gatekeeper_ea -> ea
     __import__("giving_vehicle").migrate()   # once per BACKFILL version, blanks only
 
 
@@ -1704,7 +1704,8 @@ _COLUMN_MIGRATIONS = {
                  "geoname_id", "location_note", "loc_review",
                  # This contact's part in their account's AF USA receipts (receipt_recipient.py):
                  # "to" = addressed to them, "cc" = copied, blank = not chosen.
-                 "receipt_role"],
+                 "receipt_role",
+                 "ea_to_contact_id"],   # ea_links.py: the contact_id of the person this contact is the EA of
     "events": ["entity", "created_by", "created_at", "month", "host",
                "geoname_id", "location_note", "loc_review"],
     "event_attendance": ["name"],

@@ -22,6 +22,8 @@ Every table with a `contact_id` column, and what a merge does with it:
   google_contact_backup LEFT — the saved versions of each Google person; history, and
                         `restore` still finds the person through the repointed link.
   sheet_contacts        LEFT — a mirror of the old sheet, rebuilt from the sheet.
+  contacts.ea_to_contact_id  REPOINT — an EA of the dup now assists the keeper; the keeper takes
+                        the dup's own link when it has none (ea_links.merge_into).
 
 `tasks.contact`, `account_tasks.contact` and `account_updates.contact` hold names, not ids.
 
@@ -84,4 +86,6 @@ def move_rows(c, dup_id: str, keeper_id: str, user: str, now: str) -> dict:
         counts[t] = (c.execute(f'UPDATE "{t}" SET contact_id=? WHERE contact_id=?', (keeper_id, dup_id)).rowcount
                      if _has(c, t) else 0)
     counts["google_contact_links"], counts["google_contact_deletes"] = _repoint_google_links(c, dup_id, keeper_id, now)
+    import ea_links   # late: ea_links imports webdb
+    counts["ea_links"] = ea_links.merge_into(c, dup_id, keeper_id)   # EAs of the dup now assist the keeper
     return counts

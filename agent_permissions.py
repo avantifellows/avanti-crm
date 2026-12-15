@@ -36,10 +36,10 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
     "whatsapp": ("WhatsApp links", "wa.me links to any contact, message filled in",
                  frozenset({E, A}), frozenset({"agentWhatsappLinks"})),
     "edits": ("Everyday edits", "Notes, field changes (preview, then confirm), creates, tasks, meetings, "
-              "reporting, RSVPs, archive, people at an account, partners, renames, summary corrections",
+              "reporting, RSVPs, archive, people at an account, partners, EAs, renames, summary corrections",
               frozenset({E, A}), frozenset({
                   "agentPatch", "agentAddNote", "saveRecord", "agentSetPartner", "agentRenameContact",
-                  "agentDeleteNote", "agentSetAccountPeople", "setSummaryOverride", "createTask",
+                  "agentDeleteNote", "agentSetAccountPeople", "agentSetEA", "setSummaryOverride", "createTask",
                   "setAccountTaskStatus", "setAccountTaskOwner", "resolveConcern", "saveMeeting",
                   "setMeetingStatus", "setMeetingDismissed", "addReporting", "addReportingSeries",
                   "updateReporting", "updateReportingSeries", "setReportingInputs", "setReportingStatus",
@@ -50,7 +50,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                        "addNote", "editNote", "pinNote", "setInlineField", "setInlineFields", "setInlineCells",
                        "setSummary", "setTaskStatus", "assignContact", "unassignContact", "setAccountInstitution",
                        "setContactInstitution", "setAccountType", "setGivingVehicle", "setVehiclePerson",
-                       "setAccountPerson", "setAccountPersonRole", "resolveLocationReview", "setGrantReviewStatus", "setCommsTag",
+                       "setAccountPerson", "setAccountPersonRole", "setContactEA", "resolveLocationReview", "setGrantReviewStatus", "setCommsTag",
                        "setCommsTags", "editStory", "setStoryStudent", "tagPostStudent", "removeStoryPhoto",
                        "writeGrantFields", "saveTargetGift", "setTargetGiftStatus", "accountForInstitution",
                        "resolveQuestion", "appendDonorKBFact", "saveDonorKBFacts"})),

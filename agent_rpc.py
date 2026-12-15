@@ -129,7 +129,7 @@ DENY_READS = {
 #
 # Left out on purpose:
 #   identity with its own RPC — a contact's full_name (agentRenameContact), partner_id
-#     (agentSetPartner), archived (setArchived);
+#     (agentSetPartner), ea_to_contact_id (ea_links.agentSetEA), archived (setArchived);
 #   the synthetic institution combo (creates institution rows; setAccountInstitution is its own RPC);
 #   machine-set or derived — comm_status (the nightly overlay rewrites it), champion_override
 #     (set from inbox introductions; no website control), kb_status, engagement*, summary, dossier;
@@ -611,7 +611,7 @@ def agentSetAccountPeople(user, account_id, people, confirm=False, if_unchanged=
     """Record who to talk to at an account: tag contacts with a role there, or remove a tag.
     people = [{"contact_id": "C-…", "role": "decision_maker", "note": "optional one line"}, …];
     add "remove": true to untag. Roles: decision_maker, executive_sponsor, champion (deal team),
-    programme_csr, gatekeeper_ea, finance_compliance; markers: lead (one per account; setting it
+    programme_csr, ea, finance_compliance; markers: lead (one per account; setting it
     moves it) and to_cultivate. One entry per tag, so a lead who decides is two entries. A note
     replaces that tag's old note. Thank-you lists = decision_maker / executive_sponsor /
     champion / programme_csr (account_people.THANK_YOU_ROLES).

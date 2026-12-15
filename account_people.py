@@ -14,8 +14,8 @@ THE MODEL. Two places, both on the account:
     the decision (the six roles) from two markers on top (revised with 10 Nov 2026):
       roles:   decision_maker (approves / renews the money; also signs), executive_sponsor
                (senior backing, even if they don't run the grant), champion (inside advocate,
-               e.g. a deal team), programme_csr (day-to-day, reporting, visits), gatekeeper_ea
-               (the way in to someone), finance_compliance (receipts, UCs, FCRA paperwork).
+               e.g. a deal team), programme_csr (day-to-day, reporting, visits), ea
+               (an executive assistant: the way in to someone; ea_links.py says whose), finance_compliance (receipts, UCs, FCRA paperwork).
       markers: lead (at most ONE per account: the person you go to first; setting it moves it),
                to_cultivate (someone the team wants to reach but doesn't know yet).
     A person can carry several tags (decision_maker + lead).
@@ -24,7 +24,7 @@ THE MODEL. Two places, both on the account:
     (`_INLINE_EDIT["account"]`) and through the connector's agentPatch.
 
 The thank-you / festival list for an organisation is derived, never stored: everyone tagged
-with a THANK_YOU_ROLES role. finance_compliance is never on it; a gatekeeper_ea is messaged
+with a THANK_YOU_ROLES role. finance_compliance is never on it; an ea is messaged
 only when they are the only route to the person behind them.
 
 Contacts link to accounts by NAME (`contacts.account` is a comma-separated name list), so a
@@ -48,13 +48,16 @@ ROLES = {
     "executive_sponsor": "Executive sponsor",      # senior backing, even if not running the grant
     "champion": "Champion",                        # inside advocate (a deal team)
     "programme_csr": "Programme / CSR",            # day-to-day, reporting, visits
-    "gatekeeper_ea": "EA",                         # the way in to someone (an EA / gatekeeper)
+    "ea": "EA",                                    # an executive assistant: the way in to someone
     "finance_compliance": "Finance / compliance",  # receipts, UCs, FCRA — never on thank-you lists
     "to_cultivate": "Cultivate as Individual Donor",  # marker: someone here to cultivate as an individual donor
 }
 MARKERS = {"lead", "to_cultivate"}
 THANK_YOU_ROLES = {"decision_maker", "executive_sponsor", "champion", "programme_csr"}
 _ORDER = {k: i for i, k in enumerate(ROLES)}
+# Old keys still accepted on the way in (the role was `gatekeeper_ea` until 15 Dec 2026); `migrate`
+# rewrites stored rows at startup.
+_LEGACY = {"gatekeeper_ea": "ea"}
 
 # The table is created from webdb.HUMAN_DDL["account_people"] (web-owned, so the nightly refresh leaves it).
 
@@ -62,6 +65,7 @@ _ORDER = {k: i for i, k in enumerate(ROLES)}
 def role_key(role) -> str:
     """'decision_maker' from 'decision_maker', 'Decision maker' or 'decision maker'; ValueError otherwise."""
     r = str(role or "").strip()
+    r = _LEGACY.get(r, r)
     if r in ROLES:
         return r
     by_label = {v.lower(): k for k, v in ROLES.items()} | {k.replace("_", " "): k for k in ROLES}
@@ -85,8 +89,11 @@ def for_account(account_id) -> list[dict]:
             "SELECT p.contact_id, p.role, IFNULL(p.note,'') note, p.updated_by, p.updated_at, "
             "IFNULL(ct.full_name,'') full_name, IFNULL(ct.goes_by,'') goes_by, "
             "IFNULL(ct.primary_email,'') primary_email, IFNULL(ct.job_title,'') job_title, "
-            "IFNULL(ct.account,'') contact_accounts "
+            "IFNULL(ct.account,'') contact_accounts, "
+            # whom an EA assists (ea_links.py), so an ea says "EA to <name>"
+            "IFNULL(ct.ea_to_contact_id,'') ea_to_contact_id, IFNULL(boss.full_name,'') ea_to_name "
             "FROM account_people p LEFT JOIN contacts ct ON ct.contact_id = p.contact_id "
+            "LEFT JOIN contacts boss ON boss.contact_id = ct.ea_to_contact_id AND IFNULL(ct.ea_to_contact_id,'') <> '' "
             "WHERE p.account_id = ?", (account_id,)).fetchall()
     out = [dict(r) | {"role_label": ROLES.get(r["role"], r["role"])} for r in rows]
     thank = {x["contact_id"] for x in out if x["role"] in THANK_YOU_ROLES}
@@ -181,6 +188,19 @@ def setAccountPersonRole(user, account_id, contact_id, role=""):
     if ch:
         webdb.log_change("accounts", account_id, "edit", user, ch)
     return {"ok": True, "people": for_account(account_id)}
+
+
+def migrate() -> int:
+    """Rewrite stored legacy role keys (gatekeeper_ea -> ea). Idempotent, upgrade-only; a row
+    whose new key the person already holds on that account is dropped (the existing one wins)."""
+    n = 0
+    with webdb._conn() as c:
+        if not _table(c):
+            return 0
+        for old, new in _LEGACY.items():
+            n += c.execute("UPDATE OR IGNORE account_people SET role=? WHERE role=?", (new, old)).rowcount
+            c.execute("DELETE FROM account_people WHERE role=?", (old,))
+    return n
 
 
 def merge_into(c, kind: str, dup_id: str, keeper_id: str) -> int:
