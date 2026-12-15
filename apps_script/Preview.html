@@ -4494,6 +4494,14 @@ function _mlStatusBadge(s){s=s||'';
 // thing — it used to match fr_poc only, so assigning someone in the column and then
 // filtering by them dropped the row you had just assigned.
 function _ctcOwner(c){return (c&&(c.owner||c.fr_poc))||'';}
+// Contact segments (contact_segments.py) — order = the newsletter's six lists, then Staff/Group.
+var _SEGMENTS=['Existing India Donors','Existing US Donors','Existing India Prospects','Existing US Prospects','Collaborators','Untagged','Staff/Group'];
+var _SEG_CLS={'Existing India Donors':'bg-emerald-50 text-emerald-700','Existing US Donors':'bg-emerald-50 text-emerald-700',
+  'Existing India Prospects':'bg-sky-50 text-sky-700','Existing US Prospects':'bg-sky-50 text-sky-700',
+  'Collaborators':'bg-violet-50 text-violet-700','Untagged':'bg-zinc-100 text-zinc-500','Staff/Group':'bg-zinc-50 text-zinc-400'};
+function _segBadge(c){var s=c.segment||'';if(!s)return '<span class="text-zinc-300">—</span>';
+  var tip=c.segment_why||'';   // 'gave to AF India and AF USA; latest gift …' when both
+  return '<span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap '+(_SEG_CLS[s]||'bg-zinc-100 text-zinc-600')+'"'+(tip?' title="'+aesc(tip)+'"':'')+'>'+esc(s)+((c.segment_entities||[]).length>1?' <span class="opacity-60">+</span>':'')+'</span>';}
 function renderContactsList(){
   // Load the mailing-list catalog first so the "Add/Remove list" bulk actions have options.
   _ensureMailCatalog(function(){ _renderContactsList(); });
@@ -4550,6 +4558,10 @@ function _renderContactsList(){
          return (c.events||[]).some(function(e){return (e.status||'').toLowerCase()===v&&(!ev||e.name===ev);});},
        chip:function(v){return 'Event status · '+v;}},
       {id:'task', label:'Has open task', type:'toggle', match:function(c){return (c.open_tasks||0)>0;}, chip:function(){return 'Has task';}},
+      // Segment: the six-way audience split (contact_segments.py), the same one the Mailchimp
+      // newsletter lists use. One per contact; Staff/Group = Avanti people + shared mailboxes.
+      {id:'seg', label:'Segment', type:'multi', optionsFrom:function(){return _SEGMENTS.slice();},
+       match:function(c,vals){return vals.indexOf(c.segment||'')>=0;}, chip:function(v){return 'Segment · '+v;}},
       {id:'inlist', label:'In list', type:'multi',
        optionsFrom:function(l){var s={};l.forEach(function(c){(c.lists||[]).forEach(function(n){s[n]=1;});});return Object.keys(s).sort();},
        match:function(c,vals){return (c.lists||[]).some(function(n){return vals.indexOf(n)>=0;});}, chip:function(v){return 'List · '+v;}},
@@ -4575,6 +4587,8 @@ function _renderContactsList(){
       {key:'total_giving_usd', label:'Total received', align:'right', cell:function(c){return '<td class="text-right num">'+(c.total_giving?esc(c.total_giving):'<span class="text-zinc-300">—</span>')+'</td>';}},
       {key:'donor', label:'Donor', nosort:true, cell:function(c){return '<td>'+(c.donor?'<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">Donor</span>':'<span class="text-zinc-300">—</span>')+'</td>';}},
       {key:'kind', label:'Kind', cell:function(c){return '<td>'+_kindBadge(c.kind)+'</td>';}},
+      {key:'segment', label:'Segment', cell:function(c){return '<td>'+_segBadge(c)+'</td>';},
+       sortVal:function(c){var i=_SEGMENTS.indexOf(c.segment||'');return i<0?99:i;}},
       {key:'org', label:'Company', cell:function(c){return '<td class="text-zinc-700">'+_inlineText('contact',c.id,'organisation',c.org,'—')+'</td>';}},
       {key:'location', label:'Location', cell:function(c){return '<td class="text-zinc-500">'+_inlineGeo('contact',c.id,c.geoname_id,c.location)+'</td>';}},
       {key:'open_tasks', label:'Next action', cell:function(c){return '<td>'+_taskCell(c)+'</td>';}},

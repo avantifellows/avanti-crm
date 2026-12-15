@@ -38,6 +38,8 @@ to the account from the next nightly run. A domain someone typed is never change
    imported) and a matching filter. `correspondent` = email-derived or has some interaction (a real
    contact). `imported` = a raw bulk load (CSV / donation platform) with no donation, event, or
    interaction — the only bucket to keep out of a mailing.
+   **Segment** — the six-way newsletter split (India/US donors, India/US prospects, collaborators,
+   untagged), as a column and a filter; see [Contact segments](page:contact-segments).
 3. **Open a contact** — click a row for the detail page (their account, recent emails, events,
    comm history).
 3. **Edit inline** — role, organisation, email, etc. change in place.
@@ -134,4 +136,5 @@ contacts are done first; older ones are worked through a few dozen a night. Addr
 ## Related
 
 - [Accounts](page:view-accounts) — the organisations contacts belong to.
+- [Contact segments](page:contact-segments) — the Segment column and filter.
 - [The nightly routine](page:nightly-routine) — how contacts get discovered.
