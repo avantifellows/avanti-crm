@@ -102,10 +102,11 @@ def _inr(n: float) -> str:
 # ------------------------------------------------------------------ the email
 def details(p: dict) -> dict | None:
     """What the receipt shows, from a Razorpay payment with its notes merged. None when the gift
-    isn't from our pages or isn't paid."""
+    isn't from our pages, isn't paid, or was refunded in full."""
     notes = p.get("notes") if isinstance(p.get("notes"), dict) else {}
     if notes.get("source") != "crm-give" or p.get("status") not in ("captured", "authorized") \
-            or (p.get("currency") or "INR") != "INR":
+            or (p.get("currency") or "INR") != "INR" \
+            or (p.get("amount_refunded") or 0) >= (p.get("amount") or 0) > 0:
         return None
     when = datetime.fromtimestamp(int(p.get("created_at") or 0), IST) if p.get("created_at") else datetime.now(IST)
     if when.strftime("%Y-%m-%d") < STARTED:

@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**16 Dec 2026 · Razorpay refunds work like Stripe's.** A ₹ gift refunded in Razorpay is now marked Reimbursement and its 80G receipt voided even when the gift is old, and whichever way Razorpay reports the payment. If the refund then fails, the gift goes back to the tag it had, its receipt stands again, and the donor's account log says the donor **has not been repaid**. See [Donor receipts](page:receipts).
+
 **16 Dec 2026 · A refund that fails puts the gift back.** A donor's bank can send a Stripe refund back, up to 30 days after it was made. The CRM missed this: the gift stayed marked refunded and its receipt stayed void, though the money was with us again. Now the gift goes back to the tag it had, its receipt stands again under the same number, and the donor's account log says the refund failed and the donor **has not been repaid**, so someone can arrange it another way. A gift you tagged Reimbursement yourself is left alone. See [Donor receipts](page:receipts).
 
 **16 Dec 2026 · The assistant reads whole help pages.** The 💬 assistant used to see only the start of each Learn page, so it could say something wasn't covered when it was further down. It now finds the parts that match your question on any page, includes the warnings that go with the steps, and links the page it used. See [The assistant](page:assistant).

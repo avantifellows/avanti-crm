@@ -10,30 +10,37 @@ Docs: https://razorpay.com/docs/api/payments/fetch-all/
 Behaviour:
  - Pulls all payments since the last ingest's max(date), with a 7-day overlap
    for safety. First run pulls full history (~5 years cap per API).
- - Only payments where status='captured' are inserted (filters auth-only,
-   failed, refunded).
+ - Only paid payments are recorded: status 'captured', or 'refunded' (Razorpay's
+   docs list it but do not say when a payment gets it). Auth-only and failed are skipped.
  - Stable donation_id: DON-RAZORPAY-{payment_id}.
  - Re-running upserts: existing row updated with latest payment metadata,
    manual tag fields preserved (same snapshot trick as chase_pdf_import).
- - Refunds tracked: if a payment has refund_status='full' OR
-   amount_refunded == amount, tag_type set to 'Reimbursement' so it nets
-   out of donation totals.
+ - Refunds tracked: a payment whose amount_refunded == amount gets tag_type
+   'Reimbursement' so it nets out of donation totals. amount_refunded is recounted from
+   the payment's own refunds, leaving out failed ones (with_refunds), because the docs do
+   not say whether Razorpay takes a failed refund back off the payment.
+ - A refund that FAILS gives the gift the tag it had before (refunds.py).
+ - Every pull also re-reads the payments behind the last refunds.DAYS days of refunds: a
+   refund can come long after its payment has left the 7-day window.
 """
 from __future__ import annotations
 
 import json
 import os
 import time
+import traceback
 from datetime import datetime, timezone
-from typing import Iterable
+from typing import Callable
 
 import requests
 
+import refunds
 import webdb
 
 
 RAZORPAY_API = "https://api.razorpay.com/v1"
 SECRET_NAME = "avanti-crm-razorpay"
+PAID = ("captured", "refunded")     # payment statuses that are, or were, a gift
 
 
 def _load_keys() -> tuple[str, str]:
@@ -96,6 +103,36 @@ def fetch_payments(since_unix: int | None = None,
     return out
 
 
+def _get(path: str, **params) -> dict:
+    r = requests.get(f"{RAZORPAY_API}{path}", auth=_load_keys(), params=params, timeout=30)
+    if not r.ok:
+        raise RuntimeError(f"Razorpay {path} {r.status_code}: {r.text[:300]}")
+    return r.json()
+
+
+def with_refunds(p: dict, get: Callable[[str], dict]) -> dict:
+    """`p` with amount_refunded recounted from its refunds, leaving out failed ones. One call,
+    and only for a payment that says it was refunded."""
+    if not p.get("amount_refunded") and p.get("status") != "refunded":
+        return p
+    items = get(f"/payments/{p['id']}/refunds").get("items")
+    if not items:          # it says refunded but lists none: take the payment at its word
+        return p
+    return {**p, "amount_refunded": sum(rf.get("amount") or 0 for rf in items if rf.get("status") != "failed")}
+
+
+def refunded_payment_ids(days: int = refunds.DAYS) -> list[str]:
+    """The payments behind every refund made in the last `days`, whatever became of it."""
+    until, out, skip = int(time.time()), {}, 0
+    while True:
+        items = _get("/refunds", **{"from": until - days * 86400, "to": until, "count": 100,
+                                    "skip": skip}).get("items") or []
+        out.update((rf["payment_id"], 1) for rf in items if rf.get("payment_id"))
+        if len(items) < 100:
+            return list(out)
+        skip += 100
+
+
 def _last_ingest_ts() -> int | None:
     """Latest captured_at across already-ingested Razorpay rows, minus 7d
     overlap. Returns None if no prior ingest → triggers full history pull."""
@@ -114,7 +151,7 @@ def _last_ingest_ts() -> int | None:
 
 def _to_row(p: dict) -> dict | None:
     """Convert one Razorpay payment object to a donations row dict."""
-    if p.get("status") != "captured":
+    if p.get("status") not in PAID:
         return None
     pid = p.get("id") or ""
     if not pid:
@@ -197,6 +234,7 @@ def upsert(rows: list[dict]) -> dict:
     """Insert new Razorpay rows / update existing ones. Manual tagging
     (account_id, tag_source=manual_ui, etc.) preserved across re-pulls."""
     now = webdb.now_iso()
+    refund_changes: list = []     # tag changes a refund, or its failure, made: logged at the end
     inserted = 0
     updated = 0
     preserved = 0
@@ -220,16 +258,13 @@ def upsert(rows: list[dict]) -> dict:
                                                                   "sheet_backfill",
                                                                   "email_backfill"))
                     or (prev.get("tag_type") or "") in _NOISE)
-                refund = r.get("tag_type") == "Reimbursement"   # fully refunded since last seen
+                fresh, was = r.get("tag_type") or "", prev.get("tag_type") or ""
                 if has_manual:
                     for k in _PRESERVE_FIELDS:
                         if prev.get(k):
                             r[k] = prev[k]
                     preserved += 1
-                if refund:
-                    # A refund outranks the kept tag: otherwise a gift refunded after it was first
-                    # recorded keeps counting as giving (its donor link stays).
-                    r["tag_type"] = "Reimbursement"
+                refund_changes.append(refunds.settle(c, r, fresh, was))
                 r["ingested_at"] = now
                 cols = [k for k in r.keys() if k != "donation_id"]
                 set_clause = ", ".join(f"{k}=?" for k in cols)
@@ -246,25 +281,43 @@ def upsert(rows: list[dict]) -> dict:
                     f"VALUES({placeholders})",
                     [r[k] for k in cols])
                 inserted += 1
+                refund_changes.append(refunds.settle(c, r, r["tag_type"], ""))
+    refunds.log(refund_changes)
     return {"inserted": inserted, "updated": updated, "preserved": preserved}
 
 
 def run(full_history: bool = False) -> dict:
     since = None if full_history else _last_ingest_ts()
     payments = fetch_payments(since_unix=since)
+    refund_errors: list[str] = []      # loud, but a refunds hiccup must not stop the gifts
+
+    def attempt(fn, fallback):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001 — printed here, returned in refunds_error
+            traceback.print_exc()
+            refund_errors.append(f"{type(e).__name__}: {e}")
+            return fallback
+    seen = {p.get("id") for p in payments}
+    for pid in attempt(refunded_payment_ids, []):
+        if pid not in seen:
+            payments += attempt(lambda: [_get(f"/payments/{pid}")], [])
+    payments = [attempt(lambda: with_refunds(p, _get), p) for p in payments]
     rows = [_to_row(p) for p in payments]
     rows = [r for r in rows if r]
     stats = upsert(rows)
     # /give/india gifts carry the donor's PAN + address in their notes (admin-only table)
     import donation_pan
     stats["pans"] = sum(donation_pan.record(f"DON-RAZORPAY-{p.get('id')}", p.get("notes"))
-                        for p in payments if p.get("status") == "captured")
+                        for p in payments if p.get("status") in PAID)
     # gifts from a fundraiser page carry `fundraiser` in the same notes (fundraisers.py)
     import fundraisers
     stats["fundraiser_gifts"] = sum(
         fundraisers.link_from_notes(f"DON-RAZORPAY-{p.get('id')}", p.get("id"), p.get("notes"))
-        for p in payments if p.get("status") == "captured")
+        for p in payments if p.get("status") in PAID)
     stats["fetched"] = len(payments)
+    if refund_errors:
+        stats["refunds_error"] = "; ".join(refund_errors)
     stats["captured"] = len(rows)
     stats["since"] = since
     stats["contacts_linked"] = webdb.backfill_contact_ids(

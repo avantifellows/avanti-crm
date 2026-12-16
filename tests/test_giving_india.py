@@ -378,3 +378,52 @@ def test_without_razorpay_subscriptions_the_page_is_one_time_only(db, monkeypatc
     r = c.post("/give/india/checkout/session", json={"frequency": "year", "amount": "5000", **DONOR})
     assert r.status_code == 400 and "one-time gift" in r.json()["error"]
     assert fake.calls == []
+
+
+def test_refund_events_move_the_gift_and_email_no_one(db, monkeypatch):
+    """refund.processed, then refund.failed for a payment Razorpay still shows as refunded."""
+    import fundraiser_notify
+    import india_provisional_receipt as ipr
+    import receipt_void
+    mailed = []
+    monkeypatch.setattr(ipr, "on_payment", lambda p: mailed.append(p["id"]))
+    monkeypatch.setattr(fundraiser_notify, "on_gift", lambda did: mailed.append(did))
+    notes = {"source": "crm-give", "giving_frequency": "once", "name": "Priya Sharma"}
+    pay, refund = _payment(notes=notes), {"id": "rfnd_1", "amount": 250000, "status": "processed"}
+    monkeypatch.setattr(gi, "_rzp", FakeRzp({("GET", "/payments/pay_1/refunds"): {"items": [refund]},
+                                             ("GET", "/payments/pay_1"): pay}))
+    did = "DON-RAZORPAY-pay_1"
+    gi.handle_event({"event": "order.paid", "payload": {"payment": {"entity": {"id": "pay_1"}}}})
+    assert mailed == ["pay_1"]
+    webdb.update_fields("donations", "donation_id", did, {"receipt_no": "AF-RP001"})
+    pay.update(status="refunded", amount_refunded=250000)
+    gi.handle_event({"event": "refund.processed", "payload": {"payment": {"entity": {"id": "pay_1"}}}})
+    receipt_void.run()
+    row = webdb.one("donations", "donation_id", did)
+    assert row["tag_type"] == "Reimbursement" and row["receipt_void"] and not server._is_giving(row)
+    refund["status"] = "failed"
+    gi.handle_event({"event": "refund.failed", "payload": {"refund": {"entity": {"payment_id": "pay_1"}}}})
+    receipt_void.run()
+    row = webdb.one("donations", "donation_id", did)
+    assert row["tag_type"] == "Individual" and not row["receipt_void"] and server._is_giving(row)
+    assert mailed == ["pay_1"]
+
+
+def test_a_refunds_lookup_error_does_not_fail_the_webhook(db, monkeypatch):
+    """Razorpay turns a webhook off after a day of errors: fall back to the payment's own figure."""
+    def rzp(method, path, body=None):
+        if path.endswith("/refunds"):
+            raise RuntimeError("Razorpay refunds 403")
+        return dict(_payment(), status="refunded", amount_refunded=250000)
+    monkeypatch.setattr(gi, "_rzp", rzp)
+    gi.handle_event({"event": "refund.processed", "payload": {"payment": {"entity": {"id": "pay_1"}}}})
+    assert webdb.one("donations", "donation_id", "DON-RAZORPAY-pay_1")["tag_type"] == "Reimbursement"
+
+
+def test_no_provisional_receipt_for_a_gift_refunded_in_full():
+    import time
+    import india_provisional_receipt as ipr
+    p = dict(_payment(notes={"source": "crm-give", "name": "Priya"}), created_at=int(time.time()))
+    assert ipr.details(p) and ipr.details(dict(p, amount_refunded=100))
+    assert ipr.details(dict(p, amount_refunded=250000)) is None
+    assert ipr.details(dict(p, status="refunded", amount_refunded=250000)) is None

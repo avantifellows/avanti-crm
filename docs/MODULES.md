@@ -2200,11 +2200,17 @@ gift again (`due_back`: any tag outside `NON_DONATION_TAGS`).
 
 **Failed refunds (16 Dec 2026).** Stripe returns a failed refund's charge to `amount_refunded: 0`
 (checked in the sandbox with `pm_card_refundFail`) and sends `refund.failed`, up to 30 days later.
-`stripe_api_import.upsert` logs the tag a refund replaces (changelog action `stripe refund`) and puts
-it back when the charge is no longer refunded; a Reimbursement with no such log row is a person's
-and stays. It notes `refund failed` on the account. `run()` also re-reads the charge behind every
+`refunds.py`, shared by the Stripe and Razorpay importers, logs the tag a refund replaces (changelog
+action `stripe refund` / `razorpay refund`) and puts it back when the payment is no longer refunded; a
+Reimbursement with no such log row is a person's and stays. It notes `refund failed` on the account.
+`stripe_api_import.run()` also re-reads the charge behind every
 refund of the last 60 days (`fetch_refunded_charges`), since its own window is 14 days from the
 charge. A failed *partial* refund only corrects `net_amount`; nothing is noted.
+Razorpay's docs do not say whether a full refund changes a payment's `status` to `refunded`, or
+whether a failed one comes off `amount_refunded`, so `razorpay_api_import` accepts both statuses
+(`PAID`) and recounts the refunded amount from the payment's own refunds, leaving out failed ones
+(`with_refunds`). Its pull re-reads the payments behind the last 60 days of refunds too. If that
+lookup fails, the gifts still come in and the step's result carries `refunds_error`.
 
 **Redesign (Nov 2026).** One compact header (`_reconHeader`); a needs-you strip on Bank deposits
 (credits to tag, pending, receipts to send) whose default filter is `needs` (untagged / needs
@@ -2543,7 +2549,7 @@ requires an Indian-citizen declaration (foreign money may only enter the FCRA ac
 Razorpay settles to the domestic one) and sends others to `/give`. **Webhook**
 `/give/india/webhook` (`X-Razorpay-Signature` = HMAC of the raw body under
 `RAZORPAY_WEBHOOK_SECRET`, secret `avanti-razorpay-webhook-secret`) handles
-`payment_link.paid`, `subscription.charged`, `refund.processed`: re-fetch the payment, merge
+`payment_link.paid`, `subscription.charged`, `refund.processed`, `refund.failed`: re-fetch the payment, merge
 the parent link/subscription notes onto it (a subscription's later debits carry none), then
 `razorpay_api_import._to_row` + `upsert` + `ensure_individual_accounts`. `_notes_text` turns
 page notes into `giving page: monthly · sub_…` — **PAN and address never reach

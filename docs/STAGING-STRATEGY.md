@@ -180,7 +180,7 @@ Payment Links and Subscriptions.
 - **Razorpay** has no forwarder, so give it a public URL for the session:
   `cloudflared tunnel --url http://localhost:8081` prints a `https://….trycloudflare.com`
   address. Add a **test-mode** webhook at `<that address>/give/india/webhook` for
-  `payment_link.paid`, `subscription.charged`, `refund.processed`. The address changes on
+  `payment_link.paid`, `subscription.charged`, `refund.processed`, `refund.failed`. The address changes on
   every run; update the webhook each time.
 
 **Run through it** (open staging through your SSH tunnel to `localhost:8081`):

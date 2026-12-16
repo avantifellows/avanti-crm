@@ -284,22 +284,30 @@ def verify_callback(q: dict, key_secret: str) -> bool:
     return bool(q.get("razorpay_signature")) and hmac.compare_digest(want, q["razorpay_signature"])
 
 
-HANDLED = ("order.paid", "payment_link.paid", "subscription.charged", "refund.processed")
+HANDLED = ("order.paid", "payment_link.paid", "subscription.charged",
+           "refund.processed", "refund.failed")
 
 
 def handle_event(event: dict) -> dict:
     """One verified Razorpay event → CRM. The payment is re-fetched (fees, final status) and
     the parent link's or subscription's notes merged onto it, because a subscription's
-    later debits don't carry the donor's name. Idempotent, like the Stripe twin."""
+    later debits don't carry the donor's name. Idempotent, like the Stripe twin. A refund event
+    (processed, or failed) only moves the gift's tag and receipt: no one is emailed about it."""
     typ, pl = event.get("event", ""), event.get("payload") or {}
-    pay = (pl.get("payment") or {}).get("entity") or {}
-    if typ not in HANDLED or not pay.get("id"):
+    is_refund = typ.startswith("refund.")
+    pid = (((pl.get("payment") or {}).get("entity") or {}).get("id")
+           or ((pl.get("refund") or {}).get("entity") or {}).get("payment_id"))
+    if typ not in HANDLED or not pid:
         return {"ignored": typ}
     # A payment_link.paid payload also carries the link's internal order, so look at the
     # link and the subscription first: they hold the notes we set.
     parent = ((pl.get("payment_link") or pl.get("subscription") or pl.get("order")
                or {}).get("entity")) or {}
-    p = _rzp("GET", f"/payments/{pay['id']}")
+    p = _rzp("GET", f"/payments/{pid}")
+    try:
+        p = razorpay_api_import.with_refunds(p, lambda path: _rzp("GET", path))
+    except Exception:  # noqa: BLE001 — record what the payment itself says; the 6-hourly pull recounts
+        traceback.print_exc()
     own = p.get("notes") if isinstance(p.get("notes"), dict) else {}
     pnotes = parent.get("notes") if isinstance(parent.get("notes"), dict) else {}
     notes = {**pnotes, **{k: v for k, v in own.items() if v}}
@@ -321,15 +329,16 @@ def handle_event(event: dict) -> dict:
                       (want_notes, row["donation_id"], want_notes))
     donation_pan.record(row["donation_id"], notes)
     import india_provisional_receipt
-    india_provisional_receipt.on_payment(p)   # donor's provisional receipt, accountants copied (never raises)
+    if not is_refund:
+        india_provisional_receipt.on_payment(p)   # donor's provisional receipt, accountants copied (never raises)
     import fundraisers
-    if fundraisers.link_from_notes(row["donation_id"], p["id"], notes):   # a fundraiser page's gift
+    if fundraisers.link_from_notes(row["donation_id"], p["id"], notes) and not is_refund:   # a fundraiser page's gift
         import fundraiser_notify
         fundraiser_notify.on_gift(row["donation_id"])   # the organiser's copy (never raises)
     stats["individual_accounts"] = webdb.ensure_individual_accounts()
     stats["contacts_linked"] = webdb.backfill_contact_ids(donation_ids=[row["donation_id"]])
     stats["revived"] = __import__("donor_revive").revive([row["donation_id"]])["revived"]   # archived donor gives again
-    __import__("receipt_void").later([row["donation_id"]])   # a refund voids its 80G receipt
+    __import__("receipt_void").later([row["donation_id"]])   # a refund voids its 80G receipt; a failed one restores it
     webdb.log("donations", "razorpay-give", "webhook",
               f"{typ} {row['donation_id']} inserted={stats['inserted']}", "system")
     return stats
