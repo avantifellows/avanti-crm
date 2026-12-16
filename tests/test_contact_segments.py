@@ -38,6 +38,11 @@ def test_donor_entity_is_the_latest_gift_and_both_are_exposed():
     assert r["segment"] == "Existing India Donors"
 
 
+def test_blank_or_unknown_entity_never_breaks_the_list():
+    assert seg(gifts=[("2026-01-01", "")])["segment"] == "Existing India Donors"
+    assert seg(gifts=[("2026-05-01", "Elsewhere"), ("2026-01-01", US)])["segment"] == "Existing US Donors"
+
+
 def test_gift_beats_lists_and_collaborator():
     r = seg(gifts=[("2026-01-01", IN)], lists=["Prospects USA", "Collaborators"], collaborator=True)
     assert r["segment"] == "Existing India Donors"

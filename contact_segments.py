@@ -118,7 +118,7 @@ def segment_for(*, staff: bool, gifts: list, lists: list, collaborator: bool,
         return {"segment": STAFF, "entities": [], "why": "Avanti address or shared mailbox"}
     gave = sorted({e for _, e in gifts if e})
     if gifts:
-        dated = [g for g in gifts if g[1]]
+        dated = [g for g in gifts if g[1] in DONOR]   # a blank or unknown entity can't pick a side
         latest = max(dated)[1] if dated else INDIA
         why = "gave to " + " and ".join(gave or [INDIA])
         if len(gave) > 1:
