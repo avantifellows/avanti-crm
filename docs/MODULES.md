@@ -2797,6 +2797,9 @@ date-greedy pass skips Chariot, so a credit nothing adds up to stays childless (
 Chase words are a guess (`chariot`, `givechariot` in `PLATFORM_BANK_KEYWORDS` and
 `BANK_DEPOSIT_KEYWORDS`) until the first transfer shows the real descriptor. Money chain:
 `vm/cron/tasks/chariot_pull.sh`, before `reconcile`; also a step of `money_refresh`. No key → `skipped`.
+**Off by choice (16 Dec 2026):** the API needs a paid Chariot plan, so there is no key and Chariot credits are tagged by
+hand (`view-bank-recon.md`). Before adding a key: the import reads every donation and `link_to_chase` skips a credit
+already tagged to a donor, so gifts tagged by hand would count twice; clear those tags first.
 
 **Historical back-fill (`webdb._migrate_receipt_backfill`, July 2026).** The ~80 pre-existing
 manual receipts in the Donation Receipts drive were matched to their gifts (reviewed:

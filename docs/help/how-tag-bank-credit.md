@@ -13,9 +13,10 @@ counts toward that donor's giving — until you do, the CRM doesn't know whose g
 3. Click **+ Tag account**, search the account, select it.
 4. Done — the credit shows on that account's giving-to-date.
 
-## Splits & adjustments
+## Adjustments
 
-- **Split** a deposit across multiple accounts (a pooled transfer covering two donors).
+- A credit can't be divided between donors here. If one covers several, leave it untagged and tell a
+  CRM admin who gave what.
 - Record a **fee adjustment** (platform/processing fees) so the net attributed matches the budget
   expectation.
 
