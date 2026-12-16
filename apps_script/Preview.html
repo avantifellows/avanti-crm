@@ -4550,7 +4550,7 @@ function _renderContactsList(){
          return (c.events||[]).some(function(e){return (e.status||'').toLowerCase()===v&&(!ev||e.name===ev);});},
        chip:function(v){return 'Event status · '+v;}},
       {id:'task', label:'Has open task', type:'toggle', match:function(c){return (c.open_tasks||0)>0;}, chip:function(){return 'Has task';}},
-      {id:'inlist', label:'In list', type:'multi',
+      _segFilter, {id:'inlist', label:'In list', type:'multi',   // _segFilter, _segColumn: modules/contact_segments.js
        optionsFrom:function(l){var s={};l.forEach(function(c){(c.lists||[]).forEach(function(n){s[n]=1;});});return Object.keys(s).sort();},
        match:function(c,vals){return (c.lists||[]).some(function(n){return vals.indexOf(n)>=0;});}, chip:function(v){return 'List · '+v;}},
       {id:'arch', label:'Show archived', type:'toggle', whenOff:function(c){return !_arch(c.archived);}, chip:function(){return 'Archived shown';}},
@@ -4574,7 +4574,7 @@ function _renderContactsList(){
       {key:'committed_usd', label:'Committed', align:'right', cell:function(c){return '<td class="text-right num">'+(c.committed?esc(c.committed):'<span class="text-zinc-300">—</span>')+'</td>';}},
       {key:'total_giving_usd', label:'Total received', align:'right', cell:function(c){return '<td class="text-right num">'+(c.total_giving?esc(c.total_giving):'<span class="text-zinc-300">—</span>')+'</td>';}},
       {key:'donor', label:'Donor', nosort:true, cell:function(c){return '<td>'+(c.donor?'<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">Donor</span>':'<span class="text-zinc-300">—</span>')+'</td>';}},
-      {key:'kind', label:'Kind', cell:function(c){return '<td>'+_kindBadge(c.kind)+'</td>';}},
+      {key:'kind', label:'Kind', cell:function(c){return '<td>'+_kindBadge(c.kind)+'</td>';}}, _segColumn,
       {key:'org', label:'Company', cell:function(c){return '<td class="text-zinc-700">'+_inlineText('contact',c.id,'organisation',c.org,'—')+'</td>';}},
       {key:'location', label:'Location', cell:function(c){return '<td class="text-zinc-500">'+_inlineGeo('contact',c.id,c.geoname_id,c.location)+'</td>';}},
       {key:'open_tasks', label:'Next action', cell:function(c){return '<td>'+_taskCell(c)+'</td>';}},

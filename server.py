@@ -51,7 +51,7 @@ import partner_links, ea_links       # contacts.partner_id: two-way contact link
 import private_contacts, google_contacts, google_tasks_sync  # per-user PRIVATE address book (owner-gated) + its Google sync; CRM tasks → Google Tasks
 import contact_phones, email_sync    # admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
 import donor_hints, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events  # account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
-import location_resolve              # free-text location -> geoname_id (backfill + programmatic writes)
+import location_resolve, contact_segments  # free-text location -> geoname_id; the Contacts list's six-way Segment
 import grant_budget_flags             # per-grant 'No budget' / 'Amount Mismatch' against the budget app
 import db_backup                      # debounced + rotated on-disk restore points before merges
 
@@ -1990,31 +1990,14 @@ def listDonors(user):
         return contact_by_account.get((name or "").strip().lower(), {})
     # Derived funnel stage per account (for the Stage filter / column). Prebuild maps once:
     # the account's non-archived grants, and its highest open target-gift stage.
-    grants_by_name: dict = {}
-    for g in _rows("grants"):
-        if str(g.get("archived") or "").strip():
-            continue
-        grants_by_name.setdefault(g.get("account") or "", []).append(g)
-    ind_ask: dict = {}
-    for tg in webdb.rows("target_gifts"):
-        aid, st = tg.get("account_id"), (tg.get("status") or "")
-        if st == "asked":
-            ind_ask[aid] = "asked"
-        elif st == "open" and ind_ask.get(aid) != "asked":
-            ind_ask.setdefault(aid, "open")
+    grants_by_name, ind_ask = contact_segments.stage_inputs(_rows("grants"), webdb.rows("target_gifts"))
     out = []
     for a in _rows("accounts"):
         c = _contact(a.get("account_name") or "")
         _gmi = _gm.get(a["account_id"], {})
-        # RECEIVED, not the giving alias: the funnel asks "did cash arrive", and only
-        # Individuals reach this branch -- they hold no grants, so committed is always 0
-        # and the number is unchanged. Reading received_usd just stops it being a
-        # coincidence (see _giving_maps).
-        _cur = _gmi.get("received_usd", 0) or 0                   # cash in, current window
-        _prev = max(0.0, (_gmi.get("total_giving_usd", 0) or 0) - _cur)   # gave-before signal (Lapsed)
         _agrants = grants_by_name.get(a.get("account_name", ""), [])
-        _derived = _account_stage(a, _agrants, _cur, _prev,
-                                  ind_ask=ind_ask.get(a["account_id"], ""))
+        # RECEIVED cash this window, not the giving alias (see contact_segments.stage_for).
+        _derived = contact_segments.stage_for(a, _agrants, _gmi, ind_ask.get(a["account_id"], ""))
         # Structured location, borrowed contact-first like the legacy string was: the account's
         # own geoname_id, else its contact's; the old free-text `location` is the fallback for a
         # row not yet backfilled. gazetteer.view resolves display + region in one shot.
@@ -2179,12 +2162,11 @@ def listContacts(user):
 
     def _gv(c):   # an Individual account or a vehicle they are behind - never their employer's
         return next((g for g in (_gm.get(name2id.get(an)) for an in _people_accts(c)) if g), {})
-    # Mailing-list membership per contact (active only) — powers the "In list" filter.
-    cid2lists: dict = {}
-    for r in webdb.rows("contact_lists"):
-        if (r.get("source") or "") == "removed":
-            continue
-        cid2lists.setdefault(r["contact_id"], []).append(r["list_name"])
+    # Live list membership ("In list" filter) and the Segment column (contact_segments.py).
+    _cl = webdb.rows("contact_lists")
+    cid2lists, _seg = contact_segments.active_lists(_cl), contact_segments.compute(
+        contacts=contacts, accounts=accts, donations=dons, contact_lists=_cl, account_people=webdb.rows("account_people"),
+        team=_rows("team"), grants=_rows("grants"), target_gifts=webdb.rows("target_gifts"), giving_maps=_gm)
 
     # Contact "kind" — the shared classifier (webdb.contact_kinds); a filter, and
     # the definition of a "real" contact (everything but 'imported'). One source of
@@ -2207,7 +2189,8 @@ def listContacts(user):
              "giving": _gv(c).get("giving", ""), "giving_usd": _gv(c).get("giving_usd", 0),
              "total_giving": _gv(c).get("total_giving", ""), "total_giving_usd": _gv(c).get("total_giving_usd", 0),
              "lists": cid2lists.get(c["contact_id"], []), "mail_status": c.get("mail_status", ""),
-             "kind": _kinds.get(c["contact_id"], "correspondent"),
+             "kind": _kinds.get(c["contact_id"], "correspondent"), "segment": _seg[c["contact_id"]]["segment"],
+             "segment_entities": _seg[c["contact_id"]]["entities"], "segment_why": _seg[c["contact_id"]]["why"],
              "last": c.get("last_contact_on", "")} for c in contacts]
 
 

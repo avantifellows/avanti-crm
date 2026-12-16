@@ -719,6 +719,35 @@ The connector can set all four through `agentPatch`, and `agent_rpc` adds `agent
 via `partner_links.sync`), `agentRenameContact` (carries `tasks.contact` on the contact's accounts,
 refreshes the partner's name copy) and `agentDeleteNote` (only a note the acting person wrote).
 
+## Contact segments — the newsletter split (`contact_segments.py`, Dec 2026)
+
+`listContacts` returns `segment`, `segment_entities` and `segment_why` on every row: one of six
+audience buckets (Existing India / US Donors, Existing India / US Prospects, Collaborators,
+Untagged), or `Staff/Group` for an avantifellows.org address, a `team` email or `other_emails`
+entry, or a role mailbox (`email_common.non_person_email == "role"`). Derived at read time, never
+stored. The rule is `contact_segments.segment_for` (first match wins) over facts built by
+`compute`:
+
+- **Donor**: counting gifts (`account_gifts.counts`) on the contact's accounts — names in
+  `contacts.account`, `account_people.contact_id`, `giving_vehicle.people_map` — or with their own
+  `donations.contact_id`. Entity = the entity of the latest gift; `segment_entities` lists all.
+  Platform accounts, `ACC-AFUSA` and `ACC-ANON-*` are left out of the account test
+  (`excluded_account`). Also the `Donors India` / `Donors USA` lists; `Donors Europe` / `Global` →
+  India unless the contact's side is AF USA.
+- **Collaborators**: `collaborator = "1"` or the `Collaborators` list.
+- **Prospect**: `Prospects India` / `USA` lists (`Europe` / `Global` → India unless AF USA-side), or
+  a linked, non-archived account whose `server._account_stage` is Committed, Pipeline or
+  Cultivation.
+- **Untagged**: the rest.
+
+A contact's / account's *side*: an account's latest counting gift entity, else its grants' entities,
+else its target gifts'; AF USA only when no AF India appears. Lists come live from `contact_lists`
+(tombstones, `source='removed'`, skipped — `active_lists`, which also feeds the In list filter).
+`stage_inputs` + `stage_for` are the Accounts list's own stage inputs (live grants by name, highest
+open ask, received vs earlier giving), shared so the two lists agree. UI: the Segment column
+(reason as tooltip) and a multi-select Segment filter, in `apps_script/modules/contact_segments.js`. Learn page:
+`docs/help/contact-segments.md`.
+
 ## Giving vehicles — the person behind a family foundation / DAF (`giving_vehicle.py`, Nov 2026)
 
 `accounts.type` says what the money is; two account columns say who is behind it.
