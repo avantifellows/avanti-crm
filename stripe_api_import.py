@@ -18,12 +18,17 @@ Behaviour:
  - Stable donation_id: DON-STRIPE-{charge_id}. Re-running upserts.
  - Manual tag preservation across re-pulls (same snapshot trick).
  - Refunds (amount_refunded == amount) → tag_type='Reimbursement'.
+ - A refund that FAILS (the bank sends it back, up to 30 days later) → the gift gets the tag
+   it had before. Stripe puts amount_refunded back to 0, so the charge itself says so; what
+   the tag was comes from the changelog row written when the refund was recorded. A row a
+   person tagged Reimbursement has no such row and is left alone.
 """
 from __future__ import annotations
 
 import json
 import os
 import time
+import traceback
 from datetime import datetime, timezone
 
 import requests
@@ -35,6 +40,8 @@ STRIPE_API = "https://api.stripe.com/v1"
 PENDING_SOURCE = "stripe_api-pending"   # ACH still clearing (server._is_pending_gift)
 FAILED_SOURCE = "stripe_api-failed"     # ACH that bounced after it was seen pending
 SECRET_NAME = "avanti-crm-stripe"
+REFUND_DAYS = 60                        # a refund can fail 30 days on (45 if it waited for funds)
+REFUND_LOG = "stripe refund"            # changelog action: the tag before and after a refund, or its failure
 
 
 def _load_key() -> str:
@@ -91,6 +98,28 @@ def fetch_charges(since_unix: int | None = None) -> list[dict]:
             break
         starting_after = items[-1]["id"]
     return out
+
+
+def fetch_refunded_charges(days: int = REFUND_DAYS) -> list[dict]:
+    """The charges behind every refund made in the last `days`, whatever became of it. run()
+    reads only charges CREATED in the last 14 days, so it would miss a refund of an older gift,
+    and one that failed weeks after it was made."""
+    auth = (_load_key(), "")
+    out: dict[str, dict] = {}
+    params = {"limit": 100, "created[gte]": int(time.time()) - days * 86400,
+              "expand[]": ["data.charge.customer", "data.charge.balance_transaction"]}
+    while True:
+        r = requests.get(f"{STRIPE_API}/refunds", auth=auth, params=params, timeout=30)
+        if not r.ok:
+            raise RuntimeError(f"Stripe refunds {r.status_code}: {r.text[:300]}")
+        data = r.json()
+        items = data.get("data", [])
+        for rf in items:
+            if isinstance(rf.get("charge"), dict):
+                out[rf["charge"]["id"]] = rf["charge"]
+        if not items or not data.get("has_more"):
+            return list(out.values())
+        params["starting_after"] = items[-1]["id"]
 
 
 def _last_ingest_ts() -> int | None:
@@ -212,8 +241,33 @@ _PRESERVE_FIELDS = (
 )
 
 
+def _tag_before_refund(c, did: str) -> str | None:
+    """The tag a refund took off this row ("" = it was first seen already refunded), or None
+    if a refund is not why it is a Reimbursement: a person tagged it so."""
+    row = c.execute("SELECT old, new FROM changelog WHERE table_name = 'donations' AND row_id = ? "
+                    "AND action = ? ORDER BY rowid DESC LIMIT 1", (did, REFUND_LOG)).fetchone()
+    return row[0] if row and row[1] == "Reimbursement" else None
+
+
+def _log_refunds(changes: list[dict]) -> None:
+    """Write what upsert did to refunded rows: the tag change on the gift (_tag_before_refund
+    reads it back), and a failed refund on the donor's account, because the donor has not been
+    repaid and someone has to arrange it another way."""
+    for ch in changes:
+        webdb.log_change("donations", ch["did"], REFUND_LOG, "system",
+                         [{"field": "tag_type", "old": ch["old"], "new": ch["new"]}])
+        if ch["new"] != "Reimbursement":
+            note = (f"Stripe refund of {ch['currency']} {ch['amount']:,.2f} (gift of {ch['date']}) failed: the "
+                    f"money is back with us and the donor has NOT been repaid. The gift is tagged {ch['new']} again. "
+                    "If it should still go back, arrange it another way.")
+            print(f"[stripe] {ch['did']}: {note}", flush=True)
+            if ch["account_id"]:
+                webdb.log("accounts", ch["account_id"], "refund failed", note, "system")
+
+
 def upsert(rows: list[dict]) -> dict:
     now = webdb.now_iso()
+    refunds: list[dict] = []     # tag changes a refund, or its failure, made: logged at the end
     inserted = 0
     updated = 0
     preserved = 0
@@ -239,6 +293,7 @@ def upsert(rows: list[dict]) -> dict:
                                                                   "email_backfill"))
                     or (prev.get("tag_type") or "") in _NOISE)
                 refund = r.get("tag_type") == "Reimbursement"   # fully refunded since last seen
+                fresh_tag, was = r.get("tag_type") or "", prev.get("tag_type") or ""
                 if has_manual:
                     for k in _PRESERVE_FIELDS:
                         if prev.get(k):
@@ -248,6 +303,14 @@ def upsert(rows: list[dict]) -> dict:
                     # A refund outranks the kept tag: otherwise a gift refunded after it was first
                     # recorded keeps counting as giving (its donor link stays).
                     r["tag_type"] = "Reimbursement"
+                elif was == "Reimbursement":
+                    before = _tag_before_refund(c, did)
+                    if before is not None:      # the refund failed: give the gift its tag back
+                        r["tag_type"] = before or fresh_tag
+                if r["tag_type"] != was and "Reimbursement" in (r["tag_type"], was):
+                    refunds.append({"did": did, "old": was, "new": r["tag_type"], "date": r["date"],
+                                    "currency": r["currency"], "amount": r["amount"],
+                                    "account_id": r.get("account_id") or ""})
                 if r.get("source") == FAILED_SOURCE:
                     # the bank debit bounced: a record of the attempt, never a gift
                     r["tag_type"] = "Not a donation"
@@ -268,6 +331,9 @@ def upsert(rows: list[dict]) -> dict:
                     f"VALUES({placeholders})",
                     [r[k] for k in cols])
                 inserted += 1
+                if r.get("tag_type") == "Reimbursement":
+                    refunds.append({"did": did, "old": "", "new": "Reimbursement"})
+    _log_refunds(refunds)
     return {"inserted": inserted, "updated": updated, "preserved": preserved}
 
 
@@ -487,10 +553,19 @@ def settle_links() -> dict:
 def run(full_history: bool = False) -> dict:
     since = None if full_history else _last_ingest_ts()
     charges = fetch_charges(since_unix=since)
+    refunds_error = ""
+    try:
+        seen = {ch["id"] for ch in charges}
+        charges += [ch for ch in fetch_refunded_charges() if ch["id"] not in seen]
+    except Exception as e:  # noqa: BLE001 — loud, but a refunds hiccup must not stop the gifts
+        traceback.print_exc()
+        refunds_error = f"{type(e).__name__}: {e}"
     rows = [_to_row(ch) for ch in charges]
     rows = [r for r in rows if r]
     stats = upsert(rows)
     stats["fetched"] = len(charges)
+    if refunds_error:
+        stats["refunds_error"] = refunds_error
     stats["succeeded"] = sum(r["source"] == "stripe_api" for r in rows)
     stats["pending"] = sum(r["source"] == PENDING_SOURCE for r in rows)
     stats["since"] = since

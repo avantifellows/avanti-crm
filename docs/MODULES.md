@@ -2194,7 +2194,17 @@ refund, or a Bank Recon retag) that holds `receipt_no` / `ack_receipt_no` gets
 whether it had been emailed. No donor email. Claimed with a conditional UPDATE so the webhook
 (`giving.handle_event` / `giving_india.handle_event` → `later`, prod only) and the money chain step
 `void_receipts` (run with `AVANTI_ENV=production`) never double-handle a row; a Drive error releases
-the claim. The queue lists them in a `void` state.
+the claim. The queue lists them in a `void` state. **The reverse (16 Dec 2026):** `reinstate` clears
+the stamp, takes `VOID ` off the PDF and logs `receipt reinstated` for a voided row whose tag is a
+gift again (`due_back`: any tag outside `NON_DONATION_TAGS`).
+
+**Failed refunds (16 Dec 2026).** Stripe returns a failed refund's charge to `amount_refunded: 0`
+(checked in the sandbox with `pm_card_refundFail`) and sends `refund.failed`, up to 30 days later.
+`stripe_api_import.upsert` logs the tag a refund replaces (changelog action `stripe refund`) and puts
+it back when the charge is no longer refunded; a Reimbursement with no such log row is a person's
+and stays. It notes `refund failed` on the account. `run()` also re-reads the charge behind every
+refund of the last 60 days (`fetch_refunded_charges`), since its own window is 14 days from the
+charge. A failed *partial* refund only corrects `net_amount`; nothing is noted.
 
 **Redesign (Nov 2026).** One compact header (`_reconHeader`); a needs-you strip on Bank deposits
 (credits to tag, pending, receipts to send) whose default filter is `needs` (untagged / needs
@@ -2504,7 +2514,7 @@ or `subscription`, `us_bank_account` listed before `card`, billing address requi
 `metadata.source=crm-give` + `giving_frequency`. `/give/thanks` reads the session back.
 **Into the CRM:** `POST /give/webhook` (signature checked against `STRIPE_WEBHOOK_SECRET`,
 secret `avanti-stripe-webhook-secret`; 503 until set) handles `charge.succeeded` /
-`charge.refunded` by re-fetching the charge and writing it through
+`charge.refunded` / `refund.failed` / `refund.updated` by re-fetching the charge and writing it through
 `stripe_api_import._to_row` + `upsert` — the same rows (`DON-STRIPE-<charge>`) as the
 import, so replays and the nightly pull never duplicate — then
 `ensure_individual_accounts`. `checkout.session.completed` puts `giving_frequency` (+

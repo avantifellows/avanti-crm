@@ -40,8 +40,8 @@ def _account_log():
 
 class FakeDrive:
     """files().get / files().update, recording renames."""
-    def __init__(self, ours=True, fail=False):
-        self.ours, self.fail, self.renamed = ours, fail, []
+    def __init__(self, ours=True, fail=False, name="2026-12-08_meera-patel_$5.pdf"):
+        self.ours, self.fail, self.name, self.renamed = ours, fail, name, []
 
     def files(self):
         return self
@@ -50,7 +50,7 @@ class FakeDrive:
         if self.fail:
             raise RuntimeError("Drive 503")
         props = {"af_receipt": "1"} if self.ours else {}
-        return _Exec({"name": "2026-12-08_meera-patel_$5.pdf", "appProperties": props})
+        return _Exec({"name": self.name, "appProperties": props})
 
     def update(self, fileId, body, **kw):
         self.renamed.append(body["name"])
@@ -83,7 +83,7 @@ def test_a_refunded_receipt_is_voided_and_noted(db):
     assert webdb.one("donations", "donation_id", did)["receipt_no"] == "AFU-2026-0042"   # the number stays
     (note,) = _account_log()
     assert "AFU-2026-0042 void" in note and "emailed 2026-12-08" in note and "not been told" in note
-    assert receipt_void.run() == {"voided": [], "failed": []}   # once only
+    assert receipt_void.run() == {"voided": [], "reinstated": [], "failed": []}   # once only
 
 
 def test_off_prod_the_pdf_is_left_alone(db, monkeypatch):
@@ -112,7 +112,7 @@ def test_a_hand_filed_receipt_is_not_renamed_but_flagged(db, prod_drive):
 def test_a_drive_failure_leaves_it_due_for_the_next_run(db, prod_drive):
     prod_drive(fail=True)
     did = _row()
-    assert receipt_void.run() == {"voided": [], "failed": [did]}
+    assert receipt_void.run() == {"voided": [], "reinstated": [], "failed": [did]}
     assert _void(did) == "" and _account_log() == []
     prod_drive()
     assert receipt_void.run()["voided"][0]["donation_id"] == did
@@ -131,6 +131,48 @@ def test_a_retag_says_so_rather_than_refund(db):
     did = _row(did="DON-CHASECSV-20250310-0000014649", sent="")
     receipt_void.run()
     assert _void(did).endswith("re-tagged Reimbursement: not a gift")
+
+
+def _retag(did, tag):
+    with webdb._conn() as c:
+        c.execute("UPDATE donations SET tag_type = ? WHERE donation_id = ?", (tag, did))
+
+
+def test_a_gift_again_gets_its_receipt_back(db, prod_drive):
+    prod_drive()
+    did = _row()
+    receipt_void.run()
+    _retag(did, "Individual")                        # the refund failed (stripe_api_import.upsert)
+    drive = prod_drive(name="VOID 2026-12-08_meera-patel_$5.pdf")
+    out = receipt_void.run()
+    assert [v["donation_id"] for v in out["reinstated"]] == [did] and out["voided"] == []
+    assert _void(did) == "" and drive.renamed == ["2026-12-08_meera-patel_$5.pdf"]
+    with webdb._conn() as c:
+        (note,) = [r[0] for r in c.execute("SELECT new FROM changelog WHERE table_name='accounts' AND row_id=? "
+                                           "AND action='receipt reinstated'", (AID,))]
+    assert "AFU-2026-0042 stands again" in note
+    assert receipt_void.run() == {"voided": [], "reinstated": [], "failed": []}   # once only
+    q = receipt_queue._queue("2026-01-01")["items"]
+    assert [it["donation_id"] for it in q["sent"]] == [did] and q["void"] == []
+
+
+def test_another_not_a_gift_tag_keeps_it_void(db):
+    did = _row()
+    receipt_void.run()
+    for tag in ("Not a donation", ""):
+        _retag(did, tag)
+        assert receipt_void.run()["reinstated"] == [] and _void(did)
+
+
+def test_a_drive_failure_leaves_it_void_for_the_next_run(db, prod_drive):
+    prod_drive()
+    did = _row()
+    receipt_void.run()
+    _retag(did, "Individual")
+    prod_drive(fail=True)
+    assert receipt_void.run()["failed"] == [did] and _void(did)
+    prod_drive(name="VOID x.pdf")
+    assert receipt_void.run()["reinstated"][0]["donation_id"] == did
 
 
 def test_the_receipts_queue_lists_it_under_void(db):

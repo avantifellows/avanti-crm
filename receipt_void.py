@@ -16,6 +16,10 @@ tagged Reimbursement, this:
   - logs it on the account: the number, the gift, and whether the receipt had been emailed.
     The donor is NOT told (Akshay, 9 Dec 2026); finance decides whether to write to them.
 
+It works the other way too: a voided row that is a gift again (the refund failed at the donor's
+bank, or someone retagged it) gets its receipt back. The stamp is cleared, "VOID " comes off the
+PDF's name, and the account log says so. The number was never reissued, so it simply stands again.
+
 It covers a refund and a manual retag alike. A partial refund stays a gift and keeps its receipt.
 The Receipts queue lists voided receipts under Void (receipt_queue._queue).
 
@@ -29,6 +33,7 @@ import threading
 import traceback
 
 import webdb
+from constants import NON_DONATION_TAGS
 
 REIMBURSEMENT = "Reimbursement"
 PREFIX = "VOID "
@@ -46,13 +51,25 @@ def due(ids=None) -> list[dict]:
     return rows
 
 
+def due_back(ids=None) -> list[dict]:
+    """Voided rows that are gifts again. Another not-a-gift tag (Not a donation, Revenue, ...)
+    keeps the receipt void, and so does having no tag at all."""
+    rows = [r for r in webdb.rows("donations", "IFNULL(receipt_void,'') <> ''")
+            if (r.get("tag_type") or "") and r["tag_type"] not in NON_DONATION_TAGS]
+    if ids is not None:
+        want = set(ids)
+        rows = [r for r in rows if r["donation_id"] in want]
+    return rows
+
+
 def _why(d: dict) -> str:
     return ("gift refunded" if d["donation_id"].startswith(_PROCESSORS)
             else "re-tagged Reimbursement: not a gift")
 
 
-def _rename(link: str) -> str:
-    """'renamed' | 'manual' (a hand-filed receipt: left alone) | 'none' | 'off' (not prod).
+def _rename(link: str, void: bool = True) -> str:
+    """Put PREFIX on the filed PDF's name (void) or take it off.
+    'renamed' | 'manual' (a hand-filed receipt: left alone) | 'none' | 'off' (not prod).
     Raises on a Drive error so the caller logs it and the row stays due for the next run."""
     import server
     fid = server._drive_id_from_link(link or "")
@@ -65,8 +82,9 @@ def _rename(link: str) -> str:
     if (cur.get("appProperties") or {}).get("af_receipt") != "1":
         return "manual"
     name = cur.get("name") or ""
-    if not name.startswith(PREFIX):
-        svc.files().update(fileId=fid, body={"name": PREFIX + name}, supportsAllDrives=True,
+    want = PREFIX + name.removeprefix(PREFIX) if void else name.removeprefix(PREFIX)
+    if name != want:
+        svc.files().update(fileId=fid, body={"name": want}, supportsAllDrives=True,
                            fields="id").execute()
     return "renamed"
 
@@ -104,25 +122,54 @@ def void(d: dict) -> dict | None:
     return {"donation_id": d["donation_id"], "receipts": pdfs, "emailed": bool(sent)}
 
 
+def reinstate(d: dict) -> dict | None:
+    """Give a row that is a gift again its receipt(s) back: void() in reverse, claimed the same way."""
+    stamp = d["receipt_void"]
+    with webdb._conn() as c:
+        if c.execute("UPDATE donations SET receipt_void = '' WHERE donation_id = ? AND receipt_void = ?",
+                     (d["donation_id"], stamp)).rowcount != 1:
+            return None
+    pdfs = {}
+    try:
+        for no_col, link_col in (("receipt_no", "receipt_link"), ("ack_receipt_no", "ack_receipt_link")):
+            if (d.get(no_col) or "").strip():
+                pdfs[d[no_col]] = _rename(d.get(link_col) or "", void=False)
+    except Exception:
+        with webdb._conn() as c:   # still void, so the next run tries again
+            c.execute("UPDATE donations SET receipt_void = ? WHERE donation_id = ?", (stamp, d["donation_id"]))
+        raise
+    webdb.log_change("donations", d["donation_id"], "update", "system",
+                     [{"field": "receipt_void", "old": stamp, "new": ""}])
+    by_hand = [no for no, how in pdfs.items() if how == "manual"]
+    note = (f"Receipt {', '.join(pdfs)} stands again: the gift is tagged {d['tag_type']}, not Reimbursement "
+            f"(it was void: {stamp}). "
+            + (f"{', '.join(by_hand)} was filed by hand: take VOID off its PDF yourself." if by_hand else ""))
+    if d.get("account_id"):
+        webdb.log("accounts", d["account_id"], "receipt reinstated", note.strip(), "system")
+    return {"donation_id": d["donation_id"], "receipts": pdfs}
+
+
 def run(ids=None) -> dict:
-    """Void every receipt that is due (or only those among `ids`). A Drive failure leaves that
-    row unstamped, so the next run tries it again; the error is printed with its stack trace."""
-    done, failed = [], []
-    for d in due(ids):
-        try:
-            r = void(d)
-            if r:
-                done.append(r)
-        except Exception:  # noqa: BLE001 — one row's Drive error must not stop the rest
-            traceback.print_exc()
-            failed.append(d["donation_id"])
-    return {"voided": done, "failed": failed}
+    """Void every receipt that is due, and give back every one that is due back (or only those
+    among `ids`). A Drive failure leaves that row as it was, so the next run tries it again; the
+    error is printed with its stack trace."""
+    out = {"voided": [], "reinstated": [], "failed": []}
+    for act, rows, key in ((void, due(ids), "voided"), (reinstate, due_back(ids), "reinstated")):
+        for d in rows:
+            try:
+                r = act(d)
+                if r:
+                    out[key].append(r)
+            except Exception:  # noqa: BLE001 — one row's Drive error must not stop the rest
+                traceback.print_exc()
+                out["failed"].append(d["donation_id"])
+    return out
 
 
 def later(donation_ids) -> None:
-    """From a webhook: void in the background so the webhook answers at once. Prod only, like
+    """From a webhook: void (or give back) in the background so the webhook answers at once. Prod only, like
     giving_receipts.later; tests and staging call run() directly."""
     import server
     ids = list(donation_ids)
-    if ids and server._is_prod() and due(ids):
+    if ids and server._is_prod() and (due(ids) or due_back(ids)):
         threading.Thread(target=run, args=(ids,), daemon=True).start()

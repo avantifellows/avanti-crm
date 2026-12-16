@@ -289,3 +289,18 @@ def test_large_gifts_are_pointed_at_the_wire_card_right_under_the_button():
     callout = page.index('<p class="big"><b>Giving more than $25,000?</b>')
     assert page.index('id="go"') < callout < page.index('Payments are handled securely by Stripe')
     assert 'href="https://avantifellowsusa.org/donate#afd-wire" target="_top">See our wire transfer details' in page
+
+
+def test_webhook_failed_refund_puts_the_gift_back(db, monkeypatch):
+    """refund.* events carry the refund, not the charge: the charge it was for is re-read."""
+    state = {"refunded": 10000}
+    fake = FakeStripe({("GET", "/charges/ch_1"): lambda d, p: dict(_charge(), amount_refunded=state["refunded"])})
+    monkeypatch.setattr(giving, "_stripe", fake)
+    giving.handle_event({"type": "charge.refunded", "data": {"object": {"id": "ch_1"}}})
+    assert webdb.one("donations", "donation_id", "DON-STRIPE-ch_1")["tag_type"] == "Reimbursement"
+    state["refunded"] = 0
+    giving.handle_event({"type": "refund.failed", "data": {"object": {"id": "re_1", "charge": "ch_1"}}})
+    row = webdb.one("donations", "donation_id", "DON-STRIPE-ch_1")
+    assert row["tag_type"] == "Individual" and server._is_giving(row)
+    assert giving.handle_event({"type": "refund.failed", "data": {"object": {"id": "re_2", "charge": None}}}) == {
+        "skipped": "refund has no charge"}

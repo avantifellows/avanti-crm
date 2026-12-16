@@ -173,7 +173,7 @@ def _record(charges: list[dict]) -> dict:
     import donor_revive, giving_receipts
     stats["revived"] = donor_revive.revive([r["donation_id"] for r in rows])["revived"]   # giving page works
     giving_receipts.later(r["donation_id"] for r in rows)   # receipts by email, in the background
-    __import__("receipt_void").later(r["donation_id"] for r in rows)   # a refund voids its receipt
+    __import__("receipt_void").later(r["donation_id"] for r in rows)   # a refund voids its receipt; a failed one restores it
     return stats
 
 
@@ -181,11 +181,17 @@ def handle_event(event: dict) -> dict:
     """One verified Stripe event → CRM. Idempotent: replays and out-of-order delivery
     re-upsert the same DON-STRIPE-<charge> rows. A bank transfer (ACH) arrives as
     charge.pending (an "on its way" row), then charge.succeeded or charge.failed, the
-    same lifecycle stripe_api_import gives it on the 6-hourly pull."""
+    same lifecycle stripe_api_import gives it on the 6-hourly pull. refund.failed / refund.updated
+    (a refund cancelled or sent back by the bank) re-read the charge the refund was for: Stripe has
+    put its amount_refunded back, so upsert gives the gift its tag back."""
     typ, obj = event.get("type", ""), (event.get("data") or {}).get("object") or {}
     import fundraisers
-    if typ in ("charge.pending", "charge.succeeded", "charge.failed", "charge.refunded"):
-        ch = _stripe("GET", f"/charges/{obj['id']}", params=_EXPAND)
+    if typ in ("charge.pending", "charge.succeeded", "charge.failed", "charge.refunded",
+               "refund.failed", "refund.updated"):
+        cid = obj.get("charge") if typ.startswith("refund.") else obj["id"]
+        if not cid:
+            return {"skipped": "refund has no charge"}
+        ch = _stripe("GET", f"/charges/{cid}", params=_EXPAND)
         stats = _record([ch])
         if fundraisers.on_stripe_charge(ch) and typ == "charge.succeeded":   # a fundraiser page's gift
             import fundraiser_notify

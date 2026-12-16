@@ -123,3 +123,96 @@ def test_partial_refund_keeps_the_gift(db):
     part["amount_refunded"] = 50000
     sai.upsert([sai._to_row(part)])
     assert webdb.one("donations", "donation_id", DID)["tag_type"] == "Individual"
+
+
+# --- a refund that fails. What Stripe does, from a sandbox run with pm_card_refundFail (16 Dec 2026):
+# the charge's amount_refunded goes 0 -> full -> back to 0, then a refund.failed event.
+def _refunded(**kw):
+    ch = _charge("succeeded", **kw)
+    return dict(ch, amount_refunded=ch["amount"])
+
+
+def _account_notes(aid="ACC-D"):
+    with webdb._conn() as c:
+        return [r[0] for r in c.execute("SELECT new FROM changelog WHERE table_name='accounts' AND row_id=? "
+                                        "AND action='refund failed'", (aid,))]
+
+
+@pytest.mark.parametrize("tag", ["Individual", "Workplace-Match"])
+def test_a_failed_refund_gives_the_gift_its_own_tag_back(db, tag):
+    sai.upsert([sai._to_row(_charge("succeeded"))])
+    webdb.update_fields("donations", "donation_id", DID,
+                        {"account_id": "ACC-D", "tag_source": "manual_ui", "tag_type": tag})
+    sai.upsert([sai._to_row(_refunded())])
+    sai.upsert([sai._to_row(_refunded())])              # the pull re-reads it while the refund is in flight
+    assert webdb.one("donations", "donation_id", DID)["tag_type"] == "Reimbursement"
+    sai.upsert([sai._to_row(_charge("succeeded"))])     # the bank sent it back
+    row = webdb.one("donations", "donation_id", DID)
+    assert row["tag_type"] == tag and row["account_id"] == "ACC-D" and row["net_amount"] == 1500.0
+    assert server._is_giving(row)
+    (note,) = _account_notes()
+    assert "USD 1,530.00" in note and "NOT been repaid" in note and f"tagged {tag} again" in note
+    sai.upsert([sai._to_row(_charge("succeeded"))])
+    assert len(_account_notes()) == 1                   # said once
+
+
+def test_a_refund_first_seen_refunded_then_failed_becomes_a_gift(db):
+    sai.upsert([sai._to_row(_refunded())])
+    sai.upsert([sai._to_row(_charge("succeeded"))])
+    assert webdb.one("donations", "donation_id", DID)["tag_type"] == "Individual"
+
+
+def test_a_persons_own_reimbursement_tag_is_never_undone(db):
+    """No refund behind it, or tagged again after a refund failed: the next pull leaves it."""
+    sai.upsert([sai._to_row(_charge("succeeded"))])
+    mine = {"account_id": "ACC-D", "tag_source": "manual_ui", "tag_type": "Reimbursement"}
+    webdb.update_fields("donations", "donation_id", DID, mine)
+    sai.upsert([sai._to_row(_charge("succeeded"))])
+    assert webdb.one("donations", "donation_id", DID)["tag_type"] == "Reimbursement"
+    sai.upsert([sai._to_row(_refunded())])              # already Reimbursement: the refund changes nothing
+    sai.upsert([sai._to_row(_charge("succeeded"))])
+    assert webdb.one("donations", "donation_id", DID)["tag_type"] == "Reimbursement"
+    webdb.update_fields("donations", "donation_id", DID, {"tag_type": "Individual"})
+    sai.upsert([sai._to_row(_refunded())])
+    sai.upsert([sai._to_row(_charge("succeeded"))])     # refunded and failed: back to Individual
+    webdb.update_fields("donations", "donation_id", DID, mine)
+    sai.upsert([sai._to_row(_charge("succeeded"))])
+    assert webdb.one("donations", "donation_id", DID)["tag_type"] == "Reimbursement"
+
+
+class _Resp:
+    ok, status_code, text = True, 200, ""
+
+    def __init__(self, body):
+        self._b = body
+
+    def json(self):
+        return self._b
+
+
+def test_the_pull_rereads_charges_behind_recent_refunds(db, monkeypatch):
+    """A refund can fail 30 days on; the charge is older than the pull's 14-day window by then."""
+    sai.upsert([sai._to_row(_charge("succeeded"))])
+    sai.upsert([sai._to_row(_refunded())])
+    asked = []
+
+    def get(url, auth=None, params=None, timeout=None):
+        asked.append(url)
+        if url.endswith("/refunds"):
+            assert "data.charge.balance_transaction" in params["expand[]"]
+            return _Resp({"data": [{"id": "re_1", "status": "failed", "charge": _charge("succeeded")},
+                                   {"id": "re_2", "status": "failed", "charge": None}], "has_more": False})
+        return _Resp({"data": [], "has_more": False})
+    monkeypatch.setattr(sai, "_load_key", lambda: "sk_test_x")
+    monkeypatch.setattr(sai.requests, "get", get)
+    res = sai.run()
+    assert "refunds_error" not in res and any(u.endswith("/refunds") for u in asked)
+    assert webdb.one("donations", "donation_id", DID)["tag_type"] == "Individual"
+
+
+def test_a_refunds_outage_does_not_stop_the_gifts(db, monkeypatch):
+    monkeypatch.setattr(sai, "fetch_charges", lambda since_unix=None: [_charge("succeeded")])
+    monkeypatch.setattr(sai, "fetch_payouts", lambda: [])
+    monkeypatch.setattr(sai, "fetch_refunded_charges", lambda: (_ for _ in ()).throw(RuntimeError("Stripe refunds 500")))
+    res = sai.run()
+    assert res["inserted"] == 1 and "Stripe refunds 500" in res["refunds_error"]

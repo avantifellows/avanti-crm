@@ -175,7 +175,7 @@ Payment Links and Subscriptions.
 
 **Webhooks have to reach staging**, which only listens on the VM's `localhost:8081`:
 - **Stripe:** on the VM, `stripe listen --forward-to localhost:8081/give/webhook
-  --events charge.pending,charge.succeeded,charge.failed,charge.refunded,checkout.session.completed`. It prints the
+  --events charge.pending,charge.succeeded,charge.failed,charge.refunded,refund.failed,refund.updated,checkout.session.completed`. It prints the
   `whsec_…` to store above (stable for that login).
 - **Razorpay** has no forwarder, so give it a public URL for the session:
   `cloudflared tunnel --url http://localhost:8081` prints a `https://….trycloudflare.com`
@@ -192,7 +192,9 @@ Payment Links and Subscriptions.
    (`listDonationPans`, admin).
 3. Open the donor's `/donor/<token>` page: both monthly gifts listed under **Recurring
    gifts**; **Cancel** each and confirm the subscription shows cancelled in both dashboards.
-4. Refund one gift in each dashboard; the row should become `Reimbursement`.
+4. Refund one gift in each dashboard; the row should become `Reimbursement`. Then refund a `/give`
+   gift made with card `4000 0000 0000 5126`: Stripe fails that refund a few minutes later, and the
+   row should go back to its old tag.
 
 What the sandboxes can't show: a renewal (neither can jump ahead a month — renewals use the
 same webhook as the first payment, so watch the first live one) and the embed on the main sites,

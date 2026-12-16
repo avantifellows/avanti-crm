@@ -73,7 +73,11 @@ Three tabs:
   the donor's account log records the number and whether it had been emailed. **The donor is not
   told automatically**: if the receipt had gone out, finance decides whether to write to them. A
   receipt the team filed by hand is not renamed; the account log asks you to rename it. A partial
-  refund stays a gift and keeps its receipt.
+  refund stays a gift and keeps its receipt. **If the refund then fails** (a donor's bank can send
+  one back up to 30 days later), the money is ours again: the gift goes back to the tag it had, the
+  receipt stands again under the same number, and the account log says the donor **has not been
+  repaid**, so someone can arrange it another way. Retagging a re-tagged row as a gift brings its
+  receipt back too, on the next money run (every six hours).
 
 **Not a gift: untag money that was tagged as a donation by mistake.** Some credits are matched to
 a donor but aren't donations: a reimbursement paid back to us, a refund, a transfer. (In December
