@@ -89,7 +89,7 @@ ENUMS = {
     # Planning bucket for a comms deliverable — the FY quarter it's owed in (Q1 = Apr-Jun).
     "quarter": ["Q1", "Q2", "Q3", "Q4"],
     "meeting_status": ["scheduled", "held", "missed", "rescheduled"],
-    "department": ["Fundraising", "Operations", "Comms", "Technology", "HR", "Both"],
+    "department": ["Fundraising", "Operations", "Finance", "Comms", "Technology", "HR", "Both"],
     "team_role": ["admin", "editor", "viewer", "finance"],   # finance: viewer + money via Claude (agent_permissions)
     # Comms-engagement classification (a donor touchpoint that's a comms moment).
     # Meetings/calls are NOT comms — they live in the account Activity tab (grant_meetings).

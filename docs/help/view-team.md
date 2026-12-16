@@ -7,12 +7,15 @@ just for admins.
 
 ## What it's for
 
-The roster behind the CRM: each member's name, initials, department (Fundraising / Ops / Comms /
-Both), role (admin / editor / viewer), and active status. Roles decide what someone can do:
+The roster behind the CRM: each member's name, initials, department (Fundraising /
+Operations / Finance / Comms / Technology / HR / Both), role (admin / editor / viewer / finance), and
+active status. Roles decide what someone can do:
 
 - **Viewer** — read-only CRM.
 - **Editor** — can create and change records.
 - **Admin** — everything an editor can, plus managing the team here.
+- **Finance** — a viewer on the website who can do money through Claude. See
+  [Edit the CRM from Claude](page:edit-from-claude).
 
 ## How to use it
 
@@ -25,6 +28,13 @@ Both), role (admin / editor / viewer), and active status. Roles decide what some
 Department drives the people pickers elsewhere — e.g. a grant's **FR POC** picker pulls from
 Fundraising, the **Ops POC** picker from Ops. If a colleague isn't showing in a picker, check their
 department and active status here.
+
+**Finance** is for the finance and accounts team. Its members are not offered as an FR POC or an Ops
+POC. The department and the **finance** role are separate: the department says which team someone is
+on, the role says what they may do, so set both for someone who handles money.
+
+Editors in **Fundraising** (or **Both**) can also change the dropdown lists under **Settings &
+cleanup → Lists**. An editor moved to another department loses that page's edit buttons.
 
 ## AI summaries switch
 

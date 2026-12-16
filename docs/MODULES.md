@@ -207,6 +207,15 @@ point at `team_id` there is no reason to churn one. That freeze matters on the r
 and never touches. The field is read-only in the Team form, and `saveTeamMember` ignores
 whatever the client sends for it.
 
+## Departments: `server.ENUMS["department"]` and the Team form
+A member's `department` is one of Fundraising, Operations, Finance, Comms, Technology, HR or Both.
+It decides two things: which owner pickers offer them (`_team_picker_options`: Fundraising for FR
+POC, Operations for Ops POC, Both for either) and whether an editor may manage the Lists page
+(`list_admin.can_edit`). Finance, Comms, Technology and HR members are in neither picker. The
+department is not the `finance` **role**, which is the permission (`agent_permissions.py`). The list
+is written twice, in `server.ENUMS` and in the Team form in `Preview.html`; `tests/test_team.py` fails
+if they differ.
+
 ## Board POC can name two people
 `accounts.board_poc` / `contacts.board_poc` hold a **comma-separated list of team_ids** — the
 same shape `cost_centre` and `reporting_frequency` already use, and one `_who()` already splits

@@ -6,6 +6,7 @@ _team_name_map / webBootstrap expose names to the frontend.
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -230,3 +231,21 @@ def test_attach_identity_self_service(crm_full):
     # re-linking your own is a friendly no-op
     ok3, _ = server._attach_identity("owner@avantifellows.org", "owner@avantifellowsusa.org")
     assert ok3
+
+
+def test_finance_department_is_in_neither_owner_picker(crm_full):
+    res = server.saveTeamMember(crm_full.user, {"name": "Fina Example", "email": "fina@example.org",
+                                                "department": "Finance", "role": "finance"})
+    me = next(m for m in server.getTeam(crm_full.user) if m["initials"] == res["initials"])
+    assert (me["department"], me["role"]) == ("Finance", "finance")
+    for dept in ("Fundraising", "Operations"):
+        assert me["team_id"] not in {o["value"] for o in server._team_picker_options(dept)}
+    assert me["team_id"] in {o["value"] for o in server._team_picker_options()}
+
+
+def test_team_form_offers_the_server_departments():
+    """The list is written in server.ENUMS and again in the Team form. A department missing from
+    the form would show as Fundraising there, and the next save would write that."""
+    html = (ROOT / "apps_script" / "Preview.html").read_text()
+    offered = re.search(r"sel\('tmDept',\[([^\]]*)\]", html).group(1)
+    assert re.findall(r"'([^']+)'", offered) == server.ENUMS["department"]

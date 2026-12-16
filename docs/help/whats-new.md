@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**16 Dec 2026 · Finance is a department on the Team page.** Finance and accounts people can now be put in their own department instead of Fundraising or Operations, so they stop showing up when you pick an FR POC or an Ops POC. It is separate from the *finance* role, which still decides what someone may do. See [Team](page:view-team).
+
 **16 Dec 2026 · Razorpay refunds work like Stripe's.** A ₹ gift refunded in Razorpay is now marked Reimbursement and its 80G receipt voided even when the gift is old, and whichever way Razorpay reports the payment. If the refund then fails, the gift goes back to the tag it had, its receipt stands again, and the donor's account log says the donor **has not been repaid**. See [Donor receipts](page:receipts).
 
 **16 Dec 2026 · A refund that fails puts the gift back.** A donor's bank can send a Stripe refund back, up to 30 days after it was made. The CRM missed this: the gift stayed marked refunded and its receipt stayed void, though the money was with us again. Now the gift goes back to the tag it had, its receipt stands again under the same number, and the donor's account log says the refund failed and the donor **has not been repaid**, so someone can arrange it another way. A gift you tagged Reimbursement yourself is left alone. See [Donor receipts](page:receipts).

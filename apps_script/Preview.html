@@ -1629,7 +1629,7 @@ function renderTeam(){
   run('getTeam',[],function(list){
     list=list||[];
     if(!list.length){document.getElementById('teamBody').innerHTML='<div class="card ring-soft p-10 text-center text-zinc-400">No team members yet.</div>';return;}
-    var DEPT={Fundraising:'bg-teal-50 text-teal-700',Ops:'bg-indigo-50 text-indigo-700',Both:'bg-zinc-100 text-zinc-600'};
+    var DEPT={Fundraising:'bg-teal-50 text-teal-700',Operations:'bg-indigo-50 text-indigo-700',Finance:'bg-emerald-50 text-emerald-700',Both:'bg-zinc-100 text-zinc-600'};
     var ROLE={admin:'bg-rose-50 text-rose-700',editor:'bg-amber-50 text-amber-700',viewer:'bg-zinc-100 text-zinc-500',finance:'bg-emerald-50 text-emerald-700'};
     var BOARD={'Board Member':'bg-purple-50 text-purple-700',Advisor:'bg-sky-50 text-sky-700',Executive:'bg-emerald-50 text-emerald-700',Other:'bg-zinc-100 text-zinc-600'};
     var tag=function(cls,txt){return '<span class="text-[10px] px-1.5 py-0.5 rounded '+cls+'">'+txt+'</span>';};
@@ -1695,7 +1695,7 @@ function _openTeamForm(m){
       '<div class="text-[11px] text-zinc-400 mt-1">'+(isEdit
         ? 'Fixed. Records point at the person, not the handle, so this never needs to change.'
         : 'Generated from the name when you save — two people can\'t end up sharing one.')+'</div>'+
-      lbl('Department')+sel('tmDept',['Fundraising','Operations','Comms','Technology','HR','Both'],m.department||'Fundraising')+
+      lbl('Department')+sel('tmDept',['Fundraising','Operations','Finance','Comms','Technology','HR','Both'],m.department||'Fundraising')+
       lbl('Role')+sel('tmRole',['admin','editor','viewer','finance'],m.role||'editor')+
       '<div class="text-[11px] text-zinc-400 mt-1"><b>finance</b> = a viewer on the website who can do money through Claude: Bank Recon tagging, receipt fields, grant money fields, donation imports and budget refreshes. Nobody else can do money through Claude.</div>'+
       lbl('Board role')+sel('tmBoard',['','Board Member','Advisor','Executive','Other'],m.board_role||'')+
