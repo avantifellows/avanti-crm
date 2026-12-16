@@ -3402,7 +3402,9 @@ KB (with an account chip / disambiguation candidates); else `helpChat` over thes
 `_CRM_OVERVIEW` module map is injected so it can answer feature questions and ask clarifying ones.
 All on Gemini via the web host's GCE service account (`gemini_available()` recognises ADC/metadata).
 Retrieval is a shared embedding index (`_embed_docs`/`_cos`, `text-embedding-004`, content-hash
-cache): help search is semantic; donor KB (`_kb_retrieve`) is **hybrid** — keyword ∪ vector fused
+cache): help search is semantic; what `helpChat` gives the model is picked by `help_passages.context` (Dec 2026):
+the opening of the top pages plus the passages from **every** page that best match the question (BM25, no model
+call), about 12,000 characters. It used to be the first 2,500 characters of four pages. Donor KB (`_kb_retrieve`) is **hybrid** — keyword ∪ vector fused
 with RRF, chunked passages — falling back to keyword when embeddings are off.
 
 ## Discord: on-demand only (July 2026, PR-D1)

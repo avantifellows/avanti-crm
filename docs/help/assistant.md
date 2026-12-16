@@ -10,8 +10,8 @@ just ask. It figures out whether you mean a donor or a how-to question.
   see it grounded the right one. "How much has Sample IT committed?", "What's the latest with Sample Finance?".
 - **Ask about several donors** (an ambiguous name like "Sample Consumer") and it asks which one before
   answering, with buttons to pick.
-- **No donor named** (a how-to question) and it answers from these Learn pages, naming the page it
-  used. "How do I add a grant?", "What is comms engagement?". A how-to question is answered from the
+- **No donor named** (a how-to question) and it answers from these Learn pages, wherever on a page
+  the answer is, and links the page it used. "How do I add a grant?", "What is comms engagement?". A how-to question is answered from the
   docs even when it contains a word that also appears in a donor's name (e.g. "giving") — you won't get
   a spurious "which donor?" prompt; name a donor *exactly* to force a donor-grounded answer instead.
 - **Weak match recovery** — if it only *weakly* matched a donor (your wording happened to contain one of

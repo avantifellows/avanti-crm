@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**16 Dec 2026 · The assistant reads whole help pages.** The 💬 assistant used to see only the start of each Learn page, so it could say something wasn't covered when it was further down. It now finds the parts that match your question on any page, includes the warnings that go with the steps, and links the page it used. See [The assistant](page:assistant).
+
 **16 Dec 2026 · Employer matches paid through Fidelity keep their tag.** When you tagged a Fidelity or other platform bank credit as a *Workplace-Match*, the next reconcile turned it back into a plain bank deposit, and the match dropped out of the donor's giving. It now stays as you tagged it. Also, when a Fidelity donor withholds their name but shares their fund's, the gift's notes now show the fund, so someone who knows it can tag the donor. See [Bank Recon](page:view-bank-recon).
 
 **16 Dec 2026 · Give Freely payouts find their donor by themselves.** A Give Freely payout (Chase shows it as *Our Change Foundation*) is now credited to the account we have set for it, whether it comes in through the bank feed or a Give Freely file. Before, the bank feed left each one for someone to tag, and files always went to the *Give Freely* account. Also fixed: renaming an account could make its bank-feed gifts lose their donor at the next bank pull; they now stay with the account. See [Finance & reconciliation](page:finance-reconciliation).

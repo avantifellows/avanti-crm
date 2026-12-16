@@ -1739,15 +1739,16 @@ _HELP_CHAT_SYS = (
     "You are the in-app assistant for the Avanti Fellows fundraising CRM. Answer the user's "
     "question about how to USE the CRM. Prefer the provided help docs; you may also use this "
     "high-level module map for orientation:\n" + _CRM_OVERVIEW + "\n"
-    "Be concise and practical — give the steps, name the help page(s) you used. If the question "
+    "Be concise and practical — give the steps and any warning the docs attach to them, and link the "
+    "help page(s) you used as [Title](page:slug), with the slug shown beside the title. If the question "
     "is ambiguous or the docs don't cover it, ask ONE short clarifying question (or point to the "
     "closest page) instead of guessing.")
 
 
 def helpChat(user, message):
-    """Conversational help over the docs/help pages (RAG). Ranks pages with the same
-    semantic search the Learn page uses (keyword fallback when embeddings are off), then
-    answers from the top pages. A read RPC — any logged-in user may ask."""
+    """Conversational help over the docs/help pages (RAG): answers from the passages
+    help_passages picks, across all pages. A read RPC — any logged-in user may ask."""
+    import help_passages
     import llm_utils
     msg = (message or "").strip()
     if not msg:
@@ -1755,13 +1756,8 @@ def helpChat(user, message):
     pages = getHelp(user).get("pages", {})
     if not pages:
         return {"reply": "No help docs are loaded yet."}
-    slugs = [r["slug"] for r in searchHelp(user, msg).get("results", [])][:4]
-    if not slugs:                                   # embeddings off → keyword pick
-        ql = [w for w in re.findall(r"[a-z0-9]+", msg.lower()) if len(w) > 2]
-        slugs = sorted(pages, key=lambda s: -sum(
-            (pages[s].get("title", "") + " " + pages[s].get("body", "")).lower().count(w) for w in ql))[:4]
-    used = [pages[s] for s in slugs if s in pages]
-    ctx = "\n\n".join(f"## {p.get('title')}\n{(p.get('body') or '')[:2500]}" for p in used)
+    slugs = [r["slug"] for r in searchHelp(user, msg).get("results", [])]
+    ctx, used = help_passages.context(pages, slugs, msg)
     reply = llm_utils.llm_complete(_HELP_CHAT_SYS, f"HELP DOCS:\n{ctx}\n\nQUESTION: {msg}\n\nANSWER:", max_tokens=900)
     return {"reply": reply, "pages": [{"slug": p["slug"], "title": p.get("title")} for p in used]}
 
