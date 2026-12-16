@@ -745,7 +745,7 @@ else its target gifts'; AF USA only when no AF India appears. Lists come live fr
 (tombstones, `source='removed'`, skipped — `active_lists`, which also feeds the In list filter).
 `stage_inputs` + `stage_for` are the Accounts list's own stage inputs (live grants by name, highest
 open ask, received vs earlier giving), shared so the two lists agree. UI: the Segment column
-(`_segBadge`, reason as tooltip) and a `type:'multi'` Segment filter on Contacts. Learn page:
+(reason as tooltip) and a multi-select Segment filter, in `apps_script/modules/contact_segments.js`. Learn page:
 `docs/help/contact-segments.md`.
 
 ## Giving vehicles — the person behind a family foundation / DAF (`giving_vehicle.py`, Nov 2026)
