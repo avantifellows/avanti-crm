@@ -15,7 +15,8 @@ Mapping:
   amount        = Amount
   date          = Date (UTC → ISO date)
   donor_name    = ""  (anonymous pool — actual web shoppers)
-  account_name  = "Give Freely"  (special account, mints if absent)
+  account       = payout_account(): the org-config `givefreely_account_id` account, else
+                  "Give Freely" (special account, mints if absent)
   legal_entity  = "Our Change Foundation"
   bank_ref      = "Our Change Foundation"
   source        = "csv:givefreely:<filename>"  → survives nightly re-ingest
@@ -32,6 +33,7 @@ import re
 import sys
 from datetime import datetime, timezone
 
+import org_config
 import webdb
 
 
@@ -85,6 +87,20 @@ def _ensure_give_freely_account():
              "givefreely", webdb.now_iso(), "", "", ""))
 
 
+def payout_account() -> tuple[str, str]:
+    """(account_id, account_name) that Give Freely payouts are credited to: the account named
+    by the org-config key `givefreely_account_id`, else the built-in Give Freely account.
+    The bank feed (stripe_fc_import) uses it too, so a payout lands on the same donor
+    whichever way it arrives. A configured account that doesn't exist raises LookupError."""
+    aid = _s(org_config.get("givefreely_account_id", "")) or GIVE_FREELY_ACCT_ID
+    if aid == GIVE_FREELY_ACCT_ID:
+        _ensure_give_freely_account()
+    acct = webdb.one("accounts", "account_id", aid)
+    if not acct:
+        raise LookupError(f"org config givefreely_account_id: no account {aid}")
+    return aid, _s(acct.get("account_name"))
+
+
 def parse_csv(text: str) -> list[dict]:
     reader = csv.DictReader(io.StringIO(text))
     out = []
@@ -107,7 +123,7 @@ def import_csv(text: str, filename: str = "", skip_reconcile: bool = False) -> d
     src = f"csv:givefreely:{filename}" if filename else "csv:givefreely"
     src_tab = f"Give Freely {filename}" if filename else "Give Freely CSV"
     now = webdb.now_iso()
-    _ensure_give_freely_account()
+    acct_id, acct_name = payout_account()
     from donations_ingest import persist_import
     rows = []
     for i, r in enumerate(parsed, start=2):
@@ -124,8 +140,8 @@ def import_csv(text: str, filename: str = "", skip_reconcile: bool = False) -> d
             "company": "",
             "bank_ref": "Our Change Foundation",
             "payment_method": "Give Freely",
-            "account_name": GIVE_FREELY_ACCT_NAME,
-            "account_id": GIVE_FREELY_ACCT_ID,
+            "account_name": acct_name,
+            "account_id": acct_id,
             "legal_entity": "Our Change Foundation",
             "tag_type": "Individual",
             "match_amount": 0.0, "fees": 0.0, "net_amount": r["amount"],

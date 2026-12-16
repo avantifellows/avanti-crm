@@ -25,7 +25,8 @@ Transfer/CD guard: internal CD/sweep/book-transfer/maturity credits are tagged
 Reconciliation (never a gift — the $1.52M Q2-2026 trap, see the internal QBO-LIVE-FORWARD-FLOW doc, not in this repo).
 
 Donor tagging stays the one manual step: genuine gift credits land untagged
-(account_id blank, tag_type Institution) in Bank Recon for the FR team to tag.
+(account_id blank, tag_type Institution) in Bank Recon for the FR team to tag. The one
+exception is a Give Freely payout, which always has the same donor (`_givefreely_account`).
 
 These rows are platform='Chase', entity='AF USA' (they ARE the Chase account, just
 pulled via Stripe instead of a CSV), source='stripe_fc', so they reconcile exactly
@@ -38,6 +39,7 @@ import json
 import re
 import sys
 import time
+import traceback
 from datetime import datetime, timezone
 
 import requests
@@ -200,6 +202,27 @@ def _iso(unix: int) -> tuple[str, str]:
     return d.strftime("%Y-%m-%d"), str(d.year)
 
 
+def _is_givefreely(desc: str) -> bool:
+    from donations_ingest import PLATFORM_BANK_KEYWORDS
+    low = (desc or "").lower()
+    return any(k in low for k in PLATFORM_BANK_KEYWORDS["Give-Freely"])
+
+
+def _givefreely_account(txns: list[dict]) -> tuple[str, str] | None:
+    """The donor account for Give Freely payouts, looked up only when `txns` holds one.
+    A misconfigured account is logged and the payout lands untagged for a person to tag:
+    it must not stop the rest of the bank feed."""
+    if not any(int(t.get("amount") or 0) > 0 and _is_givefreely(t.get("description") or "")
+               for t in txns):
+        return None
+    import givefreely_csv_import
+    try:
+        return givefreely_csv_import.payout_account()
+    except LookupError:
+        traceback.print_exc()
+        return None
+
+
 BANK_PENDING_KEY = "bank_pending_credits"   # app_config: credits Chase still shows as pending
 
 
@@ -213,6 +236,7 @@ def import_transactions(txns: list[dict], last4: str = "") -> dict:
     inserted = skipped_existing = skipped_cross = 0
     debits = 0
     pending: list[dict] = []
+    givefreely = _givefreely_account(txns)     # before the write below: it may create the account
     with webdb._conn() as c:
         have_fc = {r[0] for r in c.execute(
             "SELECT donation_id FROM donations WHERE source=?", (SOURCE,))}
@@ -272,6 +296,11 @@ def import_transactions(txns: list[dict], last4: str = "") -> dict:
                 "source_row": 0, "poc": "",
                 "notes": " · ".join(notes), "ingested_at": now, "source": SOURCE,
             }
+            if givefreely and tag == "Institution" and _is_givefreely(desc):
+                # Individual, as givefreely_csv_import tags them: a pool of shoppers' gifts.
+                row.update(account_id=givefreely[0], account_name=givefreely[1],
+                           donor_name=givefreely[1], tag_type="Individual",
+                           tag_source="givefreely_payout", tagged_by="system", tagged_at=now)
             cols = ",".join(row.keys()); qs = ",".join("?" * len(row))
             c.execute(f"INSERT INTO donations ({cols}) VALUES ({qs})", tuple(row.values()))
             have_fc.add(rid)
@@ -318,7 +347,11 @@ def _reconcile(stats: dict) -> dict:
     idx = build_match_indexes()
     for r in all_rows:
         if r.get("source") == SOURCE:
-            match_donation(r, idx)
+            # Only rows with no donor yet. Matching goes by name, and a gift keeps the name it
+            # was tagged with, so re-matching a tagged gift after its account was renamed found
+            # nothing and blanked the donor.
+            if not r.get("account_id"):
+                match_donation(r, idx)
             if r.get("tag_type") in _NOISE:
                 r["account_id"] = ""
     stats["reconciliation"] = reconcile_bank_deposits(all_rows)

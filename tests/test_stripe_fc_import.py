@@ -327,3 +327,39 @@ def test_a_stale_pending_list_is_ignored(db):
     webdb.config_set(fc.BANK_PENDING_KEY, json.dumps({"at": "2026-01-01T00:00:00", "rows": [
         {"id": "fctxn_old", "date": "2026-01-01", "amount": 10.0, "description": "X"}]}))
     assert recon_pending.bank_rows(webdb.rows("donations")) == []
+
+
+PAYOUT = "ORIG CO NAME:OURCHANGEFOUNDAT ORIG ID:0000000000"
+
+
+def test_givefreely_payout_is_credited_to_the_configured_account(db):
+    import org_config
+    webdb.insert("accounts", {"account_id": "ACC-EXAMPLE", "account_name": "Sample Corp"})
+    with org_config.override(givefreely_account_id="ACC-EXAMPLE"):
+        st = fc.import_transactions([_txn("fctxn_gf", 5759, AT, desc=PAYOUT),
+                                     _txn("fctxn_other", 250000, AT)])
+        fc._reconcile(st)
+    rows = {r["donation_id"]: r for r in _fc_rows()}
+    gf = rows["DON-STRIPEFC-fctxn_gf"]
+    assert (gf["account_id"], gf["account_name"], gf["tag_type"]) == \
+        ("ACC-EXAMPLE", "Sample Corp", "Individual")
+    assert not rows["DON-STRIPEFC-fctxn_other"]["account_id"]     # everything else stays manual
+
+
+def test_givefreely_payout_with_a_bad_config_lands_untagged(db, capsys):
+    import org_config
+    with org_config.override(givefreely_account_id="ACC-MISSING"):
+        st = fc.import_transactions([_txn("fctxn_gf", 5759, AT, desc=PAYOUT)])
+    assert st["inserted"] == 1 and not _fc_rows()[0]["account_id"]
+    assert "ACC-MISSING" in capsys.readouterr().err
+
+
+def test_reconcile_keeps_the_donor_after_an_account_rename(db):
+    webdb.insert("accounts", {"account_id": "ACC-EXAMPLE", "account_name": "Acme Trust"})
+    fc.import_transactions([_txn("fctxn_a", 250000, AT)])
+    webdb.update_fields("donations", "donation_id", "DON-STRIPEFC-fctxn_a",
+                        {"account_id": "ACC-EXAMPLE", "account_name": "Acme Trust",
+                         "donor_name": "Acme Trust", "tag_source": "manual_ui"})
+    webdb.update_fields("accounts", "account_id", "ACC-EXAMPLE", {"account_name": "Acme Foundation"})
+    fc._reconcile({"inserted": 1})
+    assert _fc_rows()[0]["account_id"] == "ACC-EXAMPLE"

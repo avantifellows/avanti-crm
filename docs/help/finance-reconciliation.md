@@ -14,6 +14,8 @@ How money is modelled in the CRM, and where the source records live.
 - **Aggregator deposits** (Benevity, Stripe payouts, Fidelity DAF, Chariot, GiveFreely/Merlin, Bonterra): the bank
   shows one lump (a **Bank-Deposit** parent, excluded from giving); the individual gifts are its **children**.
   The children are the donations. A deposit with no children is **un-split** (money not yet attributed).
+- **Give Freely payouts** (bank descriptor *Our Change Foundation*) have one donor: the account set in the private
+  config as `givefreely_account_id`, or **Give Freely** when none is set. They are credited to it on arrival.
 - **Fees:** each deposit gets one auto adjustment so gross gifts net to the amount that actually landed.
 - **Two dates:** the *gift* date (when the donor gave) vs the *credit* date (when it hit the bank). Both show
   in Bank Recon — the gift sits under its deposit.

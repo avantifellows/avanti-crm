@@ -61,3 +61,18 @@ def test_givefreely_import_end_to_end(db):
     import webdb
     rows = [r for r in webdb.rows("donations") if r.get("platform") == "Give-Freely"]
     assert len(rows) == 1 and rows[0]["amount"] == 25.0
+    assert rows[0]["account_id"] == gf.GIVE_FREELY_ACCT_ID
+
+
+def test_givefreely_import_credits_the_configured_account(db):
+    import givefreely_csv_import as gf
+    import org_config
+    import webdb
+    csv_text = "Date,Amount,Currency,Donor provided id\n2026-03-15,25.00,USD,ext-9\n"
+    with org_config.override(givefreely_account_id="ACC-EXAMPLE"):
+        with pytest.raises(LookupError):          # a typo in the config is loud, not a lost gift
+            gf.import_csv(csv_text, filename="mar.csv", skip_reconcile=True)
+        webdb.insert("accounts", {"account_id": "ACC-EXAMPLE", "account_name": "Sample Corp"})
+        gf.import_csv(csv_text, filename="mar.csv", skip_reconcile=True)
+    row, = [r for r in webdb.rows("donations") if r.get("platform") == "Give-Freely"]
+    assert (row["account_id"], row["account_name"]) == ("ACC-EXAMPLE", "Sample Corp")
