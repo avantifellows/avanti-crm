@@ -196,7 +196,7 @@ def _tagged_credit(c, date: str, amount: float):
         "LEFT JOIN accounts a ON a.account_id = d.account_id WHERE d.platform = 'Chase' "
         "AND UPPER(IFNULL(d.bank_ref,'')) LIKE '%FIDELITY%' AND ABS(d.amount - ?) < 0.01 "
         "AND d.date BETWEEN ? AND ? AND IFNULL(d.account_id,'') <> '' "
-        "AND d.tag_type IN ('Individual','Institution') ORDER BY d.date LIMIT 1",
+        "AND d.tag_type IN ('Individual','Institution','Workplace-Match') ORDER BY d.date LIMIT 1",
         (amount, (d - timedelta(days=3)).isoformat(), (d + timedelta(days=10)).isoformat())).fetchone()
     if not r:
         return None
@@ -266,6 +266,9 @@ def import_report(text: str, report_no: str, filename: str) -> dict:
                 row["contact_id"] = credit.get("contact_id") or row.get("contact_id") or ""
                 for f in RECEIPT_FIELDS:
                     row[f] = credit.get(f) or ""
+                if credit.get("tag_type") == "Workplace-Match":    # still the employer's match
+                    for f in ("tag_type", "company", "employer_account_id"):
+                        row[f] = credit.get(f) or ""
                 blank = ", ".join(f"{f} = ''" for f in RECEIPT_FIELDS)
                 c.execute(f"UPDATE donations SET account_id = '', contact_id = '', "
                           f"tag_type = 'Bank-Deposit', {blank} WHERE donation_id = ?",

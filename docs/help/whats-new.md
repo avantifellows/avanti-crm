@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**16 Dec 2026 · Employer matches paid through Fidelity keep their tag.** When you tagged a Fidelity or other platform bank credit as a *Workplace-Match*, the next reconcile turned it back into a plain bank deposit, and the match dropped out of the donor's giving. It now stays as you tagged it. Also, when a Fidelity donor withholds their name but shares their fund's, the gift's notes now show the fund, so someone who knows it can tag the donor. See [Bank Recon](page:view-bank-recon).
+
 **16 Dec 2026 · Give Freely payouts find their donor by themselves.** A Give Freely payout (Chase shows it as *Our Change Foundation*) is now credited to the account we have set for it, whether it comes in through the bank feed or a Give Freely file. Before, the bank feed left each one for someone to tag, and files always went to the *Give Freely* account. Also fixed: renaming an account could make its bank-feed gifts lose their donor at the next bank pull; they now stay with the account. See [Finance & reconciliation](page:finance-reconciliation).
 
 **15 Dec 2026 · Contacts carry a Segment.** Every contact now sits in one of six segments, the same split the newsletter's Mailchimp lists use: Existing India Donors, Existing US Donors, Existing India Prospects, Existing US Prospects, Collaborators and Untagged (Avanti staff and shared mailboxes show as Staff/Group). The Contacts list has a **Segment** column, with the reason on hover, and a **Segment** filter. It is worked out from gifts, list tags, the collaborator flag and the account's funnel stage each time the list loads, so a new Mailchimp tag moves a contact at once. See [Contact segments](page:contact-segments).

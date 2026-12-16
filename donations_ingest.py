@@ -782,6 +782,13 @@ def persist_import(source: str, rows: list[dict], skip_reconcile: bool = False,
             "fee_adjustments": fee_adj}
 
 
+# A Chase credit carrying one of these and an account IS the gift (the money came straight to the
+# bank, or through a payer that names nobody), so no reconcile pass may turn it into a Bank-Deposit.
+# Workplace-Match was missing until Dec 2026: an employer match paid through Fidelity lost its tag
+# at the next reconcile and dropped out of the donor's giving.
+DIRECT_GIFT_TAGS = ("Individual", "Institution", "Workplace-Match")
+
+
 def reconcile_bank_deposits(rows: list[dict]) -> dict:
     """Period-driven reconciliation per the team's recipe:
 
@@ -823,7 +830,7 @@ def reconcile_bank_deposits(rows: list[dict]) -> dict:
             return False
         if not (r.get("amount") or 0) > 0:
             return False
-        if r.get("account_id") and r.get("tag_type") in ("Individual", "Institution"):
+        if r.get("account_id") and r.get("tag_type") in DIRECT_GIFT_TAGS:
             return False
         return True
 
@@ -1019,7 +1026,7 @@ def reconcile_bank_deposits(rows: list[dict]) -> dict:
             continue
         if r.get("tag_type") == "Bank-Deposit":
             continue
-        if r.get("account_id") and r.get("tag_type") in ("Individual", "Institution"):
+        if r.get("account_id") and r.get("tag_type") in DIRECT_GIFT_TAGS:
             continue
         # Don't overwrite explicit noise tags (PayPal ACCTVERIFY cents,
         # wire-fee refunds, etc.). Bank-Deposit is for actionable inflows.

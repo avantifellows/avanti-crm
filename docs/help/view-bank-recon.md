@@ -87,6 +87,14 @@ is left as you tagged it. If a report can't be opened, ⟳ Pull latest
 names it and **Import a file…** still takes the CSV. It reads one new report at a time; if two arrived
 together, the message says one more is waiting, and the next pull (or the next six-hourly run) takes it.
 
+Some donors ask Fidelity not to share their name. Those gifts sit under *Anonymous (AF USA)*. If Fidelity
+shares the fund's name, the gift's notes say "Donor name withheld; fund: …": if you know whose fund it
+is, tag the gift to them.
+
+An employer match sometimes arrives as its own bank credit that names nobody (Fidelity's Giving
+Marketplace does this). Tag the credit to the employee as **Workplace-Match**, with the employer's name; it
+stays a gift on their page and is not treated as a bundle of other gifts.
+
 **Chariot gifts come in by themselves.** Chariot collects donor-advised-fund grants (Daffy and other
 DAF sponsors) and some workplace giving for AF USA. The money waits in AF USA's Chariot account
 until someone moves it to Chase, and one transfer can carry several gifts, so the Chase credit names

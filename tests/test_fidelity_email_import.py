@@ -283,3 +283,46 @@ def test_runs_last_in_the_money_chain_and_is_executable():
     mode = subprocess.run(["git", "ls-files", "-s", "vm/cron/tasks/fidelity_pull.sh"], cwd=root,
                           capture_output=True, text=True).stdout.split()[:1]
     assert mode == ["100755"]                       # deploy keeps git's mode; 644 = cron dies silently
+
+
+def test_a_tagged_employer_match_survives_the_reconcile(db):
+    # Fidelity's Giving Marketplace pays an employer's match as its own credit and names nobody, so
+    # the team tags the credit to the employee. Every reconcile turned it back into a Bank-Deposit
+    # and the match left the donor's giving (found Dec 2026).
+    _tagged_credit("DEP-WM", "2026-01-14", 2000.0, "ACC-IND-PAT", "Pat Example",
+                   tag_type="Workplace-Match", company="Example Corp", bank_ref="Fidelity Grant")
+    # A grant dated just before it must not claim it either.
+    webdb.insert("donations", {"donation_id": "DON-FID-OTHER", "platform": "Fidelity", "entity": "AF USA",
+                               "date": "2026-01-12", "period_end": "2026-01-12", "amount": 75.0,
+                               "tag_type": "Individual", "account_id": "ACC-IND-Q", "source": "x"})
+    reconcile_only.run()
+    row = _row("DEP-WM")
+    assert (row["tag_type"], row["account_id"]) == ("Workplace-Match", "ACC-IND-PAT")
+    assert _row("DON-FID-OTHER")["bank_deposit_id"] != "DEP-WM"
+
+
+def test_an_untagged_fidelity_credit_is_still_a_deposit(db):
+    webdb.insert("donations", {"donation_id": "DEP-X", "platform": "Chase", "entity": "AF USA",
+                               "date": "2026-01-14", "amount": 2000.0, "tag_type": "Individual",
+                               "bank_ref": "Fidelity Grant", "source": "stripe_fc"})
+    reconcile_only.run()
+    assert _row("DEP-X")["tag_type"] == "Bank-Deposit"
+
+
+def test_a_report_for_a_credit_tagged_as_a_match_stays_a_match(db):
+    _tagged_credit("DEP-WM", "2026-10-23", 10000.0, "ACC-IND-PAT", "Pat Example",
+                   tag_type="Workplace-Match", company="Example Corp")
+    res = FE.import_report(_csv(("G7", "ACH7", "10/22/2026", "10000")), "4238255", "r.csv")
+    assert res["adopted"][0]["credit"] == "DEP-WM"
+    reconcile_only.run()
+    giving = webdb.rows("donations", "account_id = 'ACC-IND-PAT'")
+    assert [(g["donation_id"], g["tag_type"], g["company"]) for g in giving] == [
+        ("DON-FID-G7", "Workplace-Match", "Example Corp")]      # counted once, still a match
+
+
+def test_a_withheld_donor_keeps_the_funds_name_in_the_notes(db):
+    text = _csv(("G9", "ACH9", "12/16/2026", "100")).replace(",Test Family Fund,Pat Example,", ",Test Family Fund, ,")
+    FE.import_report(text, "999", "r.csv")
+    gift = _row("DON-FID-G9")
+    assert gift["account_name"] == "Anonymous (AF USA)" and gift["donor_name"] == ""
+    assert "Donor name withheld; fund: Test Family Fund" in gift["notes"]

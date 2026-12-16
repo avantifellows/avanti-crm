@@ -127,6 +127,11 @@ def build_row(r: dict, i: int, src: str, src_tab: str, now: str) -> dict:
     if r["ach_group_id"]:   notes_parts.append("ach=" + r["ach_group_id"])
     if r["purpose"]:        notes_parts.append(r["purpose"])
     if r["recommended_by"]: notes_parts.append("via=" + r["recommended_by"])
+    # The donor can withhold their name and still share the fund's. Say so on the gift: it sits
+    # under the Anonymous account until someone who knows the fund tags it. Fund names repeat
+    # between families, so it is never matched to a donor by itself.
+    if is_anon and r["giving_account"] and r["giving_account"].lower() != "anonymous":
+        notes_parts.append(f"Donor name withheld; fund: {r['giving_account']}")
     return {
         "donation_id": f"DON-FID-{r['grant_id']}", "platform": "Fidelity", "entity": "AF USA",
         "date": r["date"], "year": r["year"],

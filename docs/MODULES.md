@@ -2777,7 +2777,9 @@ account and the credit's receipt, the credit becomes `Bank-Deposit`; else it is 
 `changelog` row (action `fidelity-report`), so each is decrypted once (one passcode email each). One report
 per run, oldest first; the rest wait (`waiting`), because a run's second passcode email did not arrive (6 Nov 2026). Money chain:
 `vm/cron/tasks/fidelity_pull.sh`, the LAST step (a break in Microsoft's page must not block reconcile), runs
-`--reconcile` when it adds gifts. Staging skips it. Rows are platform `Fidelity` → `receipts.variant_for` = `daf`.
+`--reconcile` when it adds gifts. Staging skips it. Rows are platform `Fidelity` → `receipts.variant_for` = `daf`. A blank addressee goes to Anonymous
+with the fund's name in `notes` (never auto-matched: fund names repeat). A Chase credit tagged `Individual`, `Institution` or
+`Workplace-Match` with an account is itself the gift (`donations_ingest.DIRECT_GIFT_TAGS`): reconcile never makes it a `Bank-Deposit`.
 
 **Chariot gifts from the API (`chariot_api_import.py`, Dec 2026).** Chariot holds AF USA's DAF and
 workplace gifts in a Chariot Deposit Account (Column N.A.) and pays them to Chase only on a manual
