@@ -57,9 +57,10 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
     "contact_photos": ("Contact photos", "Set or replace one contact's photo (only the photo: no other field "
                        "on the contact changes)",
                        frozenset({E, A}), frozenset({"setContactPhoto", "agentSetContactPhoto"})),
-    "grant_money": ("Grant money", "A grant's yearly amounts, carry-forwards, entity, currency (each needs "
-                    "its exact confirm phrase)",
-                    frozenset({E, F, A}), frozenset({"agentPatchGrantMoney"})),
+    "grant_money": ("Grant money", "A grant's yearly amounts, carry-forwards, entity, currency, and its "
+                    "disbursement schedule (each needs its exact confirm phrase)",
+                    frozenset({E, F, A}), frozenset({"agentPatchGrantMoney", "addGrantDisbursement", "addGrantDisbursements",
+                                                 "editGrantDisbursement", "removeGrantDisbursement"})),
     "bank_tagging": ("Bank Recon tagging", "Tag a credit to a donor or grant, set its status, resolve or "
                      "ignore tagging questions, never-a-donor names, workplace-match clean-up",
                      frozenset({E, F, A}), frozenset({

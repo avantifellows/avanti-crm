@@ -167,3 +167,4 @@ A renewal made before December 2026 has no link yet: set **Renews** on it once.
 - [Cost Centres](page:view-cost-centres) · [The account page](page:view-account-detail) ·
   [The pipeline & funnel](page:pipeline)
 - [Calendar invites](page:calendar-invites)
+- [Disbursement schedule](page:disbursement-schedule)

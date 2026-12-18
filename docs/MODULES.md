@@ -1456,6 +1456,24 @@ blank rather than guess. `giving_history.past_giving` skips a linked gift (`is_t
 account's Giving columns fall back to its won grants, marked *grants*, as for any funder that
 recorded no gifts.
 
+### Disbursement schedule (`grant_disbursements.py`, `apps_script/modules/grant_disbursements.js`, December 2026)
+One row per expected payout in its own table, `grant_disbursements` (created by the module's
+`ensure_table`, not HUMAN_DDL): `disb_id`, `grant_id`, `due_date` (blank when the agreement ties
+the payout to an event), `amount` (plain digits), `currency` (the grant's when blank), `note`
+(the condition), `received_on` (set by hand), `source` (document and clause), `archived` (TEXT
+flag; removing a payout archives it), created/updated by and at. RPCs: `getGrantDisbursements`
+(read, in `_READ_OK`), `addGrantDisbursement`, `addGrantDisbursements` (fills an EMPTY schedule
+in one call; refused when the grant already has payouts, so a re-run cannot double it),
+`editGrantDisbursement` (only the fields sent), `removeGrantDisbursement`. Writes are editor-only
+with a changelog row per field; through the connector (`CHANGE_SOURCE == 'agent'`) each write
+returns a preview with a `money_confirmation` phrase and goes through only with that exact
+phrase, the same rule as `agentPatchGrantMoney`; they sit in the `grant_money` permission group.
+Status is derived on read, never stored: the live gifts with `donations.grant_id` = the grant
+(converted with `fx` when in another currency) are laid against the payouts in date order;
+covered → received, partly → part, else due (date passed) or upcoming. `received_on` marks a
+row received by hand. The grant page mounts the card with `_gSec('disb', …, _gDisbSlot(id, cur))`
+under Budget by year; it loads its own rows, so `getGrantFull` is unchanged.
+
 ### Renewals (`grant_renewals.py`, `apps_script/modules/grant_renewals.js`, December 2026)
 Two grant columns: `renews_grant_id` (the grant this one continues, same account) and `no_renewal`
 (TEXT flag). `needs_renewal`: committed (Approved / Signed), ends within `RENEW_WINDOW_DAYS` (183)

@@ -2,7 +2,7 @@
 // became one column (Akshay: "a single column layout - the grant attributes ... up top - actions
 // as buttons start renewal etc"). Top to bottom:
 //   Issues and tasks · Details (status, term and people, classification, renewal) · the money
-//   (budget and utilisation, budget by year) · Documents · Reporting · Meetings ·
+//   (budget and utilisation, budget by year, disbursement schedule) · Documents · Reporting · Meetings ·
 //   Comms plan · Notes · AI read · MoU summary.
 // Every section is a collapsible _gSec (modules/grant_sections.js) with a jump chip. The issues
 // and tasks load after the page draws (_nfSlot, modules/issues.js); so does the renewal box
@@ -91,6 +91,7 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
       '<tr><td class="text-zinc-500">Budgeted</td>'+fysAll.map(function(y){return '<td class="text-right num">'+_inlineText('grant',id,'fy'+y+'_amount',gnum(g['fy'+y+'_amount'])||'','set')+'</td>';}).join('')+'</tr>'+
       '<tr><td class="text-zinc-500">Carry forward</td>'+fysAll.map(function(y){return '<td class="text-right num">'+(y>=26?_inlineText('grant',id,'fy'+y+'_carry',gnum(g['fy'+y+'_carry'])||'','set'):'<span class="text-zinc-300">—</span>')+'</td>';}).join('')+'</tr>'+
       '</tbody></table></div></details></div>');
+  h+=_gSec('disb','Disbursement schedule',_gDisbSlot(id,cur));   // payouts the funder agreed to (modules/grant_disbursements.js)
   // Documents (inline urls)
   function docRow(label,field){var v=g[field]||'';return '<div class="flex items-center justify-between gap-3 py-1.5 border-b border-zinc-50 last:border-0"><span class="text-sm text-zinc-600 whitespace-nowrap">'+label+(v?' <a href="'+esc(v)+'" target="_blank" class="text-teal-600">↗</a>':'')+'</span><span class="text-sm text-right truncate" style="max-width:60%">'+_inlineText('grant',id,field,v,'— add link')+'</span></div>';}
   var _docF=['proposal_link','budget_link','mou_link','reports_link','kpi_link','folder_link'];
