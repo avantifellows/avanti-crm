@@ -198,9 +198,10 @@ HUMAN_DDL = {
     # to the rupee and 12 did not, and the export carried 8 grant codes the sheet has
     # never had. So it is kept SEPARATE and never merged into budget_lines — same posture
     # as budget_projection (shown and checked, never adopted). Refreshed per FY via
-    # replace_grant_allocations() — wholesale from the export, or per MEASURE when the two
-    # Allocated measures are re-derived from the live projection views (source='api') while
-    # Committed stays the export's (source='csv'); no PK (three measures share a grant+line key).
+    # replace_grant_allocations(), per MEASURE: the two Allocated measures re-derived from the
+    # live projection views (source='api'), Committed from the daily Budget connector pull
+    # (source='connector', since 18 Dec 2026; a hand export before). No PK (three measures share
+    # a grant+line key).
     "grant_allocations": ('CREATE TABLE IF NOT EXISTS grant_allocations ('
                           'fy TEXT, donor TEXT, donor_code TEXT, fc_nfc TEXT, '
                           'grant_code TEXT, grant_name TEXT, commitment_status TEXT, '
@@ -2288,11 +2289,11 @@ ALLOC_MONTH_COLS = MONTH_COLS
 
 def replace_grant_allocations(fy: str, rows: list, source: str = "csv",
                               measures: list | None = None) -> int:
-    """Refresh grant_allocations for one FY. Rows come normalised from
-    budget_api.read_allocations_csv or budget_api.derive_allocations (grant x line item x
-    measure, annual + 12 months). Without `measures` the FY is replaced wholesale (the
-    hand export carries all three); with it, only those measures are deleted and rewritten
-    — how the live pull rewrites the two Allocated measures and leaves Committed alone.
+    """Refresh grant_allocations for one FY. Rows come from budget_api.derive_allocations
+    (the two Allocated measures) or budget_utilisation.committed_rows (Committed): grant x
+    line item x measure, annual + 12 months. Without `measures` the FY is replaced wholesale;
+    with it, only those measures are deleted and rewritten — how each feed rewrites its own
+    measures and leaves the other's alone.
     Rows carrying a measure outside `measures` are refused, not silently duplicated.
     Never merged into budget_lines — see the DDL comment for why."""
     ensure_schema()

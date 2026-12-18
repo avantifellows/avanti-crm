@@ -353,10 +353,10 @@ At the right of the status line above the sheet, a note says how old the Budget-
   **after every deploy**, and whenever an editor presses **↻ Refresh** on that line. **No budget**
   is judged from this pull, so a budget someone just entered clears after a refresh. If the pull is
   over a day and a half old, the line turns amber (⚠): the nightly read is failing.
-- **committed amounts from a hand export, N days old** is the Budget app's *Committed* figure per
-  grant, which **Budget mismatch** and **Under-allocated** are measured against. The Budget app has no feed for it yet, so it
-  changes only when someone re-exports it — **↻ does not refresh it**. A mismatch that looks wrong
-  after a Budget-app fix is usually this export being old, not the fix failing.
+- **committed line budgets pulled N ago** is the Budget app's line budget per grant, which **Budget
+  mismatch** and **Under-allocated** are measured against. It arrives with the daily Budget pull each
+  morning, so a fix in the Budget app shows here the next day. FR checks each grant's line budgets
+  against its MoU on the grant page.
 
 ### The reason in words, and concerns from the channel
 

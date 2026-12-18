@@ -193,7 +193,9 @@ def health_context() -> dict:
             # (concern_tasks owns that rule).
             "concern": concern_tasks.live(),
             # grants a live grant renews (grant_renewals.py), for the Renewal not started flag
-            "renewed": __import__("grant_renewals").renewed_ids(webdb.rows("grants"))}
+            "renewed": __import__("grant_renewals").renewed_ids(webdb.rows("grants")),
+            # FR's check of the Committed line budgets against the MoU (budget_utilisation)
+            "line_checks": __import__("budget_utilisation").check_context()}
 
 
 def _flag(family: str, severity: str, label: str, detail: str) -> dict:
@@ -278,6 +280,25 @@ def flags(g: dict, budget_flags: list, ctx: dict) -> list[dict]:
         sev = "red" if (f.get("code") == "no_budget" or f.get("direction") == "over") else "amber"
         out.append(_flag("budget", sev, f.get("label") or "Budget", f.get("detail") or ""))
 
+    # --- FR's check of the Committed line budgets against the grant's own documents ---
+    # Unchecked is info, not amber: on 18 Dec 2026 every grant started unchecked, and turning
+    # ~50 rows amber overnight would bury the flags that mean something is wrong.
+    import budget_utilisation
+    lc = budget_utilisation.check_for(g, ctx.get("line_checks"))
+    if lc:
+        amt, st = _inr(lc["total"]), lc["state"]
+        if st == "unchecked":
+            out.append(_flag("budget", "info", "Line budget not checked",
+                             f"FR: check the Budget app's line budgets ({amt}) against the MoU or grant "
+                             "document, in the grant page's Budget section."))
+        elif st == "changed":
+            out.append(_flag("budget", "amber", "Line budget changed since FR check",
+                             f"Checked by {lc['by']} on {lc['at'][:10]} at {_inr(lc['checked_total'])}; the "
+                             f"Budget app now holds {amt}. Check it against the document again."))
+        elif st == "differs":
+            out.append(_flag("budget", "amber", "Line budget differs from MoU",
+                             f"{lc['note']} (FR, {lc['by']}, {lc['at'][:10]})."))
+
     out.sort(key=lambda f: -f["rank"])
     return out
 
@@ -326,6 +347,8 @@ def _phrase(f: dict, budget: dict) -> str:
     if fam == "budget":
         if lab == "No budget":
             return "the Budget app has no line items for this grant"
+        if lab.startswith("Line budget"):              # FR's check against the MoU (budget_utilisation)
+            return lab[0].lower() + lab[1:]
         d = budget.get("delta") or 0.0
         return (f"budget mismatch: the Budget app commits {_inr(d)} more than the grant holds"
                 if d > 0 else f"under-allocated: {_inr(d)} of the grant is not yet allocated "

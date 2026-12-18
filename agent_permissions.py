@@ -122,6 +122,7 @@ NEVER = frozenset({
     "stripeFcStart", "stripeFcSave",                                         # bank-link consent
     "getContactPhone", "setContactPhone", "backfillPhonesFromMyContacts", "bookPhonesPlan",
     "getDonationPan", "listDonationPans", "searchPrivateContacts",
+    "setGrantBudgetCheck",          # FR's own attestation that a grant's line budgets match its MoU
 })
 GROUP_OF = {m: g for g, (_, _, _, ms) in GROUPS.items() for m in ms}
 
@@ -184,7 +185,8 @@ def getAgentPermissions(user):
             "locked": [{"label": "Reading", "blurb": "Every plain read: records, giving, events, search",
                         "allowed": True},
                        {"label": "Never", "blurb": "Team and permissions (this grid too), deploys, linking a "
-                        "bank through Stripe, phone numbers, PANs, a private address book",
+                        "bank through Stripe, phone numbers, PANs, a private address book, FR's check of a grant's "
+                        "line budgets against its MoU",
                         "methods": sorted(NEVER & set(server.RPC)), "allowed": False}]}
 
 

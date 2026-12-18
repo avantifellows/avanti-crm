@@ -118,3 +118,89 @@ def test_over_budget_flag_follows_the_rounded_percent():
     probe = js + "\nconsole.log(JSON.stringify([_gbOver(530004,530000),_gbOver(535400,530000),_gbOver(8700,0),_gbPct(1,0)]));"
     out = subprocess.run(["node", "-e", probe], capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == [False, True, False, None]
+
+
+# --- Committed: the donor line budgets, written to grant_allocations on load (18 Dec 2026) ---
+
+def _file_with(lines):
+    head = "#budget-utilisation fy=2026-27 actuals=actuals_apr_oct projection=projection_nov_mar pulled=2026-12-18T08:06"
+    return head + "\n" + _section("grants", GRANTS) + _section("lines", lines) + _section("heads", HEADS)
+
+
+def _committed():
+    return {(r["grant_code"], r["line_item"]): (float(r["annual_inr"]), r["source"])
+            for r in webdb.rows("grant_allocations", "fy=? AND measure=?", (bu.FY, "Committed"))}
+
+
+def test_load_writes_the_line_budgets_as_committed_on_the_crm_code(db):
+    """Keyed on the CRM code (EXF-ORG), not the Budget app's (EXF-ORG-BA): Giving's mismatch flag
+    compares against the CRM grant. A line with no funds promises nothing and is left out."""
+    webdb.replace_grant_allocations(bu.FY, [{"grant_code": "EXF-ORG", "line_item": "Old line", "measure": "Committed",
+                                             "annual_inr": 9}], source="csv", measures=["Committed"])
+    webdb.replace_grant_allocations(bu.FY, [{"grant_code": "EXF-ORG-BA", "line_item": "Teachers",
+                                             "measure": "Allocated - Budget", "annual_inr": 5}],
+                                    source="api", measures=["Allocated - Budget"])
+    bu.load(_file_with(LINES + ["EXF-ORG-BA|Books|0|5000|0"]))
+    assert _committed() == {("EXF-ORG", "Teachers"): (600000.0, "connector"),
+                            ("EXF-ORG", "Travel"): (400000.0, "connector")}     # the old export row is gone
+    assert len(webdb.rows("grant_allocations", "measure=?", ("Allocated - Budget",))) == 1   # left alone
+
+
+def test_a_pull_with_no_line_funds_is_refused_and_keeps_committed(db):
+    bu.load(_file_with(LINES))
+    with pytest.raises(ValueError, match="no donor line"):
+        bu.load(_file_with(["EXF-ORG-BA|Teachers|0|1|1"]))
+    assert len(_committed()) == 2
+
+
+# --- FR's check against the MoU or grant document ------------------------------------------
+
+def _grant(code="EXF-ORG", gid="GR-EXF"):
+    webdb.insert("grants", {"grant_id": gid, "grant_code": code, "account": "Example Foundation",
+                            "grant_name": "Example grant", "status": "Signed", "entity": "AF India",
+                            "currency": "INR", "archived": "", "created_by": "t", "created_at": webdb.now_iso()})
+
+
+def test_check_is_unchecked_then_stored_then_goes_stale_when_the_lines_change(db):
+    bu.load(_file_with(LINES))
+    _grant()
+    assert bu.for_grant("EXF-ORG", grant_id="GR-EXF")["check"] == {"state": "unchecked", "total": 1000000}
+    out = bu.setGrantBudgetCheck("fr@example.org", "GR-EXF", "matches")
+    assert out["check"]["state"] == "matches" and out["check"]["by"] == "fr@example.org"
+    bu.load(_file_with(["EXF-ORG-BA|Teachers|650000|300000|250000", LINES[1]]))
+    c = bu.for_grant("EXF-ORG", grant_id="GR-EXF")["check"]
+    assert c["state"] == "changed" and c["checked_total"] == 1000000 and c["total"] == 1050000
+    assert bu.setGrantBudgetCheck("fr@example.org", "GR-EXF", "")["check"]["state"] == "unchecked"
+
+
+def test_check_rules(db):
+    bu.load(_file_with(LINES))
+    _grant()
+    _grant("ACT-SCH", "GR-ACT")                      # in the pull, but with no line budgets
+    with pytest.raises(ValueError, match="say what differs"):
+        bu.setGrantBudgetCheck("u", "GR-EXF", "differs")
+    with pytest.raises(ValueError, match="invalid verdict"):
+        bu.setGrantBudgetCheck("u", "GR-EXF", "looks fine")
+    with pytest.raises(ValueError, match="nothing to check"):
+        bu.setGrantBudgetCheck("u", "GR-ACT", "matches")
+    assert bu.for_grant("ACT-SCH", grant_id="GR-ACT")["check"] is None
+    assert bu.setGrantBudgetCheck("u", "GR-EXF", "no_document")["check"]["state"] == "no_document"
+
+
+def test_the_check_reaches_the_grant_flags(db):
+    import compliance
+    bu.load(_file_with(LINES))
+    _grant()
+    g = webdb.one("grants", "grant_id", "GR-EXF")
+    labels = lambda: {f["label"]: f for f in compliance.flags(g, [], compliance.health_context())}  # noqa: E731
+    assert labels()["Line budget not checked"]["severity"] == "info"
+    bu.setGrantBudgetCheck("u", "GR-EXF", "differs", "MoU has Travel at Rs 3,00,000")
+    f = labels()["Line budget differs from MoU"]
+    assert f["severity"] == "amber" and "Travel" in f["detail"]
+    bu.setGrantBudgetCheck("u", "GR-EXF", "matches")
+    assert not any(k.startswith("Line budget") for k in labels())
+
+
+def test_the_check_is_not_open_to_the_chat_connector():
+    import agent_permissions
+    assert "setGrantBudgetCheck" in agent_permissions.NEVER

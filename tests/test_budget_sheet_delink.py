@@ -160,42 +160,6 @@ def test_the_message_points_at_the_budget_app_not_the_dead_sheet(db):
     assert "Budget app" in gap and "Consolidated Budgets" not in gap
 
 
-# --- the CRM calls out an over-commitment (contract rule 4) ----------------------------
-def test_committed_above_the_crms_funds_is_flagged(db):
-    """TST-COE and TST-PMU, live on 16 Sep: the Budget app's Committed ran ₹7.5 L and
-    ₹5.85 L above what the CRM has funds for, both because a line was entered twice
-    ("Curriculum, Comtent…" beside "…Content…"; "Product" beside "Product (Per Student)").
-    The CRM owns what the donor promised, so it says so rather than quietly picking a side."""
-    import budget_api
-
-    webdb, path = db
-    _allocations(path, ["TST-COE"])                 # one Committed line of 0
-    with sqlite3.connect(path) as c:
-        c.execute("UPDATE grant_allocations SET annual_inr=52750000 WHERE grant_code='TST-COE'")
-    al = budget_api.grant_allocations("FY2026-27", "TST-COE", crm_funds=52000000.0)
-    assert al["committed_excess"] == 750000.0
-    assert al["crm_funds"] == 52000000.0
-
-
-def test_no_flag_when_the_two_agree_or_the_budget_app_is_under(db):
-    import budget_api
-
-    webdb, path = db
-    _allocations(path, ["DEM-PUN"])
-    with sqlite3.connect(path) as c:
-        c.execute("UPDATE grant_allocations SET annual_inr=1000000 WHERE grant_code='DEM-PUN'")
-    assert budget_api.grant_allocations("FY2026-27", "DEM-PUN", crm_funds=1000000.0)["committed_excess"] == 0.0
-    # under-committed is a different question (the card's existing "not allocated" gap)
-    assert budget_api.grant_allocations("FY2026-27", "DEM-PUN", crm_funds=5000000.0)["committed_excess"] == 0.0
-
-
-def test_the_flag_stays_off_when_the_crm_figure_is_not_passed(db):
-    """Callers that don't know the grant (the bare export view) get no half-made comparison."""
-    import budget_api
-
-    webdb, path = db
-    _allocations(path, ["DEM-PUN"])
-    assert budget_api.grant_allocations("FY2026-27", "DEM-PUN")["committed_excess"] == 0.0
 
 
 def test_funds_available_is_budgeted_plus_carry_and_has_one_owner(db):

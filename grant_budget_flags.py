@@ -10,7 +10,7 @@
                      reader to open the grant to learn which problem it was.
 
 Both already existed as prose call-outs on the grant detail page, one grant at a time
-(`grant_guards.budget_gap`, `budget_api.grant_allocations`'s `committed_excess`). Nothing
+(`grant_guards.budget_gap`, and the old grant-page allocations card's `committed_excess`). Nothing
 carried them into a LIST, so the Giving rows, the account page and the Budgets view could
 only ever show a per-account roll-up of the *document* flags -- a different thing. This
 module is the list-shaped version, and it delegates rather than re-deciding:
@@ -61,9 +61,8 @@ def inr(v: float) -> str:
 def committed_by_code(alloc_rows) -> dict[str, float]:
     """{key(grant_code): Committed total} over `grant_allocations` rows for one FY.
 
-    Built ONCE for a whole list. `budget_api.grant_allocations` answers the same question for
-    a single grant by re-scanning every row, which is right for one grant page and quadratic
-    for a 211-row Giving view."""
+    Built ONCE for a whole list, so a 211-row Giving view reads the table once. Committed rows
+    come from the daily Budget connector pull (budget_utilisation.committed_rows)."""
     out: dict[str, float] = {}
     for r in alloc_rows or ():
         if (r.get("measure") or "").strip() != COMMITTED_MEASURE:

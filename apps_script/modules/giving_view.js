@@ -19,15 +19,15 @@ function _dshPatchNeeds(c){
   [].forEach.call(document.querySelectorAll('#view .gneeds[data-aid]'),function(el){
     el.textContent=_needsText((c||{})[el.getAttribute('data-aid')]||0);});}
 // Freshness of the Budget-app numbers behind the Budget flags (budget_api.feed_status).
-// Two ages on purpose: "No budget" rides the live pull; the mismatch flags compare against
-// the Committed amounts, which no endpoint serves yet, so ↻ cannot move those.
+// Two ages on purpose: "No budget" rides the live API pull; the mismatch flags compare against
+// the Committed line budgets, which arrive with the daily Budget connector pull (budget_utilisation).
 function _budgetFeedLine(st){
   if(!st||(window.CUR_DSH_BACK||0))return '';
   var live=st.live_at?_projAge(st.live_at):'';
   var stale=st.live_at&&(Date.parse(st.live_at)||0)<(Date.now()-36*3600000);
   var h='<span id="gbfeed" class="text-xs text-zinc-500 inline-flex items-center gap-1 flex-wrap">Budget app: '+
     (live?'<span class="'+(stale?'text-amber-700':'')+'">'+(stale?'⚠ ':'')+'live pull '+esc(live)+'</span>':'<span class="text-amber-700">no live pull yet</span>')+
-    (st.committed_at?' · <span title="Budget mismatch and Under-allocated compare against these. The Budget app has no endpoint for them yet, so they change only when someone re-exports them — the nightly pull does not refresh them.">committed amounts from a hand export, '+esc(_projAge(st.committed_at))+'</span>':'');
+    (st.committed_at?' · <span title="Budget mismatch and Under-allocated compare against these: the donor line budgets, pulled from the Budget connector each morning. FR checks each grant\u2019s against its MoU on the grant page.">committed line budgets pulled '+esc(_projAge(st.committed_at))+'</span>':'');
   return h+'</span>';}
 // No ↻ here since 18 Dec 2026 (Akshay): the Budget numbers arrive by the scheduled pulls only.
 function _dshMore(){window.CUR_DSH_MORE=!window.CUR_DSH_MORE;renderDash();}

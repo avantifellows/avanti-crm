@@ -3437,6 +3437,22 @@ expense heads; `getGrantFull.budget` carries it and `getGrantBudget(grant_id)` i
 not in the pull (`found: false`) keeps the hand-entered `utilised_amount` / `utilised_as_of`
 (grant_mou_utilised.py). FY is a constant to bump each April with the Mac task.
 
+**Committed line budgets (18 Dec 2026).** The same load writes each donor line's funds into
+`grant_allocations` as the `Committed` measure (`committed_rows`, `source='connector'`, keyed on the CRM
+code, lines with no funds left out), which Giving's *Budget mismatch* / *Under-allocated* flags compare
+against CRM funds. It replaced a one-time hand export that had gone two months stale. A file whose lines
+carry no funds at all is refused, so a bad pull cannot blank the measure; `--check` on the Mac refuses it too.
+
+**FR's check against the MoU.** The record of what a donor committed to is the signed MoU or grant
+document, not the Budget app (Akshay, 18 Dec 2026). So FR checks each grant's pulled line budgets against
+that document on the grant page (`_gbCheckHtml`) and records a verdict with `setGrantBudgetCheck`:
+**matches**, **differs** (with a note of what) or **no document** (the pulled figures stand). Stored in
+`grant_budget_checks` (one row per grant, created on first use, history in the change log) with a
+fingerprint of the lines it was given on, so a later change in the Budget app reads **changed since the
+check**. `compliance.flags` raises it in the *budget* family: *Line budget not checked* (info, so ~50 grants
+do not turn amber at once), *Line budget differs from MoU* and *Line budget changed since FR check* (amber).
+The chat connector cannot set it (`agent_permissions.NEVER`): it is FR's own attestation.
+
 ## Grant line-item budgets (`grant_allocations` — Sept 2026)
 The budget app's **second** inbound feed, and a different export from the projection above: grain is
 **grant × line item × measure**, no cost centre and no expense head. Three measures per line —
@@ -3449,22 +3465,14 @@ so `?view=budget` summed by grant × DLI *is* `Allocated - Budget` and `?view=pr
 fetches both views (both or nothing), `derive_allocations` sums annual + the 12 months, and
 `webdb.replace_grant_allocations(..., measures=[…])` rewrites only those two measures with
 `source='api'` — nightly via `/admin/refresh` and post-boot, with the other two feeds.
-**`Committed` has no endpoint** and still comes from the hand export:
-`/data/budget_exports/grant_allocations_monthly_fy2026-27.csv` on the VM — beside the live DB, **not in git**
-(it names individual donors against their amounts; moved out of `data/sources/` 2026-09-24), ingested wholesale (all three measures,
-`source='csv'`) by `python budget_api.py --allocations <path>` — or, daily, by the VM's `--allocations-pickup` (03:15/05:15/08:15/12:15 UTC)
-once the Mac's morning task has dropped a fresh export (see the internal BUDGET-APP-INTEGRATION doc); the next live pull then re-derives the
-Allocated pair over it. The table is therefore **mixed by design**, and `_boot_reload` treats mixed as
-live so boot never re-reads the export over api rows (only while the table has no api rows at all).
-Fail-safe like the projection: an empty/shapeless/all-zero export is refused (`_alloc_usable`), a
-payload with no `DLI` on any row is refused (it would collapse every grant into one line), and one
-view failing writes neither measure. `grant_allocations()` reports provenance **per measure**
-(`sources`), which the card prints.
-
-`budget_api.grant_allocations(fy, grant_code)` reads it per grant. Until 18 Dec 2026 it fed the grant
-page's **Line-item budget** card; that card is gone (its *Allocated - Budget* is the board budget, which
-Akshay ruled out for the grant page) and the table now feeds only the Giving page's Budget flags. The
-grant page's line items come from the Budget connector pull instead (next section).
+**`Committed` has no token endpoint.** Since 18 Dec 2026 it comes from the daily Budget connector pull
+(`budget_utilisation.committed_rows`, `source='connector'`; previous section), and FR checks it against
+each grant's MoU. Until then it was a one-time hand export (`--allocations`, `--allocations-pickup`),
+retired with its loader, its cron step and the per-grant reader `grant_allocations()`, whose card left the
+grant page the same day. The table is therefore **mixed by design** (connector Committed + api Allocated);
+boot never touches it. Fail-safe: a payload with no `DLI` on any row is refused (it would collapse every
+grant into one line), and one view failing writes neither measure. It now feeds only the Giving page's
+Budget flags (`grant_budget_flags`) and `grant_guards.budget_codes`.
 Joined on `grant_code`, case-insensitively (the budget app never sees `grant_id`).
 
 **It is NOT merged into `budget_lines` and must not be.** That table is the FR-authored *Consolidated

@@ -27,6 +27,15 @@ file's first line, so it moves by itself when finance closes a month.
 The snapshot is one JSON value in app_config (`budget_util:<fy>`), replaced whole on each load.
 It names donors against amounts, so the file lives in /data/budget_exports, never in git.
 
+THE COMMITTED MEASURE. The same load also writes each donor line's funds into
+`grant_allocations` as the `Committed` measure (source='connector'), which the Giving page's
+Budget mismatch / Under-allocated flags compare against CRM funds (grant_budget_flags). Until
+18 Dec 2026 that measure came from a hand-exported CSV that had gone two months stale; the
+connector's line funds are the same figure (the donor's per-line budget) and current. Keyed on
+the grant's CRM code, since the flags compare against the CRM grant. Lines with no funds are
+left out: they promise nothing. A file whose lines carry no funds at all is refused, so a bad
+pull can never blank the measure.
+
     python budget_utilisation.py --pickup            # the cron: load the file if it changed
     python budget_utilisation.py --check <file>      # the Mac: validate before upload, no DB
 """
@@ -50,7 +59,7 @@ _INTS = {"on_hold", "funds", "actuals", "projection", "amount"}
 
 
 def file_path() -> str:
-    """Beside the live database, like the Committed export (budget_api.ALLOC_CSV_PATH)."""
+    """Beside the live database, in budget_exports/ (never in git: it names donors against amounts)."""
     import webdb
     return (os.environ.get("AVANTI_UTILISATION_FILE")
             or os.path.join(os.path.dirname(os.path.abspath(webdb.DB_PATH)), "budget_exports", FILE_NAME))
@@ -118,10 +127,29 @@ def parse(text: str) -> dict:
     return out
 
 
+COMMITTED = "Committed"
+
+
+def committed_rows(snap: dict) -> list[dict]:
+    """The donor line budgets as `grant_allocations` Committed rows (see the module docstring).
+    Raises ValueError when no line carries funds: writing nothing would blank the measure."""
+    crm = {g["grant_code"]: (g["crm_code"] or g["grant_code"]) for g in snap["grants"]}
+    rows = [{"grant_code": crm.get(l["grant_code"]) or l["grant_code"],
+             "line_item": l["line"] or "(grant level)", "measure": COMMITTED, "annual_inr": l["funds"]}
+            for l in snap["lines"] if l["funds"] > 0]
+    if not rows:
+        raise ValueError("no donor line carries any funds; refusing to blank the Committed measure")
+    return rows
+
+
 def load(text: str) -> dict:
-    """Validate and store. Raises before writing anything if the file is bad."""
+    """Validate and store: the snapshot, and the Committed measure in grant_allocations.
+    Raises before writing anything if the file is bad."""
     import webdb
     snap = parse(text)
+    rows = committed_rows(snap)
+    snap["committed_rows"] = webdb.replace_grant_allocations(FY, rows, source="connector",
+                                                             measures=[COMMITTED])
     webdb.config_set(_key(FY), json.dumps(snap, separators=(",", ":")), user="budget-utilisation")
     return snap
 
@@ -146,7 +174,8 @@ def pickup(path: str | None = None) -> tuple[str, str]:
         return "refused", str(e)
     webdb.config_set(f"budget_util_md5:{FY}", digest, user="budget-utilisation")
     return "loaded", (f"{len(snap['grants'])} grants, {len(snap['lines'])} lines, {len(snap['heads'])} "
-                      f"expense heads; actuals through {snap['actuals_through']}")
+                      f"expense heads, {snap['committed_rows']} committed line budgets; "
+                      f"actuals through {snap['actuals_through']}")
 
 
 def snapshot(fy: str = FY) -> dict:
@@ -155,10 +184,11 @@ def snapshot(fy: str = FY) -> dict:
     return json.loads(raw) if raw else {}
 
 
-def for_grant(grant_code: str, fy: str = FY) -> dict:
+def for_grant(grant_code: str, fy: str = FY, grant_id: str = "") -> dict:
     """One grant's slice for the grant page, matched on the CRM grant code (the connector's
     crm_code). Empty `found` when the pull has nothing for it (no code, an AF USA grant, a
-    grant the Budget app does not carry, or no pull yet)."""
+    grant the Budget app does not carry, or no pull yet). With `grant_id`, `check` carries the
+    FR check of its Committed line budgets (check_state), or None when it has none to check."""
     snap, code = snapshot(fy), (grant_code or "").strip().upper()
     base = {"fy": fy, "found": False, "actuals_through": snap.get("actuals_through", ""),
             "months_closed": snap.get("months_closed", 0), "pulled_at": snap.get("pulled_at", "")}
@@ -173,14 +203,84 @@ def for_grant(grant_code: str, fy: str = FY) -> dict:
         if r["grant_code"] == bcode:
             h = heads.setdefault(r["category"] or "other", {"category": r["category"] or "other", "actual": 0, "projection": 0})
             h["actual" if r["kind"] == "actual" else "projection"] += r["amount"]
-    return dict(base, found=True, budget_app_code=bcode, on_hold=bool(g["on_hold"]),
+    lines = _committed_lines(snap, bcode)
+    check = (check_state(lines, _checks().get(grant_id)) if grant_id and lines else None)
+    return dict(base, found=True, budget_app_code=bcode, on_hold=bool(g["on_hold"]), check=check,
                 funds=g["funds"], actuals=g["actuals"], projection=g["projection"],
                 lines=[{k: r[k] for k in ("line", "funds", "actuals", "projection")}
                        for r in snap.get("lines", []) if r["grant_code"] == bcode],
                 heads=sorted(heads.values(), key=lambda h: -(h["actual"] + h["projection"])))
 
 
-# --- RPC (registered in server.RPC; a read, in server._READ_OK) --------------------------
+# --- The FR check: Committed line budgets against the grant's own documents ----------------
+#
+# The Committed figures are pulled from the Budget app daily (load), but the record of what a
+# donor committed to is the signed MoU or grant document. So FR checks each grant's line budgets
+# against that document, once, on the grant page (Akshay, 18 Dec 2026: "FR needs to match from
+# the MoU or grant document and where not available leave the current figures but FR can
+# separately check"). A verdict is stored with a fingerprint of the lines it was given on; when
+# the Budget app's lines change, the grant reads "changed since the check" until FR looks again.
+# One row per grant (the latest verdict); the history is in the change log.
+
+CHECK_DDL = ("CREATE TABLE IF NOT EXISTS grant_budget_checks (grant_id TEXT PRIMARY KEY, "
+             "verdict TEXT, note TEXT, lines_fp TEXT, committed_total REAL, checked_by TEXT, "
+             "checked_at TEXT)")
+VERDICTS = {"matches": "Matches the MoU or grant document",
+            "differs": "Differs from the document",
+            "no_document": "No document to check against"}
+
+
+def _committed_lines(snap: dict, bcode: str) -> list[tuple[str, int]]:
+    """A grant's Committed lines as committed_rows() writes them: (line, funds), funds > 0, sorted."""
+    return sorted((l["line"] or "(grant level)", l["funds"])
+                  for l in snap.get("lines", []) if l["grant_code"] == bcode and l["funds"] > 0)
+
+
+def _fp(lines) -> str:
+    return hashlib.md5("\n".join(f"{a}|{b}" for a, b in lines).encode()).hexdigest()
+
+
+def _checks() -> dict:
+    import webdb
+    with webdb._conn() as c:
+        c.execute(CHECK_DDL)
+        cur = c.execute("SELECT * FROM grant_budget_checks")
+        cols = [d[0] for d in cur.description]
+        return {r[0]: dict(zip(cols, r)) for r in cur.fetchall()}
+
+
+def check_state(lines, row) -> dict:
+    """state: unchecked | matches | differs | no_document | changed (the lines moved since the
+    verdict). `total` is today's Committed total; `checked_total` the one FR saw."""
+    total = sum(f for _, f in lines)
+    if not row or not row.get("verdict"):
+        return {"state": "unchecked", "total": total}
+    return {"state": "changed" if row.get("lines_fp") != _fp(lines) else row["verdict"],
+            "verdict": row["verdict"], "label": VERDICTS.get(row["verdict"], row["verdict"]),
+            "note": row.get("note") or "", "by": row.get("checked_by") or "",
+            "at": row.get("checked_at") or "", "total": total,
+            "checked_total": row.get("committed_total") or 0}
+
+
+def check_context(fy: str = FY) -> dict:
+    """Built ONCE per list request (compliance.health_context): every grant's Committed lines by
+    CRM code, and every stored verdict."""
+    snap, by_code = snapshot(fy), {}
+    for g in snap.get("grants", []):
+        lines = _committed_lines(snap, g["grant_code"])
+        if lines:
+            by_code[(g["crm_code"] or g["grant_code"]).strip().upper()] = lines
+    return {"lines": by_code, "checks": _checks() if by_code else {}}
+
+
+def check_for(g: dict, ctx: dict) -> dict | None:
+    """One grant's check_state from a check_context(), or None when the pull has no Committed
+    lines for it (nothing to check)."""
+    lines = (ctx or {}).get("lines", {}).get((g.get("grant_code") or "").strip().upper())
+    return check_state(lines, ctx["checks"].get(g.get("grant_id") or "")) if lines else None
+
+
+# --- RPCs (registered in server.RPC; getGrantBudget is a read, in server._READ_OK) ---------
 
 def getGrantBudget(user, grant_id):
     """The grant page's Budget section: this grant's actuals, projection, line items and
@@ -188,18 +288,53 @@ def getGrantBudget(user, grant_id):
     fields, which the page already has."""
     import webdb
     g = webdb.one("grants", "grant_id", grant_id) or {}
-    return for_grant(g.get("grant_code", ""))
+    return for_grant(g.get("grant_code", ""), grant_id=grant_id)
+
+
+def setGrantBudgetCheck(user, grant_id, verdict, note=""):
+    """Record FR's check of a grant's Committed line budgets against its MoU or grant document.
+    verdict: matches / differs (say what, in `note`) / no_document; '' clears it. Returns the
+    grant's refreshed Budget section payload."""
+    import webdb
+    verdict, note = (verdict or "").strip(), (note or "").strip()
+    if verdict and verdict not in VERDICTS:
+        raise ValueError(f"invalid verdict {verdict!r} (allowed: {', '.join(VERDICTS)})")
+    if verdict == "differs" and not note:
+        raise ValueError("say what differs from the document")
+    g = webdb.one("grants", "grant_id", grant_id)
+    if not g:
+        raise ValueError(f"no grant {grant_id!r}")
+    snap, code = snapshot(), (g.get("grant_code") or "").strip().upper()
+    bg = next((r for r in snap.get("grants", []) if r["crm_code"].strip().upper() == code), None) if code else None
+    lines = _committed_lines(snap, bg["grant_code"]) if bg else []
+    if not lines:
+        raise ValueError("the Budget app pull has no line budgets for this grant, so there is nothing to check")
+    with webdb._conn() as c:
+        c.execute(CHECK_DDL)
+        if not verdict:
+            c.execute("DELETE FROM grant_budget_checks WHERE grant_id=?", (grant_id,))
+        else:
+            c.execute("INSERT INTO grant_budget_checks(grant_id, verdict, note, lines_fp, committed_total, "
+                      "checked_by, checked_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(grant_id) DO UPDATE SET "
+                      "verdict=excluded.verdict, note=excluded.note, lines_fp=excluded.lines_fp, "
+                      "committed_total=excluded.committed_total, checked_by=excluded.checked_by, "
+                      "checked_at=excluded.checked_at",
+                      (grant_id, verdict, note, _fp(lines), sum(f for _, f in lines), user, webdb.now_iso()))
+    webdb.log("grants", grant_id, "budget-check",
+              (VERDICTS[verdict] + (f": {note}" if note else "")) if verdict else "check cleared", user)
+    return for_grant(g.get("grant_code", ""), grant_id=grant_id)
 
 
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--check"] and len(argv) == 2:
         try:
             snap = parse(open(argv[1], encoding="utf-8").read())
+            committed = committed_rows(snap)
         except ValueError as e:
             print(f"REFUSED: {e}", file=sys.stderr)
             return 1
-        print(f"ok: {len(snap['grants'])} grants, {len(snap['lines'])} lines, {len(snap['heads'])} heads; "
-              f"actuals through {snap['actuals_through']}")
+        print(f"ok: {len(snap['grants'])} grants, {len(snap['lines'])} lines, {len(snap['heads'])} heads, "
+              f"{len(committed)} committed line budgets; actuals through {snap['actuals_through']}")
         return 0
     if argv == ["--pickup"]:
         status, note = pickup()

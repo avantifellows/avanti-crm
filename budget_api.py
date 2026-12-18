@@ -14,9 +14,9 @@ into each other:
    Allocated - Projection and a 12-month split. **Two of the three measures are live** —
    DERIVED from (1): every grant-tagged projection row carries its donor line item (`DLI`),
    so `?view=budget` summed by grant × DLI is Allocated - Budget and `?view=projection` is
-   Allocated - Projection (ties to the hand export to the rupee). **Committed is still the
-   hand-exported CSV** — no endpoint carries it. See its own section below, and for why it
-   is kept apart from `budget_lines`.
+   Allocated - Projection (tied to the old hand export to the rupee). **Committed** comes from
+   the daily Budget connector pull (budget_utilisation.py) since 18 Dec 2026. See its own
+   section below, and for why it is kept apart from `budget_lines`.
 
 Why this module exists: (1) and (2) reached the CRM only as CSVs someone downloaded from
 the Budget Dashboard by hand, because that export sits behind Google OAuth and the VM is
@@ -490,120 +490,21 @@ def load_cost_centres(fy: str, path: str, prefer: str = "api") -> tuple[list[dic
 # both to the rupee (Rs 1,09,87,842 and Rs 39,61,813). `refresh_allocations_live` rewrites
 # those two measures from the API nightly; `derive_allocations` is the arithmetic.
 #
-# "Committed" -- what the donor promised per line -- is NOT in any endpoint, so it still
-# comes from the hand-exported CSV (`--allocations <path>`) and keeps source='csv'. A
-# committed line the budget app has allocated nothing to (that grant had four, Rs 5.5L) is
-# absent from both views, so it survives only via that Committed row; the card then shows
-# it with 0 allocated, which is the right reading. The endpoint that would retire the
-# hand-off is a grant x line x measure export -- still an ask.
-#
-# WHERE THE EXPORT LIVES: beside the live database (`/data/budget_exports/` on the VM), NOT
-# in the repo. It names individual donors against the amounts they gave, and nothing with a
-# person's giving goes in git. It used to be tracked at data/sources/ and rsynced by
-# deploy.sh; since 2026-09-24 it is copied to the VM on its own and loaded with
-# `--allocations`. Nothing is lost if the file is: it is re-exportable from the budget app
-# (Donors → Grant CSV (monthly)) and the loaded rows live in the DB, which Litestream keeps.
-# AVANTI_ALLOCATIONS_CSV overrides the path.
-ALLOC_CSV_PATH = (os.environ.get("AVANTI_ALLOCATIONS_CSV")
-                  or os.path.join(os.path.dirname(os.path.abspath(webdb.DB_PATH)),
-                                  "budget_exports", "grant_allocations_monthly_fy2026-27.csv"))
-
-# The three measures the export emits, in the order the grant page shows them.
-ALLOC_MEASURES = ("Committed", "Allocated - Budget", "Allocated - Projection")
-
-# Source header -> our column, on the same normalised key as _ALIASES. Dropped: nothing —
-# every column here has a consumer on the grant card. The 12 monthly headers carry the
-# calendar year ("Apr 2026 (INR)"), so they are matched on the month name alone and land
-# in fiscal order, which keeps next year's export readable without a code change.
-_ALLOC_ALIASES = {
-    "donor": "donor", "donor_code": "donor_code", "fc_nfc": "fc_nfc",
-    "grant_code": "grant_code", "grant_name": "grant_name",
-    "commitment_status": "commitment_status", "carry_forward": "carry_forward",
-    "line_item": "line_item", "measure": "measure",
-    "annual_inr": "annual_inr", "annual": "annual_inr",
-    "months_total_inr": "months_total_inr", "months_total": "months_total_inr",
-}
-def _alloc_col(key: str) -> str:
-    """Header -> column. 'Apr 2026 (INR)' -> 'm_apr'; 'Annual (INR)' -> 'annual_inr'."""
-    k = _norm_key(key)
-    direct = _ALLOC_ALIASES.get(k) or _ALLOC_ALIASES.get(k.replace("_inr", ""))
-    return direct or _month_col(key)
+# "Committed" -- what the donor promised per line -- is NOT on any token endpoint. Since
+# 18 Dec 2026 it comes from the daily Avanti Budget connector pull (the donor line funds),
+# written by budget_utilisation.load() with source='connector'. Until then it came from a
+# hand-exported CSV beside the DB, which had gone two months stale; that path is gone.
+# The table is therefore mixed BY DESIGN: Committed from the connector, Allocated x2 from
+# the API.
 
 
-def normalise_allocations(src_rows) -> list[dict]:
-    """Export rows -> the lean shape webdb.replace_grant_allocations writes. Amounts keep
-    their paise (the export emits 2dp); blank cells become 0."""
-    out = []
-    for src in src_rows:
-        if not isinstance(src, dict):
-            continue
-        row = {}
-        for k, v in src.items():
-            dst = _alloc_col(k)
-            if not dst:
-                continue
-            val = ("" if v is None else str(v)).strip()
-            num = dst.startswith(("m_", "annual", "months"))
-            row[dst] = val.replace(",", "").replace("\u20b9", "").strip() if num else val
-        if (row.get("grant_code") or "").strip() and (row.get("line_item") or "").strip():
-            out.append(row)
-    return out
-
-
-def _alloc_usable(rows: list[dict]) -> str:
-    """'' if safe to ingest, else why not — the same fail-safe guard as _usable: the
-    ingest replaces the FY wholesale, so a shapeless export must be refused, not written."""
-    if not rows:
-        return "no rows"
-    if not any(r.get("measure") in ALLOC_MEASURES for r in rows):
-        return f"no row carries a known measure ({', '.join(ALLOC_MEASURES)})"
-    total = 0.0
-    for r in rows:
-        try:
-            total += float(r.get("annual_inr") or 0)
-        except ValueError:
-            pass
-    if total <= 0:
-        return "every annual amount is zero or unparseable"
-    return ""
-
-
-def read_allocations_csv(path: str | None = None) -> tuple[list[dict], str]:
-    """The hand-exported grant-allocations dump, beside the live DB (see ALLOC_CSV_PATH)."""
-    p = path or ALLOC_CSV_PATH
-    try:
-        with open(p) as f:
-            rows = normalise_allocations(_csv.DictReader(f))
-    except FileNotFoundError:
-        return [], f"{p} missing"
-    bad = _alloc_usable(rows)
-    if bad:
-        return [], f"{p} unusable ({bad})"
-    return rows, f"{len(rows)} rows from {os.path.basename(p)}"
-
-
-def refresh_allocations(fy: str, path: str | None = None) -> tuple[int, str]:
-    """Load the grant-allocations export into grant_allocations, wholesale for one FY —
-    all three measures, source='csv'. A failed read writes NOTHING — the previous
-    allocations survive. The next live refresh (post-boot, nightly, or
-    `--allocations-live`) then re-derives the two Allocated measures from the API and
-    leaves the export's Committed rows in place."""
-    rows, note = read_allocations_csv(path)
-    if not rows:
-        print(f"[budget_api] grant allocations not refreshed — {note}", flush=True)
-        return 0, note
-    n = webdb.replace_grant_allocations(fy, rows, source="csv")
-    print(f"[budget_api] grant allocations refreshed: {n} rows ({note})", flush=True)
-    return n, note
-
-
-# Which projection view yields which allocation measure. The third measure, Committed,
-# has no view — see the section comment.
+# Which projection view yields which allocation measure. The third, Committed, has no view:
+# it comes from the connector pull (see the section comment).
 LIVE_ALLOC_VIEWS = (("budget", "Allocated - Budget"), ("projection", "Allocated - Projection"))
 _UNASSIGNED_LINE = "(no line item)"
 
 
-def derive_allocations(view_rows: dict[str, list[dict]], meta: dict | None = None) -> list[dict]:
+def derive_allocations(view_rows: dict[str, list[dict]]) -> list[dict]:
     """Projection-view rows -> grant_allocations rows for the two Allocated measures.
 
     `view_rows` maps a measure name to normalise_rows() output for the matching view
@@ -611,13 +512,10 @@ def derive_allocations(view_rows: dict[str, list[dict]], meta: dict | None = Non
     Rows with no grant are the untagged remainder and are skipped; a grant row with a blank
     DLI is kept under _UNASSIGNED_LINE so the grant's total still ties to the projection.
     Annual and the 12 months are summed per grant x DLI; months_total is the sum of the
-    months (the API has no separate column for it, unlike the export).
-
-    `meta` is {GRANT_CODE: {donor_code, grant_name, commitment_status, carry_forward}} taken
-    from the Committed rows already in the table, so the grant-level header on the card
-    keeps reading what the export said; donor and fc_nfc come from the API rows themselves.
+    months (the API has no separate column for it). Only `donor` is filled among the
+    grant-level columns: nothing reads the others since the grant page's allocations card
+    went (18 Dec 2026).
     """
-    meta = meta or {}
     out: dict[tuple[str, str, str], dict] = {}
     for measure, rows in view_rows.items():
         for r in rows:
@@ -628,14 +526,9 @@ def derive_allocations(view_rows: dict[str, list[dict]], meta: dict | None = Non
             key = (code.upper(), line, measure)
             e = out.get(key)
             if e is None:
-                m = meta.get(code.upper(), {})
                 e = out[key] = {
                     "donor": (r.get("donor") or "").strip(),
-                    "donor_code": m.get("donor_code", ""),
-                    "fc_nfc": m.get("fc_nfc", ""),
-                    "grant_code": code, "grant_name": m.get("grant_name", ""),
-                    "commitment_status": m.get("commitment_status", ""),
-                    "carry_forward": m.get("carry_forward", ""),
+                    "grant_code": code,
                     "line_item": line, "measure": measure,
                     "annual_inr": 0.0, "months_total_inr": 0.0,
                     **{c: 0.0 for c in webdb.ALLOC_MONTH_COLS},
@@ -646,7 +539,7 @@ def derive_allocations(view_rows: dict[str, list[dict]], meta: dict | None = Non
                 e[c] += v
                 e["months_total_inr"] += v
     rows = list(out.values())
-    for e in rows:                                   # 2dp like the export, no float dust
+    for e in rows:                                   # 2dp, no float dust
         for k in ("annual_inr", "months_total_inr", *webdb.ALLOC_MONTH_COLS):
             e[k] = round(e[k], 2)
     return rows
@@ -657,19 +550,6 @@ def _num(v) -> float:
         return float(str(v).replace(",", "").replace("\u20b9", "").strip() or 0)
     except ValueError:
         return 0.0
-
-
-def _committed_meta(fy: str) -> dict:
-    """Grant-level fields from the rows already stored (any measure, Committed preferred)
-    so a live refresh doesn't blank the card's header."""
-    meta: dict[str, dict] = {}
-    for r in sorted(webdb.rows("grant_allocations", "fy=?", (fy,)),
-                    key=lambda r: r.get("measure") != "Committed"):
-        code = (r.get("grant_code") or "").strip().upper()
-        if code and code not in meta:
-            meta[code] = {k: r.get(k, "") for k in
-                          ("donor_code", "fc_nfc", "grant_name", "commitment_status", "carry_forward")}
-    return meta
 
 
 def fetch_allocations(fy: str) -> tuple[list[dict], str]:
@@ -686,13 +566,13 @@ def fetch_allocations(fy: str) -> tuple[list[dict], str]:
         notes.append(note)
     if not any((r.get("dli") or "").strip() for rows in views.values() for r in rows):
         return [], "payload rejected (no DLI on any row — the budget app dropped the column?)"
-    rows = derive_allocations(views, _committed_meta(fy))
+    rows = derive_allocations(views)
     return rows, "; ".join(notes)
 
 
 def refresh_allocations_live(fy: str) -> tuple[int, str, str]:
     """Rewrite the two Allocated measures in grant_allocations from the live API, leaving
-    the Committed rows (the hand export's) untouched. Returns (rows written, source, note);
+    the Committed rows (the connector pull's) untouched. Returns (rows written, source, note);
     a failed pull writes nothing. api-only by design — there is no dump of these views."""
     rows, note = fetch_allocations(fy)
     if not rows:
@@ -703,120 +583,6 @@ def refresh_allocations_live(fy: str) -> tuple[int, str, str]:
     print(f"[budget_api] grant allocations (Allocated x2) refreshed from the API: {n} rows "
           f"({note})", flush=True)
     return n, "api", note
-
-
-def _pickup_key(fy: str) -> str:
-    return f"alloc_export_md5_{fy}"
-
-
-def pickup_allocations(fy: str, path: str | None = None) -> tuple[str, str]:
-    """Load a NEW Committed export dropped beside the DB — the VM cron pickup's job (4x a day).
-
-    Stopgap until the budget app serves Committed over its API. The maintainer's Mac downloads the
-    export each morning and copies it to ALLOC_CSV_PATH; it runs no database write. This
-    picks the file up through reviewed code, so the load step is the same `refresh_allocations`
-    a human runs with `--allocations`.
-
-    Cheap when idle: the file's md5 is compared with the last one loaded (app_config), so an
-    unchanged file costs one hash and writes nothing. A changed file is validated by the same
-    reader as `--allocations` and, if unusable, REFUSED loudly with nothing written and the md5
-    NOT recorded, so the next tick tries again once a good file lands. After a load the two
-    Allocated measures are re-derived from the API, so the table goes back to 'mixed'.
-
-    Returns (status, note), status one of: 'missing', 'unchanged', 'loaded', 'refused'."""
-    import hashlib
-    p = path or ALLOC_CSV_PATH
-    try:
-        with open(p, "rb") as f:
-            digest = hashlib.md5(f.read()).hexdigest()
-    except FileNotFoundError:
-        return "missing", f"no export at {p}"
-    if webdb.config_get(_pickup_key(fy)) == digest:
-        return "unchanged", f"{os.path.basename(p)} already loaded (md5 {digest[:8]})"
-    n, note = refresh_allocations(fy, path=p)
-    if not n:
-        print(f"[budget_api] ERROR: Committed export REFUSED, previous allocations kept — "
-              f"{note}", flush=True)
-        return "refused", note
-    live_n, _src, live_note = refresh_allocations_live(fy)
-    webdb.config_set(_pickup_key(fy), digest)
-    return "loaded", (f"{n} rows from {os.path.basename(p)} (md5 {digest[:8]}); "
-                      f"Allocated re-derived: {live_n} rows ({live_note})")
-
-
-def grant_allocations(fy: str, grant_code: str, crm_funds: float | None = None) -> dict:
-    """One grant's line-item budget for the grant page: a row per line item carrying all
-    three measures, plus the grant-level metadata and totals the card needs.
-
-    `crm_funds` is the grant's funds available in the CRM (server._funds_available). Passing
-    it turns on the `committed_excess` call-out below — rule 4 of the CRM/budget contract:
-    where the two sides disagree, the CRM says so rather than quietly picking one.
-
-    Keyed on grant_code because that is what the export carries (grants.grant_id is the
-    CRM's own key and the budget app never sees it) — the same join budget_lines uses.
-    Comparison is case-insensitive on a trimmed code, like grant_guards.key."""
-    code = (grant_code or "").strip().upper()
-    if not code:
-        return {"grant_code": "", "lines": [], "totals": {}, "source": "", "updated_at": "",
-                "sources": {}, "crm_funds": crm_funds or 0.0, "committed_excess": 0.0}
-    rows = [r for r in webdb.rows("grant_allocations", "fy=?", (fy,))
-            if (r.get("grant_code") or "").strip().upper() == code]
-    lines: dict[str, dict] = {}
-    # Provenance PER MEASURE: since 2026-09-15 the two Allocated measures come from the API
-    # nightly while Committed is still the hand export, so one source/date for the card
-    # would misdate one or the other.
-    sources: dict[str, dict] = {}
-    for r in rows:
-        li = (r.get("line_item") or "").strip()
-        mname = (r.get("measure") or "").strip()
-        sp = sources.setdefault(mname, {"source": "", "updated_at": ""})
-        sp["source"] = sp["source"] or (r.get("source") or "")
-        sp["updated_at"] = max(sp["updated_at"], r.get("updated_at") or "")
-        e = lines.setdefault(li, {"line_item": li, "measures": {}})
-        e["measures"][mname] = {
-            "annual": float(r.get("annual_inr") or 0),
-            "months_total": float(r.get("months_total_inr") or 0),
-            "months": [float(r.get(c) or 0) for c in webdb.ALLOC_MONTH_COLS],
-        }
-    totals = {m: round(sum(l["measures"].get(m, {}).get("annual", 0.0)
-                           for l in lines.values()), 2) for m in ALLOC_MEASURES}
-    # Header fields: prefer a Committed row (the export carries grant_name etc.; derived
-    # rows only carry what the API has plus what _committed_meta copied over).
-    first = next((r for r in rows if r.get("measure") == "Committed"), rows[0] if rows else {})
-    return {
-        "grant_code": (first.get("grant_code") or grant_code or "").strip(),
-        "grant_name": first.get("grant_name", ""),
-        "donor": first.get("donor", ""),
-        "donor_code": first.get("donor_code", ""),
-        "fc_nfc": first.get("fc_nfc", ""),
-        "commitment_status": first.get("commitment_status", ""),
-        "carry_forward": first.get("carry_forward", ""),
-        "measures": list(ALLOC_MEASURES),
-        # Committed money with no month against it: the export's Annual exceeds its
-        # Months Total on 57 of 342 committed lines (Rs 41.0M on the 2026-27 export), which
-        # is real unspread commitment, not a rounding artefact.
-        "unspread": round(sum(l["measures"].get("Committed", {}).get("annual", 0.0)
-                              - l["measures"].get("Committed", {}).get("months_total", 0.0)
-                              for l in lines.values()), 2),
-        "lines": sorted(lines.values(), key=lambda l: -(l["measures"]
-                        .get("Committed", {}).get("annual", 0.0))),
-        "totals": totals,
-        "source": first.get("source", ""),
-        "updated_at": first.get("updated_at", ""),
-        "sources": sources,
-        "crm_funds": round(crm_funds, 2) if crm_funds is not None else None,
-        # Committed money the CRM has no funds behind. The CRM owns what a donor promised
-        # (rule 4), so an excess is the BUDGET APP's to fix, and it is almost always a
-        # DUPLICATED line rather than a real over-commitment: measured 16 Sep, one grant held
-        # a ₹1.2 cr lump AND its own five-line breakdown of the same ₹1.2 cr (2×),
-        # another carried "Curriculum, Comtent and Assessments" beside "…Content…"
-        # (₹7.5 L), and a third had "Product" beside "Product (Per Student)" and
-        # "Travel & Training" beside "…(Per Employee)" (₹5.85 L). Each excess equalled the
-        # duplicate exactly. Tolerance of ₹1 keeps float noise out.
-        "committed_excess": (round(totals.get("Committed", 0.0) - crm_funds, 2)
-                             if crm_funds is not None
-                             and totals.get("Committed", 0.0) - crm_funds > 1 else 0.0),
-    }
 
 
 def stored_source(table: str, fy: str) -> str:
@@ -849,31 +615,24 @@ def _boot_reload(table: str, fy: str, ingest, label: str) -> str:
 
     So: the dump may replace a dump, never a live pull. api rows are left alone and the
     nightly hook (or `post_boot_refresh` below) keeps them current.
-    'mixed' counts as live: grant_allocations is mixed BY DESIGN (Committed from the
-    export, the two Allocated measures from the API), and for the other tables a
-    half-landed refresh is fixed by the post-boot pull, not by the dump.
+    'mixed' counts as live: a half-landed refresh is fixed by the post-boot pull, not by
+    the dump.
     """
     if stored_source(table, fy) in ("api", "mixed"):
         return f"{label} kept (live pull — not downgraded to the dump)"
-    return f"{label} {ingest()} " + ("rows" if table == "grant_allocations" else "lines")
+    return f"{label} {ingest()} lines"
 
 
 def boot_refresh(fy: str) -> str:
-    """Re-read BOTH dumps on startup — the projection (data/sources/, rsynced by deploy.sh)
-    and the grant allocations (beside the live DB, see ALLOC_CSV_PATH) — so an updated dump
-    reaches prod without anyone pressing anything. CSV only, no network: boot must stay offline and fast because
-    deploy.sh health-gates /healthz. Returns a one-line summary for the boot log.
-
-    Skips a table already holding a live pull — see `_boot_reload`. For grant_allocations
-    that means: once the post-boot pull has derived the Allocated measures, the export is
-    re-read only through `--allocations <path>` (a deliberate hand-off), never by boot."""
+    """Re-read the projection dump (data/sources/, rsynced by deploy.sh) on startup, so an
+    updated dump reaches prod without anyone pressing anything. CSV only, no network: boot
+    must stay offline and fast because deploy.sh health-gates /healthz. Returns a one-line
+    summary for the boot log. Skips a table already holding a live pull — see `_boot_reload`.
+    grant_allocations has no dump since 18 Dec 2026 (Committed comes from the connector pull,
+    the Allocated pair from the API), so boot leaves it alone."""
     import server                                   # lazy: server imports this module
-    return ", ".join((
-        _boot_reload("budget_projection", fy,
-                     lambda: server.refresh_budget_projection(fy, prefer="csv"), "projection"),
-        _boot_reload("grant_allocations", fy,
-                     lambda: refresh_allocations(fy)[0], "allocations"),
-    ))
+    return _boot_reload("budget_projection", fy,
+                        lambda: server.refresh_budget_projection(fy, prefer="csv"), "projection")
 
 
 def boot_refresh_cost_centres(fy: str) -> int | str:
@@ -901,7 +660,8 @@ def nightly_refresh() -> dict:
     nothing rather than looking like a refresh. api-only on purpose — re-ingesting an
     unchanged CSV nightly would restamp a stale dump as fresh, which is the confusion
     projection_status exists to end. Feed 3's two Allocated measures are derived from the
-    projection's two views in the same pass; its Committed measure has no endpoint."""
+    projection's two views in the same pass; its Committed measure comes from the daily
+    connector pull (budget_utilisation), not from here."""
     import server                                   # lazy: server imports this module
     out: dict[str, int] = {}
     if not token():
@@ -943,10 +703,9 @@ def feed_status(fy: str) -> dict:
       live_at       the two Allocated measures, rewritten from the API nightly, after every
                     deploy. (No button since 18 Dec 2026.) Whether a grant has a budget at all
                     ("No budget") is answered from these.
-      committed_at  the Committed measure -- what the donor promised per line -- which no
-                    endpoint serves, so it is only as fresh as the last hand export.
-                    "Amount Mismatch" compares CRM funds against THIS, so a refresh cannot
-                    move it; the page says so rather than implying it does.
+      committed_at  the Committed measure -- what the donor promised per line -- loaded from
+                    the daily Budget connector pull (budget_utilisation, since 18 Dec 2026).
+                    Budget mismatch / Under-allocated compare CRM funds against THIS.
     Unreadable counts as empty, same as stored_source: this rides on the dashboard load."""
     live, committed = "", ""
     try:
@@ -1089,19 +848,10 @@ if __name__ == "__main__":
                     help="skip the API, ingest the projection CSV dump")
     ap.add_argument("--cost-centres", action="store_true",
                     help="refresh the annual cost-centre budgets (live, dump as fallback)")
-    ap.add_argument("--allocations", nargs="?", const="", metavar="CSV",
-                    help="ingest a grant-allocations export (grant x line item x measure, "
-                         "monthly). Give it a path to load a NEW export straight from the "
-                         "budget app; omit the path to re-read the dump beside the live DB "
-                         "(budget_exports/ under the DB's directory — /data on the VM).")
     ap.add_argument("--allocations-live", action="store_true",
                     help="re-derive the two Allocated measures of grant_allocations from the "
                          "live projection views (what the nightly hook does); Committed rows "
-                         "are left as the export loaded them")
-    ap.add_argument("--allocations-pickup", action="store_true",
-                    help="load the Committed export beside the live DB IF it changed since "
-                         "the last load (md5), then re-derive Allocated; a no-op otherwise. "
-                         "What the vm/cron pickup task runs (4x a day).")
+                         "are left as the connector pull loaded them")
     ap.add_argument("--reconcile", action="store_true",
                     help="list the grants + donors the budget app is missing (and the "
                          "grant codes it holds that the CRM doesn't)")
@@ -1116,18 +866,10 @@ if __name__ == "__main__":
             a.fy, prefer="csv" if a.csv_only else "api")
         print(f"{n} cost centres, source={source} ({note})")
         sys.exit(0 if n else 1)
-    if a.allocations is not None:
-        n, note = refresh_allocations(a.fy, path=a.allocations or None)
-        print(f"{n} rows ({note})")
-        sys.exit(0 if n else 1)
     if a.allocations_live:
         n, source, note = refresh_allocations_live(a.fy)
         print(f"{n} rows, source={source} ({note})")
         sys.exit(0 if n else 1)
-    if a.allocations_pickup:
-        status, note = pickup_allocations(a.fy)
-        print(f"{status}: {note}")
-        sys.exit(1 if status == "refused" else 0)
     n, source, note = refresh_projection(a.fy, prefer="csv" if a.csv_only else "api")
     print(f"{n} lines, source={source} ({note})")
     sys.exit(0 if n else 1)
