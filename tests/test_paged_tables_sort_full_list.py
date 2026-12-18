@@ -36,6 +36,7 @@ def test_receipts_default_to_most_recent_first():
 
 
 def test_account_donations_draw_every_loaded_row():
-    html = (ROOT / "apps_script" / "Preview.html").read_text()
-    assert "_tops.slice(0,30)" not in html
-    assert "_tops.forEach(function(r){h+=_donRow(r);" in html
+    # The account page lives in modules/account_page.js since 18 Dec 2026.
+    page = (ROOT / "apps_script" / "modules" / "account_page.js").read_text()
+    assert ".slice(0,30).forEach(function(r){givingSec+=_donRow" not in page
+    assert "donations.filter(function(d){return !_isKid(d);}).forEach(function(r){givingSec+=_donRow(r);" in page

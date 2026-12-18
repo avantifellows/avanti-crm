@@ -11,6 +11,7 @@ So the rule is tested directly, and the term builder that consumes it is run for
 from __future__ import annotations
 
 import json
+import pathlib
 import shutil
 import subprocess
 import tempfile
@@ -27,8 +28,12 @@ var gnum=function(v){var n=parseFloat(String(v==null?'':v).replace(/[^0-9.-]/g,'
 """
 
 
-def _run(js: str, *decls: str) -> dict:
-    src = _STUB + preview_js(*decls) + "\n" + js
+# The account page moved to its own module on 18 Dec 2026; _gterm is top-level there.
+_PAGE = (pathlib.Path(__file__).resolve().parent.parent / "apps_script" / "modules" / "account_page.js").read_text()
+
+
+def _run(js: str, *decls: str, page: bool = False) -> dict:
+    src = _STUB + preview_js(*decls) + "\n" + (_PAGE if page else "") + "\n" + js
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(src)
         path = f.name
@@ -65,7 +70,7 @@ def test_a_grants_term_uses_its_own_entitys_label():
         var one={entity:'AF USA', fy26_amount:'50'};
         var none={entity:'AF India'};
         console.log(JSON.stringify({usa:_gterm(usa), ind:_gterm(ind), one:_gterm(one), none:_gterm(none)}));""",
-               "function _yLabel(", "function _gterm(")
+               "function _yLabel(", page=True)
     assert got["usa"] == "CY25–CY26"
     assert got["ind"] == "FY26–FY27"
     assert got["one"] == "CY26", "a single-year grant shows one label, not a range"

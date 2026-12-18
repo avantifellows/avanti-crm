@@ -64,13 +64,12 @@ FIT = (ROOT / "apps_script" / "modules" / "fit_rail.js").read_text()
 
 
 def test_both_detail_rails_fit_the_window():
-    """The account rail is marked data-fit-rail and fitted after render, or its last card
-    (People / Institution) falls off-screen on a short page. (The grant page has no rail now.)"""
+    """Neither detail page has a rail since 18 Dec 2026 (both one column), so neither may call
+    the rail fitter: a leftover data-fit-rail would cap a section's height for no reason."""
     assert "window._fitRails=" in FIT and "window._fitRailsNow=" in FIT
-    start = PREVIEW.index("function _drawDonor(")
-    donor = PREVIEW[start:PREVIEW.index("// ----- Contacts list -----", start)]
-    assert "data-fit-rail" in donor
-    assert donor.rindex("setView(h)") < donor.rindex("_fitRails()")
+    assert "data-fit-rail" not in _render_grant()
+    acct = (ROOT / "apps_script" / "modules" / "account_page.js").read_text()
+    assert "data-fit-rail" not in acct and "_fitRails" not in acct
 
 
 KEEP = (ROOT / "apps_script" / "modules" / "keep_place.js").read_text()

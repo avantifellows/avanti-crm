@@ -19,9 +19,19 @@ them. This is the map.
   `renderDonors`). Individual accounts are created automatically from gifts
   (`ensure_individual_accounts`).
 - Profile: `getDonorFull` → `renderDonor`. It also computes **`needs_grant_record`** (a
-  non-Individual account that received a gift but has no live grant — surfaced as an amber flag on
-  the Asks tab) and **`archived_grants`** (archived grants, hidden behind a "Show archived grants"
+  non-Individual account that received a gift but has no live grant — surfaced as an amber flag in
+  the Asks and grants section) and **`archived_grants`** (archived grants, hidden behind a "Show archived grants"
   toggle so a dead dup / squatted code is findable).
+- **The account page** (`apps_script/modules/account_page.js`, one column since 18 Dec 2026):
+  `renderDonor` fetches `getDonorFull` once, `_drawDonor` draws from the cache. Sections, each a
+  collapsible `_gSec` (`grant_sections.js`) with a jump chip: Issues and tasks (the issues from
+  `_issueBuckets` over `donations.grants` plus `cleanup`, each with its grant; the task card
+  `id="dTasks"`) · Details (the old right rail) · People · Asks and grants (every grant links to
+  its grant page) · Giving · Fundraisers · Reporting · Meetings and events · Comms · Notes ·
+  Summary · Activity. An individual's page puts Giving before Asks. Nothing new is stored: every
+  field saves through the RPC it used before. Old tab names in `window._dTab` jump to their
+  section. Learn: `view-account-detail`. Tests: `tests/test_account_page_render.py` (rendered under
+  node).
 - **No comma in an account name** (`account_names.py`). Contacts link to accounts through a
   comma-separated list of names, so "A, B" reads as two accounts and the account can never show a
   contact (Sample Consumer, 10 Nov 2026). `saveRecord` (create and rename) and `assignContact` refuse it with
@@ -827,8 +837,8 @@ whom that person is the EA of, from `contacts.ea_to_contact_id`). Writes:
   lead is replaced.
 
 Both change-log on the ACCOUNT row as field `people:<role>`. UI:
-`apps_script/modules/account_people.js` (right-rail card `_acctPeopleCard`, Contacts-tab marker
-chips `_acctRoleChips` and Role dropdown `_acctRoleCell`, a green ● for the thank-you list). Learn: `view-account-detail#who-to-talk-to`.
+`apps_script/modules/account_people.js` (the *Who to talk to* card `_acctPeopleCard`, the People table's marker
+chips `_acctRoleChips` and Role dropdown `_acctRoleCell`, a green ● for the thank-you list), all in the account page's People section. Learn: `view-account-detail#people`.
 Drafting rule for Claude: before messaging an organisation, read its `account_people` and
 `reach_notes`; ask only if both are empty.
 
@@ -1158,7 +1168,7 @@ in place — no `renderDash()` — so the Organisations table's expanded rows su
 
 The **grant code** (`SAM-ONL`) renders under the grant name via the shared `_gcodeTag()` —
 on the single-grant Organisations row, on every row of the expanded **All grants** drawer, and on
-the account page's **Asks & Giving** grant table.
+the account page's **Asks and grants** table.
 It is the key the budget MIS joins on, so it is worth reading off the row instead of opening the
 grant. A grouped (multi-grant) row shows "N grants" and leaves the codes to the drawer.
 
@@ -2675,7 +2685,7 @@ whose `fundraisers.contact_id` is one of the account's contacts, with `fundraise
 `fundraisers` (titles) to `listDonors` rows for the Accounts list's "Came via fundraiser" filter, which
 `fundraiser_links.js` injects by wrapping `_renderListView` for `key:'dnr'`. `fundraisers._gift_rows`
 now returns `account_id`, so the Fundraisers page's gift list links each donor to their account.
-Hooks: `renderDonor` calls `_frTabBtn` / `_frTabBody` / `_frCameVia`; `account_gifts.js` `_giftTag`
+Hooks: the account page (`account_page.js`) calls `_frTabBody` (its Fundraisers section) / `_frCameVia`; `account_gifts.js` `_giftTag`
 calls `_frGiftChip`. Learn: `docs/help/fundraiser-donors.md`. Tests: `tests/test_fundraiser_links.py`.
 
 ### Public giving page — Stripe Checkout → donations (`giving.py`, October 2026)

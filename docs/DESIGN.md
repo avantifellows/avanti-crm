@@ -96,7 +96,7 @@ merged in here in U5c).
 the engine's stored list — `_lvDrop(row, match)` flags it `_lvGone` and re-filters, so the
 header total, tab counts and CSV export all follow, and the row doesn't come back on the next
 keystroke. The item is **flagged, never spliced**: `_uid` row handlers are indexes into that
-same list. Detail pages that render from a cached payload (the account page's Tasks tab) have
+same list. Detail pages that render from a cached payload (the account page's task card) have
 to mark their cache too — see `_taskDone`.
 
 **On phones (≤768px):** the engine's `.modern` table doesn't shrink a wide desktop
@@ -211,9 +211,11 @@ add-contact-to-institution — are separate action modals, not form fields.)
 
 ## The detail-page pattern (account · grant)
 
-List pages share the three-area toolbar; **detail pages** share a different
-spine: **header → KPI/stat strip → two columns (working area + sticky context
-rail)**. The account page (`renderDonor`) is the canonical instance.
+List pages share the three-area toolbar; **detail pages** share a different spine. Since
+18 Dec 2026 both are **one column**: **header → sticky jump chips → Issues and tasks → Details →
+the rest**, each part a collapsible section. There is no KPI strip, no tab row and no right rail.
+An action sits in the section it acts on, not in a bar at the top. New detail pages should follow
+this shape.
 
 **The grant page is one column (18 Dec 2026)** (`renderGrant`, `apps_script/modules/grant_page.js`):
 header (breadcrumb *← Back | Account: <name> › this grant*, the name inline-editable, a meta line
@@ -224,78 +226,64 @@ two groups to a row on a wide screen; this was the right rail) → Funds · Budg
 There is no stat strip and no rail. An action sits in the section it acts on (Start renewal and Not
 renewing in Renewal), not in a bar at the top.
 
-It has no tabs, so it navigates with `apps_script/modules/grant_sections.js`: each section is
+**The account page is one column too (18 Dec 2026)** (`renderDonor` / `_drawDonor`,
+`apps_script/modules/account_page.js`): header (name, stage and engagement chips, a meta line
+with type · funder type · FR POC · location · last contact, and **one summary line of links**,
+*Given · live grants and FY27 available · open ask · next task*, that replaced the five KPI tiles;
+Drive / Merge / Unarchive beside the name) → jump chips → **Issues and tasks** (each issue on one
+line with its grant linked and *Fix on the grant →*, cleanup to-dos as issues, then the task card
+`id="dTasks"`) → **Details** (Status · Ownership · Profile · Cultivation; this was the rail) →
+**People** (the contacts table with the Role dropdown, + Contact and Assign existing, then the
+*Who to talk to* card) → **Asks and grants** (+ Add ask; every row links to its grant and has an
+**Open grant →** button) → **Giving** (Giving page ↗, donations, workplace matches) → Fundraisers ·
+Reporting · Meetings and events · Comms · Notes → **Summary** and **Activity**, collapsed. An
+individual's page puts Giving before Asks and drops People, Reporting and Comms when empty.
+
+Neither has tabs, so both navigate with `apps_script/modules/grant_sections.js`: each section is
 wrapped in `_gSec(key, title, html, {count, closed, hint})`, a sticky strip of **jump chips**
 (`_gSecStrip`) sits under the header, and clicking a section's title collapses it to a one-line
-bar. Collapse state is per person, per section key, in `localStorage` (`crm.gsec.<key>`); long
-read-only sections (line items, projection, AI read) default to collapsed.
+bar. The page's sections sit in `<div id="gMain">`, which `_gSecInit()` (called after `setView`)
+watches for title clicks. Collapse state is per person, per section key, in `localStorage`
+(`crm.gsec.<key>`); long read-only sections (line items, projection, AI read, the account's
+Summary and Activity) default to collapsed. The account page's keys start with `a` (`atasks`,
+`anotes`…) so folding Notes on a grant does not fold it on an account. `_gSec` registers a chip
+when it is called, so call the sections in page order.
 
-**Rails that fit the window (the account page).** Mark a sticky rail `data-fit-rail` and call
-`_fitRails()` after `setView` (`apps_script/modules/fit_rail.js`). At `lg` it gets its own scroll and
-a max-height of "window height − where the rail starts on screen", recomputed on scroll, resize
-and layout size changes, so the last rail card is reachable at the top of the page, on a short tab,
-and on a page too short to scroll. Rails stick under the app header (`--rail-hdr`).
+- **Inline edit on the view, not a form.** Both pages edit their fields in place
+  (`setInlineField`, whitelisted in `_INLINE_EDIT`; the account's type, giving vehicle and
+  cultivation fields through their own RPCs). The Grants form is create-only; the account's
+  **All fields…** link opens its full form for the name and the rarer fields.
+- **A fact lives in one place.** The engagement score is in Details, not repeated in a section.
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│ ← back · NAME + heat badge · meta (type · POC · location · FC) │  header
-│ [action buttons, wrap inline — no "More ▾"]                    │
-├───────────────────────────────────────┬──────────────────────┤
-│ [KPI tile][KPI tile][KPI tile]…        │                      │  KPI strip (clickable → tab)
-│ ───────────────────────────────────────┤   STICKY RAIL        │
-│ [Overview][Tasks][Grants]… ← tabs       │   Details            │
-│                                         │   Engagement         │  ← context, scrolls with page
-│   active tab body                       │   Institution        │
-└───────────────────────────────────────┴──────────────────────┘
-```
+### The client-side engine (no refetch on redraw)
 
-- **KPI strip** surfaces money/status above the fold: each tile is **clickable**
-  and routes to the tab that explains it (Lifetime giving / Last gift / Live
-  grants → Giving; Open ask → Overview; Next action → Tasks). The one needing
-  action (Next action) gets the amber accent; the rest are neutral.
-- **Tabbed working area** (left) holds the deep content; **sticky rail** (right)
-  holds at-a-glance context. A fact lives in **one** place — engagement is in the
-  rail only, never duplicated in a tab.
-- **Rail order = Details → Engagement → Institution.** Details pins the
-  clickable cost-centre chips on top, then a **Cultivation** stage setter
-  (`_stageSelect` → Prospect/On hold/Nurture, sets `accounts.stage`), owner,
-  location, compliance, last contact. The header also shows the **derived stage
-  chip** (`_stageChip(derived_stage)`) next to the engagement badge.
-- **Inline edit on the view, not a form.** The grant page edits every field inline
-  (`setInlineField`, whitelisted in `_INLINE_EDIT["grant"]`); the Grants form is
-  create-only. `rejection_reason` shows inline in the rail Stage section only when
-  status = Rejected.
-
-### The client-side tab engine (no refetch on tab switch)
-
-Detail pages fetch once and re-render tabs from the cached payload — switching
-tabs must not re-hit the server.
+The account page fetches once and redraws from the cached payload.
 
 | Symbol | Role |
 |---|---|
 | `renderDonor(aid)` | the route entry: `run('getDonorFull',…)` → cache → draw |
 | `window._dP` | the cached payload (`._aid` stamps which account it's for) |
-| `window._dTab` | the active tab key (persists across `_drawDonor`, resets to `'overview'` on a new `_aid`) |
-| `_drawDonor()` | builds the whole page from `_dP` + `_dTab` and calls `setView` — **no fetch** |
-| `_dTabSet(t)` | `window._dTab=t; _drawDonor()` — the only thing a tab click or KPI tile does |
+| `_drawDonor()` | builds the whole page from `_dP` and calls `setView` — **no fetch** |
+| `window._dTab` | a one-shot deep link: an old tab name (`'comms'`, `'giving'`, `'activity'`…) set before the route; the next draw jumps to that section (`_A_TAB`) and clears it |
+| `_dTabSet(t)` | kept for old callers: jumps to the section for tab `t` |
 
-So a tab click / KPI click is pure client state: set `_dTab`, redraw from cache.
-Deep-link into a tab by setting a flag before the route (e.g.
-`window._scrollToActivity` → opens the Activity tab on load).
+A ✓ Done in the task card (`id="dTasks"`) or an Assign redraws from the cache and keeps the
+scroll position.
 
 ### Detail-page builders
 
 | Helper | Purpose |
 |---|---|
-| `kpi(label, big, sub, onc, accent)` | one KPI tile (`onc` = onclick, usually `_dTabSet(...)`; `accent` = amber action tile) |
-| `tb(k, label, count)` | one tab button (teal text + 2px teal underline when active; optional count) |
-| `_inlineText` · `_inlineSel` · `_inlineDate` · `_inlineArea` | inline editors → `setInlineField` (free text · dropdown · native date · markdown textarea) |
-| `_stageChip(s)` · `_stageSelect(aid, stored)` | derived funnel-position chip · cultivation-stage setter (saveProspect/deleteProspect) |
+| `_gSec` · `_gSecStrip` · `_gSecInit` · `_gSecJump` | sections, the chip strip, wiring after `setView`, jump to a section |
+| `_aHead(title, sub, buttons)` | an account section's heading (the collapse handle) with its buttons on the right |
+| `_inlineText` · `_inlineSel` · `_inlineSelKV` · `_inlineDate` · `_inlineArea` · `_inlineGeo` | inline editors → `setInlineField` (free text · dropdown · value/label dropdown · native date · markdown textarea · location) |
+| `_stageChip(s)` · `_stageSelect(aid, …)` | derived funnel-position chip · its setter (auto once there is an ask) |
 
-Long sub-cards (Tasks, Activity) are `<details class="card ring-soft">` with an
-`open` param so a tab can force them expanded while they stay collapsible
-elsewhere — keep the `event.stopPropagation()` on any button inside a
-`<summary>` so the click doesn't toggle the card.
+Long sub-cards inside a section are `<details class="card ring-soft">` — keep the
+`event.stopPropagation()` on any button inside a `<summary>` so the click doesn't toggle the card.
+
+`apps_script/modules/fit_rail.js` (`data-fit-rail`, `_fitRails()`) fitted the old sticky rails to
+the window. Neither detail page has a rail since 18 Dec 2026.
 
 Same palette rules as everywhere: **teal-700** accent, **zinc** neutrals,
 `.card.ring-soft` surfaces, no new colors (the amber action tile reuses the

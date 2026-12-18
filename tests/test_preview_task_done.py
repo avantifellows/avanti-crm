@@ -109,5 +109,6 @@ def test_done_marks_the_cached_payload_and_the_engine_skips_gone_rows():
     # the card reads the same open-flag, or a done task returns on the next redraw
     j = html.find("function _tasksCard(")
     assert j > 0 and "filter(_taskIsOpen)" in html[j:j + 900]
-    assert "_tasksCard(p.todos,a.account_name,true,'dTasks')" in html, \
+    acct = (PREVIEW.parent / "modules" / "account_page.js").read_text()
+    assert "_tasksCard(p.todos,a.account_name,true,'dTasks')" in acct, \
         "the account page's card must be identifiable to _taskDone"

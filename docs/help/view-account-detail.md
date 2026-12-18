@@ -1,159 +1,164 @@
 # The account page
 
-Everything about one funder, in tabs. Open it by clicking any account in a list, from the top
-search, or from a grant/deposit that links to it.
+Everything about one funder, on one page that reads from top to bottom. Open it by clicking any
+account in a list, from the top search, or from a grant or deposit that links to it.
 
-![An account detail page](img/account-detail.png)
+Since 18 December 2026 the page is a single column, like the [grant page](page:view-grant-detail).
+What is wrong and what is owed comes first, then the account's details, then everything else.
+There are no tabs and no right-hand column. Each button sits in the section it acts on.
 
 ## The header
 
-The funder's name with its **derived stage chip** (Committed / Pipeline / Cultivation / Lapsed /
-Contact — worked out from the asks, not set by hand), the owner, and quick actions. A
-**Contact**-stage account shows **+ Mark for outreach** to start a chase.
+- **The name** with its **derived stage chip** (Committed / Pipeline / Cultivation / Lapsed /
+  Contact, worked out from the asks, not set by hand) and its engagement score.
+- **One line about the account**: its type, the funder type, the FR POC, the location and the
+  last contact.
+- **One line of numbers**, each a link to its section: what the funder has **given**, its **live
+  grants** and what they have available in FY27, the biggest **open ask** (or **+ Add an ask** if
+  there is none), and the **next task** with its due date.
+- **📁 Drive**, **Merge…** (irreversible, so it is quiet) and, on an archived account,
+  **Unarchive**.
 
-The **Type** next to the POC (Corporate / Foundation / Individual / Other) is an **editable
-dropdown** — pick a value and it saves immediately. Type drives receipt classification: a
-**Foundation** account's direct gifts get the [confirmation letter](page:receipts) instead of a
-tax receipt. (Editors only; read-only users see it as text.)
+Under the header, a row of **section links** stays at the top of the screen as you scroll. Click
+one to jump to that section. Click a section's title to fold it to one line, and click the bar to
+open it again. The page remembers what you folded, on this computer. **Expand all** and
+**Collapse all** are at the end of the row.
 
-Beside it sits the **funder type** — **CSR / Corporate / Foundation / Individual / Award** — which is *not*
-the same field. It is the **grant type**, rolled up from this account's grants, and it is what the
-[Giving](page:view-giving) page and the [Accounts](page:view-accounts) list column on: the account
-type is what the funder **is**, the funder type is what the **money** is (a Corporate account's
-grant reads Corporate until finance confirms it as CSR). It's read-only here — set it on the grant, under *Stage* on the
-[grant page](page:view-grant-detail) — and a grant created without one inherits it from the account
-type. **Mixed** means this account's grants carry different types, which is why Giving lists it
-once per type.
+## Issues and tasks
 
-## Issues and needs
+The first section is what needs doing.
 
-The **Overview** opens with an **Issues and needs** card, so you see what is wrong and what is
-owed without hunting for a tab:
+- **Issues**: one line each, red first. They come from the account's grants: documents missing,
+  reports overdue, a Budget-app problem, a report due soon, and a grant missing detail it needs
+  (a code, its dates, a cost centre). Each line names its grant: click the name, or **Fix on the
+  grant →**, to open the grant where it is fixed. A concern read from the donor's email or
+  Discord belongs to the whole account, and says so. These are the same issues the three counts
+  on [Giving](page:view-giving) add up, so the totals agree.
+- **Tasks**: the account's open tasks and follow-ups, with **+ Task**. **✓ Done** clears one
+  and updates the task count in the section link and the *Next* line in the header.
 
-- **Issues**: three counts across the account's grants: **documents missing**, **reports
-  overdue** and **other issues** (a Budget-app problem, a report due soon, a concern from the
-  donor's channel). Click a count to list those issues, each with its grant and the reason; click
-  the grant to open it. A concern or an account-level report counts once, not once per grant.
-- **Open needs**: the account's tasks and follow-ups, one line each. **To do** (the team's own,
-  and meeting outcomes to log) comes first; **Suggested from email and Discord (AI)** after it.
-  An overdue one says so in red. Click a line for the evidence, **Open** and **✓ Done**; a Done
-  updates the Tasks tab count and the Next action tile too. Asks due months away are left out;
-  the Tasks tab lists everything.
+The *N needs* count on [Giving](page:view-giving) opens this page.
 
-The *N needs* count on [Giving](page:view-giving) opens this page, on this card.
+## Details
 
-## Where things stand
+What used to be the right-hand column, as label and value rows. Every field saves as soon as you
+change it. **All fields…** opens the full account form (the name, website and everything else).
 
-At the top of the **Overview**, the **Where things stand** card is the account's AI summary
-(marked **AI**): the state of the relationship, the **open items** carried from night to night,
-next moves, the dates coming up, sensitivities and how we know the funder. Each line cites the
-messages, notes or gifts behind it, and **✓ resolved** on an item beats the AI. If the funder has
-a live concern, it shows at the top of the card and on [Giving](page:view-giving). See
-[AI summaries](page:ai-summaries) for how it is written and how to correct it.
+- **Status**: the **stage** (derived; it says *auto*, and on a Contact-stage account it offers
+  **+ Mark for outreach**), the **priority** (H / M / L) and its **reason**, the **engagement**
+  score (click *why* for what it is made of) and the last contact.
+- **Ownership**: the **FR POC** and the **Board POC**.
+- **Profile**:
+  - **Type** (Corporate / Foundation / Individual / Other). It decides receipts: a
+    **Foundation** account's direct gifts get the [confirmation letter](page:receipts) instead
+    of a tax receipt.
+  - **Giving vehicle**, on an organisation (see [Giving vehicles](page:giving-vehicles)).
+  - **Funder type** (CSR / Corporate / Foundation / Individual / Award). It is *not* the same
+    field as Type: it is the **grant type**, rolled up from this account's grants, and it is
+    what [Giving](page:view-giving) and the [Accounts](page:view-accounts) list group on. The
+    account type is what the funder **is**; the funder type is what the **money** is (a Corporate
+    account's grant reads Corporate until finance confirms it as CSR). Set it on the grant.
+    **Mixed** means the grants carry different types.
+  - **Location**.
+  - **FC / NFC**, read from the grants: each grant sets its own, and the account shows
+    **FC + NFC** when they differ.
+  - **Institution**: the parent institution, with **Change** and **Remove**, or **Map…**.
+  - **Cost centres funded**, read from the grants.
+- **Cultivation**: **Introduced by** (who brought us to them) and **Funder interests** (what
+  they fund: geography, theme, grade, ticket size). Each saves when you leave the box. The
+  [Giving](page:view-giving) Cultivation tile shows them on every ask.
 
-(Until December 2026 an older **status brief** sat here. The summary replaced it, along with
-the dossier and the old profile text.)
+## People
 
-## Who to talk to
+The people at this funder, and who to talk to.
 
-The first card in the right-hand column answers "who do I message at this funder, and how?", so
-nobody has to ask the CRM owner again before a thank-you round or an update.
-
-- **Tagged people.** **+ Tag a person** picks one of the account's contacts and tags what they do
-  in the decision:
+- **The contacts table**: each person, their job title, their **Role here** (a dropdown: pick
+  one to set it, **—** to clear it), email and engagement. **Assign existing** opens a search
+  box straight away: it lists contacts with no account first, and narrows as you type name,
+  organisation, email or another account they sit on. Click one and they join the table without
+  the page reloading. A contact can sit on several accounts, so assigning never takes them off
+  another one. **+ Contact** creates a new person. **Unassign** takes someone off this account.
+  On a family foundation or DAF, a ☆ beside a name marks the person behind the vehicle.
+- **Who to talk to**, under the table, answers "who do I message at this funder, and how?", so
+  nobody has to ask the CRM owner before a thank-you round or an update. **+ Tag a person** tags
+  what someone does in the decision:
   - **Decision maker**: approves or renews the money, and signs.
   - **Executive sponsor**: a senior leader whose backing matters, even if they don't run the grant.
   - **Champion**: an inside advocate, such as Acme Capital's deal team.
   - **Programme / CSR**: day-to-day contact for reporting and visits.
-  - **EA**: an executive assistant, the way in to someone (the EA at a donor's office). Whose EA they are is set on their contact page (**EA to**), and shows under their name here. See [EA to](page:ea-to).
+  - **EA**: an executive assistant, the way in to someone. Whose EA they are is set on their
+    contact page (**EA to**). See [EA to](page:ea-to).
   - **Finance / compliance**: receipts, utilisation certificates, FCRA paperwork.
 
-  Two markers sit on top of the roles:
-  - **Grant Lead**: the one person you go to first. An account has at most one, so tagging a new lead
-    moves it.
-  - **Cultivate as Individual Donor**: someone at the funder to cultivate as an individual donor.
-
-  A person can carry several tags (a decision maker who is also the lead), and each tag can
-  carry a one-line note ("book his time through her"). ✎ edits the note and × removes the tag.
-  On the **Contacts** tab, **Title** is the person's job title and **Role** is a dropdown of the six
-  roles: pick one to set it, or **—** to clear it. Picking a new role replaces the old one and keeps
-  its note. Grant Lead and Cultivate as Individual Donor show as small chips beside the name; set them with
-  **+ Tag a person**.
-- **The thank-you list.** A green ● marks everyone a thank-you or festival message goes to:
+  Two markers sit on top of the roles, as chips beside the name: **Grant Lead** (the one person
+  you go to first; an account has one, so tagging a new lead moves it) and **Cultivate as
+  Individual Donor**. Each tag can carry a one-line note ("book his time through her"): ✎ edits
+  it and × removes the tag. A green ● marks everyone a thank-you or festival message goes to:
   decision makers, executive sponsors, champions and programme / CSR contacts. Finance /
   compliance contacts are never on it, and an EA is messaged only when they are the only way to
   reach the person behind them.
-- **How to reach them.** Free text for anything that is not a tag: "Citadel's gift came through
-  Charlotte; Gustaf is the relationship." Click it to edit.
+- **How to reach them**: free text for anything that is not a tag ("the gift came through the
+  EA; the CFO is the relationship"). Click it to edit.
 
 Claude reads all of this through the connector before drafting a message to an organisation. You
-can also set it from chat: "these seven are Acme Capital's champions", "Leela Kohli is Sample Finance's
-decision maker and lead". Claude shows the change first and makes it when you confirm. Every
-change is in the account's history.
+can also set it from chat ("these seven are Acme Capital's champions"). Claude shows the change
+first and makes it when you confirm. Every change is in the account's history.
 
-## Cultivation
+## Asks and grants
 
-Below **Who to talk to**, the **Cultivation** card holds four things about how much we want this
-funder, which the Giving page's Cultivation tile shows on every ask:
+Every grant and target gift on the account, with **+ Add ask** (a grant, or an individual gift
+to AF India or AF USA). Each grant row shows its code, entity and issue counts, its status, term,
+total and what it has available in FY27 (budgeted plus carry forward). **Click the grant's name,
+or Open grant →, to open its [grant page](page:view-grant-detail)**: that is where its stage,
+money, documents and reporting are edited.
 
-- **Priority**, H / M / L, and a **reason** picked from a list: *Size of potential gift*, *Strong
-  fit*, *Warm intro*, *Timing*, *Low fit*, *Unresponsive*, *Small ticket*.
-- **Introduced by**: who brought us to them, a board member, a donor or a team member.
-- **Funder interests**: what they fund, in your own words (geography, theme, grade, ticket size).
+If the funder **received a gift but has no grant record** (a DAF gift that rolled up on Giving,
+say), an amber note asks you to add one. **Show archived grants** at the bottom lists the
+archived ones (dead duplicates, closed-out grants), each opening its grant.
 
-Each saves when you leave the box. The next step and its owner are not typed here: they are the
-account's open tasks.
+## Giving
 
-## The tabs
+What has come in. **Given till date** and the last gift (for an AF India donor, the committed
+grants: we count granted as given, in ₹), then the **Donations** table. A gift not in the bank
+yet carries an amber **on its way** tag and sits outside the total; an employer match sits under
+the gift it matched. A gift with a filed receipt has a **Receipt ↗** link (**80G ↗** for an AF
+India 80G receipt) in the last column: it opens the PDF through the CRM, so you don't need access
+to the Finance drive. An AF India row marked **Year total (audited accounts)** is a donor's total
+for one fiscal year from AF India's audited accounts, which is how giving before FY27 got into the
+CRM. **Workplace matches** (folded) lists matches this organisation paid for its employees: soft
+credit, not counted in its own giving.
 
-- **Overview** — the **Issues and needs** card (above), the KB summary (what the team knows about this funder), any **pinned note**, and
-  — if grant records are thin — a **🧹 Cleanup to-dos** card listing what's missing, each linking
-  to the grant to fix. (The KB is never locked; cleanup is just a nudge.)
-- **Asks & Giving** — the grants and target gifts (the asks) plus actual donations received. A gift not in the bank yet carries an amber **on its way** tag and sits outside the lifetime total (shown next to it as "$X on its way"); an employer match sits under the gift it matched. A gift with a filed receipt has a **Receipt ↗** link (**80G ↗** for an AF India 80G receipt) in the Donations table's last column: it opens the PDF in a new tab, through the CRM, so you don't need access to the Finance drive. An AF India row marked **Year total (audited accounts)** is not a single payment: it is that donor's total for one fiscal year (dated 31 March) from AF India's audited accounts, which is how giving before FY27 got into the CRM. This
-  is where you add an ask or move its stage. If the funder **received a gift but has no grant
-  record** (e.g. a DAF gift that rolled up on Giving), an **amber flag** here nudges you to
-  **+ Add grant** so it's tracked. A **Show archived grants** toggle at the bottom reveals archived
-  grants (dead duplicates / closed-out) — useful for finding a lost dup or a grant code held by an
-  old record.
-- **Reporting** — a **read-only roll-up** of every reporting deadline across this funder's grants,
-  each linking to its grant. Editing happens **on the grant** ([grant page](page:view-grant-detail)).
-- **Events** — meetings and visits (inherited from the contacts).
-- **Comms** — AI-detected **comms opportunities** for this funder (visits, fireside chats, events,
-  student-success stories) with suggested posts; confirm / dismiss / add your own. See
-  [Comms engagement](page:view-comms-engagement).
-- **Contacts** — the people attached to this account, each with their [tags](#who-to-talk-to) (lead, decision maker, champion…). **Assign existing** (or **Assign** in the
-  header) opens a search box straight away: it lists contacts with no account first, and narrows as
-  you type name, organisation, email or another account they sit on. People already on this account
-  are left out, and the first 60 matches show, with a count of the rest. Click one and it joins the
-  card without the page reloading. A contact can sit on several accounts, so assigning never takes
-  them off another one. **+ Contact** creates a new person instead.
+**Giving page ↗** opens the donor's public [giving page](page:donor-giving-page): a no-login link
+with their AF USA and AF India gifts and receipt downloads.
 
-- **Activity** — the email/Discord feed the nightly job builds, plus a **Meetings** section:
-  scheduled meetings and **calendar-pulled** ones across this funder's grants. Mark a meeting
-  held/missed, **edit** it, **dismiss** a wrongly-matched one (stays hidden through the nightly
-  calendar re-pull), or **+ Meeting** (pick the grant).
+## The rest of the page
 
-## Common actions
+- **Fundraisers**: only when the account gave through, organised or matched a fundraiser page.
+  See [Fundraisers](page:fundraisers).
+- **Reporting**: a read-only roll-up of every reporting deadline across the funder's grants, each
+  linking to its grant, where it is edited. See [Reporting](page:reporting).
+- **Meetings and events**: scheduled and calendar-pulled meetings across the funder's grants, with
+  **+ Meeting**: mark one held or missed, edit it, or dismiss a wrongly matched one. Then the
+  events its contacts were invited to or attended.
+- **Comms**: the comms plan for this funder and its deliverables (visits, fireside chats, student
+  stories), with suggested posts. See [Comms engagement](page:view-comms-engagement).
+- **Notes**: the team's notes. A **pinned note** steers what the KB emphasises.
+- **Summary** (folded): the account's AI summary, **Where things stand**: the relationship, the
+  open items carried from night to night, next moves, dates, sensitivities. Each line cites the
+  messages, notes or gifts behind it, and **✓ resolved** on an item beats the AI. Under it, the KB
+  summary and **Open KB**. See [AI summaries](page:ai-summaries) and [the KB](page:view-kb).
+- **Activity** (folded): the email and Discord feed the nightly job builds.
 
-- **Mark for outreach** — start a chase (creates a blank Qualified-lead ask). See
-  [how](page:how-mark-outreach).
-- **Edit inline** — hover a field, click, change. No form. See
-  [edit inline](page:how-inline-edit).
-- **Open KB** — the donor knowledge base (deeper context and the source documents). See
-  [the KB](page:view-kb).
-- **Pin a note** — pins steer what the KB emphasises.
-- **🔗 Giving page** — open the donor's public [giving page](page:donor-giving-page) (a no-login
-  link showing their giving + receipt downloads). Works for AF USA and AF India donors.
-- **Ask the assistant** — the **💬** button (bottom-right) answers questions about this account from
-  its KB. See [the assistant](page:assistant).
+On an individual donor's page, **Giving** comes before **Asks**, and sections that are empty for
+one person (People, Reporting, Comms) are left out.
 
 ## Watch out
 
 - The stage chip says **auto** because it's derived. To change it, change the ask.
-- If giving looks low, a bank deposit may be untagged — check
+- If giving looks low, a bank deposit may be untagged: check
   [Bank Recon](page:view-bank-recon).
 
 ## Related
 
 - [The grant page](page:view-grant-detail) · [The donor KB](page:view-kb) ·
-  [The pipeline & funnel](page:pipeline)
+  [The pipeline & funnel](page:pipeline) · [Edit inline](page:how-inline-edit)
