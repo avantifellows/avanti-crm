@@ -1095,8 +1095,8 @@ rows on screen and the filename carries the tab (`AF India FY27 committed grants
 does **not** re-derive the three tiles: `_grant_phase` has no bucket for Cultivation or for an
 ended grant, both of which the tiles place, so a server-side re-split would be a second definition
 free to drift. With `grant_ids` omitted or empty the RPC still returns the whole entity+period
-view, which is what a caller with no tab means. Organisations in the "gave — no grant record"
-table have no grant, so they are not in the file.
+view, which is what a caller with no tab means. Organisations that gave with no grant record
+have no grant, so they are not in the file.
 
 **Column naming.** `giving_export.export_labels` names **every** money column, because the raw
 keys header-ise to "Fy27 Amount" / "Fy27 Carry" and — beside a Funds available column and the old
@@ -1209,7 +1209,7 @@ an **FC/NFC** column. Rows are grouped by **account AND funder type** (`_grpByAc
 showing an unreadable summary cell — the amount on each row sums only that type's grants.
 Because a row is no longer one-per-account, the tab counts run through `_nAccts()`, which
 counts **distinct accounts**, so "N organisations" stays true. The
-"gave — no grant record" table carries the same column, taken from the account type alone
+"gave — no grant record" rows carry the same column, taken from the account type alone
 (those accounts hold no grant). `exportGivingView` puts the same effective value in the CSV.
 The
 filter pills slice on **every grant parameter** — FR POC, Ops POC, status, **account type**
@@ -1320,7 +1320,8 @@ otherwise. The current-year amount follows the books: AF USA on the **calendar**
 See [help/view-agreements.md](help/view-agreements.md).
 
 ### Giving page view (`apps_script/modules/giving_view.js`, November 2026 rework)
-The Giving view (`_dashView`, the Attention cell, the ▸ drawer, Individuals) lives in its own module,
+The Giving view (`_dashView`, the ▸ drawer) lives in its own module (the table itself is the
+sheet below since December 2026),
 moved out of `Preview.html` (which may only shrink); `giving_load.js` is still the loader. The rework
 followed `gs://avantifellows-avanti-crm/local-state/repo-scrub-2026-12/docs/GIVING-REVIEW-2026-11.md`. Each Committed row has one **Attention** cell
 (`_attnCell`): worst-health dot + the most severe of `g.flags` (rank) + "+N" + the open-needs slot.
@@ -1333,6 +1334,39 @@ then the counts decide which rows show. Renewals due drop donors whose `last_dat
 `_DSH_LAPSE_YEARS` (3) before the viewed year, from the list and the Pipeline tile together, unless
 `CUR_DSH_LAPSED`. `grant_budget_flags.TOLERANCE` went from ₹1 to ₹1,000. Tests:
 `tests/test_giving_view_render.py` renders every tab under node and checks the cells line up.
+
+### Giving sheet (`apps_script/modules/giving_sheet.js`, December 2026)
+The Giving page's table is one compact sheet, replacing the per-account organisations table, the
+"Organisations that gave — no grant record" panel and the collapsed Individuals section.
+`_dashView` (giving_view.js) builds the lists and calls `_givingSheet(ctx)`.
+
+- **Rows.** One per grant (`_shGrantRow`), grouped by account with `_grpByAcct` and ordered by
+  money; plus one per gift-only donor: an institution that gave with no grant, or an individual.
+  An individual whose money is a grant (`grant_cur` on Committed, `grant_open` on Pipeline) is
+  skipped as a person, since the grant row already carries the money (getPipeline's `ind_grant`
+  rule).
+- **Lanes.** `_shLane(g)` is the one lane rule: committed = bucket committed, or an ended grant
+  with money in the viewed year; otherwise the `_gfBucket` pipeline/cultivation, else nothing.
+  `_dashView`'s filters and the sheet's "moved to …" note both read it. The **All stages** tile
+  (`CUR_DTAB='all'`) shows the three lanes on one sheet, each with a per-year total row.
+- **Years.** Three columns: the viewed year ±1. `getPipeline` adds `giving_export.window(g, nn)`
+  to each grant row (`yr_budgeted`, `yr_carry`, three each). The cell shows their sum (funds
+  available) and edits the budgeted half (`fyNN_amount`). Row SCOPE is unchanged
+  (`giving_export.in_view` on the viewed year), so tiles and totals did not move.
+- **Editing.** Stage, likelihood, FC / NFC, decision date and the year amounts save through
+  `setInlineField` (`_shSave`), patch the grant in `window._dashData`, and redraw from the cache
+  with the scroll held (`_shRedraw`), so a stage change moves the row to its lane without a fetch.
+  The server's weighted pipeline figure refreshes on the next load.
+- **Flags.** `_shFlagCell` is the grant's health dot, a count when there is more than one issue,
+  and the hover (flags worst first, `why`, Utilised %); the open-needs slot sits on the account's
+  first row only. `_attnCell` and `_utilCell` were removed with the old table.
+- **Styles.** The sheet injects its own `<style>` (13 px, 28 px rows, the viewed year shaded),
+  because Preview.html may only shrink. The table is `no-sort`: rows are grouped, so a header sort
+  would break the groups.
+
+Tests: `tests/test_giving_view_render.py` (cells line up on every tab and in select mode; three
+years; one row per grant; gift rows; All stages lanes; edit hooks; the lane rule),
+`tests/test_giving_flags_render.py` (the dot and its hover), `tests/test_giving_sheet_years.py`.
 
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
 The Giving page's three adjacent flag cells — Docs, Budget, and the ⚠ open-needs count — are one

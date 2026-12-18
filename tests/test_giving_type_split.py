@@ -17,14 +17,13 @@ Runs the shipped JS in node rather than a copy of it, so a rename breaks the tes
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import subprocess
 import tempfile
 
 import pytest
 
-from conftest import PREVIEW_HTML as PREVIEW, preview_js
+from conftest import preview_js
 
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
@@ -96,12 +95,3 @@ def test_a_dangling_grant_stays_its_own_row(groups):
     """No account_id → keyed on its own grant_id, so unlinked grants never merge together."""
     orph = [g for g in groups if g["account"] == "Orphan"]
     assert len(orph) == 1 and orph[0]["grant_type"] == ""
-
-
-def test_the_no_grant_panel_columns_line_up():
-    """The 'gave — no grant record' panel is hand-counted (no _nCol), and adding the Type
-    column there is exactly the edit that shifts every cell one to the left."""
-    html = (PREVIEW.parent / "modules" / "giving_view.js").read_text()
-    block = html[html.index("// Organisations that GAVE with no grant record"):html.index("// ── Individuals")]
-    assert len(re.findall(r"<th[ >]", block)) == 8
-    assert len(re.findall(r"<td[ >]", block)) == 8

@@ -1,9 +1,9 @@
-"""The whole Giving view rendered under node, one pass per tab: every row has exactly as many
-cells as the header, and the per-tab column sets are what the Nov 2026 rework promised
-(gs://avantifellows-avanti-crm/local-state/repo-scrub-2026-12/docs/GIVING-REVIEW-2026-11.md §4.2).
+"""The whole Giving view rendered under node, one pass per tab: the sheet (giving_sheet.js,
+Dec 2026) has one row per grant plus one per gift-only donor, every row has exactly as many
+cells as the header, and every stage carries the year before and the year after.
 
-A stray <td> shifts every cell right of it, and each tab now has its own column set, so the
-header and the cells are counted on the rendered HTML rather than on the source.
+A stray <td> shifts every cell right of it, so the header and the cells are counted on the
+rendered HTML rather than on the source.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from conftest import preview_js
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
-VIEW = pathlib.Path(__file__).parent.parent / "apps_script" / "modules" / "giving_view.js"
+MODS = pathlib.Path(__file__).parent.parent / "apps_script" / "modules"
 
 _STUBS = r"""
 var window=globalThis; var document={getElementById:function(){return null;},querySelectorAll:function(){return [];}};
@@ -30,7 +30,8 @@ function aesc(s){return esc(s);}
 function money(n,c){n=+n||0;return n?((c==='USD'?'$':'₹')+n):'—';}
 function _who(v){return v||'';}
 function statusPill(s){return '<span class="pill">'+esc(s)+'</span>';}
-function _statusSummary(gs){return gs.map(function(g){return esc(g.status);}).join(' ');}
+function runF(){}
+function _toast(){}
 function _gtypeCell(t){return '<span>'+esc(t||'—')+'</span>';}
 function _gcodeTag(c){return c?'<div>'+esc(c)+'</div>':'';}
 function _gids(l){return (l||[]).map(function(g){return g.grant_id;}).filter(Boolean);}
@@ -57,12 +58,14 @@ G = lambda **k: {"grant_id": k.get("id"), "account": k.get("acct", "Acme"), "acc
                  "type": "Corporate", "grant_type": "CSR", "status": k["status"], "amount": k.get("amt", 100),
                  "budgeted": k.get("amt", 100), "carry_forward": 0, "fr_poc": "TM-1", "ops_poc": "TM-2",
                  "cost_centre": "CC1", "likelihood": "High", "decision_date": "2026-12-01",
-                 "health": k.get("health", ""), "why": k.get("why", ""), "flags": k.get("flags", [])}
+                 "health": k.get("health", ""), "why": k.get("why", ""), "flags": k.get("flags", []),
+                 "grant_code": k.get("id"), "fc_nfc": "FC",
+                 "yr_budgeted": k.get("yrs", [0, k.get("amt", 100), 0]), "yr_carry": [0, 0, 0]}
 
 DATA = {"pipeline": {"AF India": {
     "currency": "INR", "weighted": 50, "fy_prev_label": "FY26", "fy_cur_label": "FY27",
     "grants": [
-        G(id="G1", status="Signed", amt=500, health="red", why="No MoU. From the channel: late",
+        G(id="G1", status="Signed", amt=500, yrs=[111, 500, 777], health="red", why="No MoU. From the channel: late",
           flags=[{"family": "docs", "severity": "amber", "rank": 2, "label": "No MoU"},
                  {"family": "reporting", "severity": "red", "rank": 3, "label": "Q1 overdue"}]),
         G(id="G2", status="Approved", acct="Beta", health="ok"),
@@ -70,6 +73,8 @@ DATA = {"pipeline": {"AF India": {
         G(id="G4", status="Final stages of approval", acct="Gamma", amt=200),
         G(id="G5", status="Qualified lead", acct="Delta", amt=0),
         G(id="G6", status="Renewal due", acct="Epsilon", amt=400),
+        G(id="G7", status="Signed", acct="Acme", amt=50),
+        G(id="G8", status="Signed", acct="Pat", amt=90),          # an individual's own grant
     ],
     "individuals": [
         {"account_id": "ACC-P1", "account_name": "Pat", "fr_poc": "TM-1", "cur_fy": 10, "prev_fy": 5,
@@ -78,8 +83,14 @@ DATA = {"pipeline": {"AF India": {
         {"account_id": "ACC-P2", "account_name": "Old", "fr_poc": "TM-1", "cur_fy": 0, "prev_fy": 0,
          "last_date": "2011-01-01", "total": 9, "count": 1, "target_amount": 30, "ask_due": True,
          "type": "Individual", "grant_type": "Individual"},
+        {"account_id": "ACC-P3", "account_name": "Gita", "fr_poc": "TM-1", "cur_fy": 25, "prev_fy": 0,
+         "last_date": "2026-08-01", "total": 25, "count": 1, "type": "Individual", "grant_type": "Individual"},
     ],
-    "institutions": []}}, "counts": {"ACC-Acme": 4}}
+    "institutions": [{"account_id": "ACC-DAF", "account_name": "Example Fund", "grant_type": "Foundation",
+                      "fr_poc": "TM-1", "cur_fy": 60, "prev_fy": 40, "cur_fy_count": 1, "last_date": "2026-07-01"}]}},
+    "counts": {"ACC-Acme": 4}}
+DATA["pipeline"]["AF India"]["individuals"][0]["grant_cur"] = 90      # Pat's money IS grant G8
+DATA["pipeline"]["AF India"]["grants"][7]["account_id"] = "ACC-P1"
 
 
 def _render(tab: str, sel: bool = False, lapsed: bool = False) -> str:
@@ -87,9 +98,8 @@ def _render(tab: str, sel: bool = False, lapsed: bool = False) -> str:
                               "function _fyLabel(", "function _grpByAcct(", "function _nAccts(",
                               "function _dshSel(", "function _dshActive(", "function _dshTokens(",
                               "function _dshMatch(")
-          + "\n" + VIEW.read_text()
+          + "\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text()
           + f"\nCUR_DTAB={json.dumps(tab)};window.CUR_GSEL={json.dumps(sel)};window.CUR_DSH_LAPSED={json.dumps(lapsed)};"
-          + "window.CUR_IND_OPEN=true;"
           + f"_dashView({json.dumps(DATA)});process.stdout.write(JSON.stringify(_OUT));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)
@@ -98,36 +108,70 @@ def _render(tab: str, sel: bool = False, lapsed: bool = False) -> str:
     return json.loads(r.stdout)
 
 
-def _org_table(html: str):
-    t = html[html.index('<table class="modern"><thead>'):]
+def _sheet(html: str):
+    t = html[html.index('<table class="modern no-sort gsheet"><thead>'):]
     t = t[:t.index("</table>")]
     heads = re.findall(r"<th[ >](?:(?!</th>).)*</th>", t.split("</thead>")[0])
     labels = [re.sub(r"<[^>]+>", "", h).strip() for h in heads]
     rows = re.findall(r'<tr class="click"(.*?)</tr>', t, re.S)
-    spans = [int(x) for x in re.findall(r'colspan="(\d+)"', t)]
-    return labels, rows, spans
+    lanes = re.findall(r'<tr class="glane">(.*?)</tr>', t, re.S)
+    spans = [int(x) for x in re.findall(r'<td colspan="(\d+)" id="bc_', t)]
+    return labels, rows, lanes, spans
 
 
-@pytest.mark.parametrize("tab,sel", [(t, s) for t in ("committed", "pipeline", "cultivation") for s in (False, True)])
+def _cells(lane_row: str) -> int:
+    return sum(int(c or 1) for c in re.findall(r'<td(?: colspan="(\d+)")?[ >]', lane_row))
+
+
+@pytest.mark.parametrize("tab,sel", [(t, s) for t in ("committed", "pipeline", "cultivation", "all") for s in (False, True)])
 def test_every_row_has_as_many_cells_as_the_header(tab, sel):
-    labels, rows, spans = _org_table(_render(tab, sel))
+    labels, rows, lanes, spans = _sheet(_render(tab, sel))
     assert rows, f"{tab}: no rows rendered"
     for r in rows:
         assert len(re.findall(r"<td[ >]", r)) == len(labels), (tab, sel, labels)
+    for ln in lanes:
+        assert _cells(ln) == len(labels), (tab, sel, "lane total row")
     assert spans and all(s + 1 == len(labels) for s in spans), "the ▸ drawer row must span the rest"
 
 
-def test_each_tab_shows_the_columns_its_question_needs():
-    cmt = [x for x in _org_table(_render("committed"))[0] if x]
-    pipe = [x for x in _org_table(_render("pipeline"))[0] if x]
-    cult = [x for x in _org_table(_render("cultivation"))[0] if x]
-    assert cmt[:4] == ["Account", "POC", "Grant", "Status"] and cmt[4].endswith(" funds") and cmt[5:] == ["Utilised", "Attention"]
-    assert "Health" not in cmt and "Why" not in cmt and "Flags" not in cmt
-    assert pipe[4].endswith(" ask") and {"Likelihood", "Decision", "Needs"} <= set(pipe)
-    assert "Attention" not in pipe and "Attention" not in cult
-    assert cult == ["Account", "POC", "Stage", "Funder type", "Needs"]
+def test_every_stage_has_three_years_and_open_asks_add_likelihood():
+    for tab in ("committed", "pipeline", "cultivation", "all"):
+        labels = [x for x in _sheet(_render(tab))[0] if x]
+        assert labels[:6] == ["Account", "Grant", "Type", "FC", "POC", "Stage"], tab
+        assert all(re.fullmatch(r"FY\d\d", y) for y in labels[6:9]), labels
+        assert labels[9:] == ([] if tab == "committed" else ["Likely", "Decision"]), tab
 
 
+def test_one_row_per_grant_with_the_year_before_and_after():
+    labels, rows, lanes, _ = _sheet(_render("committed"))
+    g1 = [r for r in rows if ">G1<" in r][0]
+    assert "₹111" in g1 and "₹500" in g1 and "₹777" in g1
+    acme = [r for r in rows if "ACC-Acme" in r]
+    assert len(acme) == 2 and acme[0].count(">Acme<") == 1 and "〃" in acme[1]   # name once per account
+
+
+def test_gifts_and_people_are_rows_in_the_committed_lane():
+    rows = _sheet(_render("committed"))[1]
+    assert any(">Example Fund<" in r and "Gave · no grant" in r for r in rows)
+    assert any(">Gita<" in r for r in rows)
+    pat = [r for r in rows if "ACC-P1" in r]
+    assert len(pat) == 1 and ">G8<" in pat[0], "an individual whose money is a grant shows by the grant only"
+
+
+def test_all_stages_is_one_sheet_with_a_total_row_per_lane():
+    labels, rows, lanes, _ = _sheet(_render("all"))
+    assert [re.sub(r"<[^>]+>", "", ln).split(" · ")[0] for ln in lanes] == ["Committed", "Pipeline", "Cultivation"]
+    assert "₹500" not in lanes[1]
+    assert ">Delta<" in "".join(rows) and ">Epsilon<" in "".join(rows) and ">G1<" in "".join(rows)
+
+
+def test_stage_and_amounts_are_editable_in_place():
+    rows = _sheet(_render("pipeline"))[1]
+    g3 = [r for r in rows if ">G3<" in r][0]
+    assert "_shSave('G3','status'" in g3 and "_shSave('G3','likelihood'" in g3
+    assert "_shSave('G3','decision_date'" in g3 and "_shAmtEdit(this,'G3'," in g3
+    cmt = [r for r in _sheet(_render("committed"))[1] if ">G1<" in r][0]
+    assert "'likelihood'" not in cmt, "likelihood is for open asks"
 def test_the_select_column_only_appears_in_select_mode():
     assert 'type="checkbox"' not in _render("committed")
     assert 'type="checkbox"' in _render("committed", sel=True)
@@ -157,3 +201,28 @@ def test_renewal_due_sits_in_the_pipeline_lane_and_is_counted_on_the_tile():
     pipe = _render("pipeline")
     assert ">Epsilon<" in pipe and "(1 renewal due)" in pipe
     assert ">Epsilon<" not in _render("cultivation") and ">Epsilon<" not in _render("committed")
+
+
+def test_lane_rule_drops_ended_grants_with_no_money_this_year():
+    js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(") + "\n" + (MODS / "giving_sheet.js").read_text()
+          + "\nprocess.stdout.write(JSON.stringify([_shLane({status:'Grant Complete / Ended',amount:0}),"
+          + "_shLane({status:'Grant Complete / Ended',amount:5}),_shLane({status:'Rejected'}),_shLane({status:'Sent'})]));")
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+        f.write(js)
+    r = subprocess.run(["node", f.name], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == ["", "committed", "", "pipeline"]
+
+
+@pytest.mark.parametrize("tab,tile", [("committed", "Committed"), ("pipeline", "Pipeline")])
+def test_a_tile_and_its_lane_total_agree(tab, tile):
+    """The tile and the lane's total row add up the same rows: every grant once, a donor's
+    gifts only where the donor holds no grant in that lane."""
+    html = _render(tab)
+    big = re.search(tile + r'</div><div class="num text-xl font-semibold mt-0.5">([^<]*)<', html).group(1)
+    lane = _sheet(html)[2][0]
+    if tab == "committed":
+        assert big == re.findall(r'<td class="text-right num gcur">([^<]*)</td>', lane)[0]
+    else:
+        raw = re.search(r"raw (₹\d+)", html).group(1)
+        assert raw == re.findall(r'<td class="text-right num gcur">([^<]*)</td>', lane)[0]

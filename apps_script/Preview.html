@@ -2933,8 +2933,6 @@ function _gtypeCell(t){
     '">'+esc(t)+'</span>';}
 // Bulk-select toggle for a grouped row: select/deselect every grant_id in the group at once.
 function _gtoggleMany(csv,on){window._gsel=window._gsel||{};(csv||'').split(',').forEach(function(id){if(!id)return;if(on)window._gsel[id]=1;else delete window._gsel[id];});_gbulkRender();}
-// Status cell for a grouped row: one pill if all grants share a status, else per-status counts.
-function _statusSummary(grants){var c={},t={};grants.forEach(function(g){var s=g.status||'—';c[s]=(c[s]||0)+1;if(!t[s])t[s]=g.grant_type;});var ks=Object.keys(c);if(ks.length===1)return statusPill(ks[0],t[ks[0]]);return ks.map(function(s){return '<span class="text-xs px-1.5 py-0.5 rounded-full bg-zinc-100 text-zinc-600 mr-1 whitespace-nowrap">'+esc(s)+' ×'+c[s]+'</span>';}).join(' ');}
 function _gbulkRender(){
   var el=document.getElementById('gbulk');if(!el)return;
   var sel=Object.keys(window._gsel||{});if(!sel.length){el.innerHTML='';return;}

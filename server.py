@@ -1104,7 +1104,7 @@ def getPipeline(user, back=0):
                "budgeted": budgeted, "carry_forward": carry,
                # FR POC is the account's; a grant no longer carries one (see _grant_fr_poc).
                "fr_poc": acct.get("fr_poc", "")}
-        row.update({k: (g.get(k) or "") for k in _GIVING_GRANT_FIELDS}, **_gmu.view(g, _funds_available))
+        row.update({k: (g.get(k) or "") for k in _GIVING_GRANT_FIELDS}, **_gmu.view(g, _funds_available), **giving_export.window(g, _gyear(ent)))
         row["budget_flags"] = grant_budget_flags.flags(
             g, _grant_phase(g.get("status")), _funds_available(g, _CC_FY_YEAR),
             _bcodes, _bcommitted)

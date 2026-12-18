@@ -112,6 +112,21 @@ def add_funds_columns(row: dict, entity, back=0) -> dict:
     return row
 
 
+def window(grant: dict, nn: int) -> dict:
+    """The Giving sheet's three year columns around the viewed year fyNN: the year before,
+    the year itself and the year after, each split into its BUDGETED and CARRY halves.
+
+    The sheet shows their sum (funds available, as everywhere on Giving) and edits the
+    budgeted half, which is the field a person sets; a carry is the money a grant brought
+    forward, so typing over the sum would have folded it into the budget. Years outside the
+    grants table's columns come back as 0, never as a column that does not exist."""
+    yrs = (nn - 1, nn, nn + 1)
+    ok = lambda y: FIRST_AMOUNT_YEAR <= y <= LAST_YEAR
+    return {"yr_budgeted": [_num(grant.get("fy%d_amount" % y)) if ok(y) else 0.0 for y in yrs],
+            "yr_carry": [_num(grant.get("fy%d_carry" % y)) if ok(y) and y >= FIRST_CARRY_YEAR else 0.0
+                         for y in yrs]}
+
+
 # Every year the grants table holds an amount column for. Carries start at FIRST_CARRY_YEAR.
 FIRST_AMOUNT_YEAR = 21
 
