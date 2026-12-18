@@ -2396,7 +2396,7 @@ function _renderListView(cfg){
     var ths=cols.map(function(c){var ns=c.nosort||cfg.sort;
       return '<th'+(c.thClass?' class="'+c.thClass+'"':(c.align==='right'?' class="text-right"':''))+(ns?'':' data-sk="'+c.key+'"')+'>'+(c.header!=null?c.header:esc(c.label))+'</th>';}).join('');
     h+=((cfg.selection&&_canEdit())?'<div id="'+K+'Bulk"></div>':'');
-    h+='<div class="card ring-soft overflow-hidden"><div class="overflow-x-auto scroll-thin lv-scroll"><table id="'+K+'_tbl" class="modern"'+(cfg.grid?' data-grid="1"':'')+'><thead><tr>'+ths+'</tr></thead><tbody id="'+K+'_body"></tbody></table></div></div>';
+    h+='<div class="card ring-soft overflow-hidden"><div class="overflow-x-auto scroll-thin lv-scroll"><table id="'+K+'_tbl" class="modern"'+(cfg.grid?' data-grid="1"':'')+(cfg.freeze===false?'':' data-freeze="'+(cfg.selection&&_canEdit()?2:1)+'"')+'><thead><tr>'+ths+'</tr></thead><tbody id="'+K+'_body"></tbody></table></div></div>';
     setView(h);
     if(!window._sortState[K]) window._sortState[K]=cfg.defaultSort||{sortKey:C[0].key,sortDir:'asc'};
     window['_lvClear_'+K]=function(){ F.forEach(function(f){ if(f.type==='multi'){window['_lvMulti_'+K+'_'+f.id]=[];_lvMsList(K,f.id,'');return;} var e=document.getElementById(K+'_'+f.id);if(!e)return;if(f.type==='toggle')e.checked=false;else e.value='';}); window['_lvFilt_'+K](); };
@@ -4133,7 +4133,7 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
   h+=rail('Pipeline status',selRow('Status','status',GS,g.status,true)+selRow('Likelihood','likelihood',LKL,g.likelihood)+
     ((g.status==='Rejected'||g.status==='Deprioritized')?txtRow(g.status==='Deprioritized'?'Reason we passed':'Rejection reason','rejection_reason',g.rejection_reason,g.status==='Deprioritized'?'— why we deprioritised':'— why lost'):'')+
     dateRow('Submission deadline','app_deadline',g.app_deadline)+dateRow('Decision date','decision_date',g.decision_date));
-  window._gAllCentres=p.centres||[];window._gCC=g.cost_centre||'';  // for the cost-centre picker
+  h+=_grantRenewalCard(p);window._gAllCentres=p.centres||[];window._gCC=g.cost_centre||'';  // Renewal box: modules/grant_renewals.js; then the cost-centre picker
   // Budget editing lives in the dedicated budget app (budget.avantifellows.org) — the
   // single source of truth for line-item budgets/projections. Deep-link to its cost-centre
   // list (the grant's cost centre is shown above); the CRM's budgets view stays read-only.
@@ -4376,7 +4376,7 @@ function _drawDonor(){
   // RIGHT rail
   // Sticky under the app header, and always fits the window so Institution stays reachable
   // on a short tab (data-fit-rail → modules/fit_rail.js, fitted after setView below).
-  h+='<div data-fit-rail class="lg:sticky space-y-4" style="top:calc(var(--rail-hdr,56px) + 16px)">'+(window._acctPeopleCard?_acctPeopleCard():'');   // Who to talk to: modules/account_people.js
+  h+='<div data-fit-rail class="lg:sticky space-y-4" style="top:calc(var(--rail-hdr,56px) + 16px)">'+(window._acctPeopleCard?_acctPeopleCard():'')+(window._cultCard?_cultCard(p):'');   // Who to talk to: account_people.js; Cultivation: cultivation.js
   h+='<div class="card ring-soft p-4"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">Details</div>';
   var ccs=p.cost_centres||[];
   if(ccs.length){var nconf=ccs.filter(function(x){return x.confirmed;}).length;

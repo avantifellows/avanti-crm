@@ -1682,7 +1682,8 @@ _COLUMN_MIGRATIONS = {
                  # comma-separated addresses; blank = the standard list (receipts.CC_EMAIL),
                  # "none" = no copies at all.
                  "receipt_cc",
-                 "reach_notes"],   # account_people.py: free-text "who to message and how" for this account
+                 "reach_notes",    # account_people.py: free-text "who to message and how" for this account
+                 "introduced_by", "priority_reason", "funder_interests"],   # cultivation.py: the Cultivation tab's account fields
     "contacts": ["education", "work_history", "photo", "profile_pdf", "profile_summary", "talking_point",   # contact_profile.py
                  "partner", "partner_id", "location", "comm_status", "last_contact_on", "next_steps", "archived", "introduced_by", "owner", "institution_id", "engagement", "engagement_tier", "engagement_detail", "champion", "champion_override",
                  # travels_to: places the contact is often in (free text) — "who's in Delhi often". avanti_alum /
@@ -1848,7 +1849,10 @@ _COLUMN_MIGRATIONS = {
                 # in comms_engagements.
                 "comms_q1", "comms_q2", "comms_q3", "comms_q4", "comms_ask",
                 # FC / NFC per grant (grant_fcra.py); was account-only. Filled once from the account.
-                "fc_nfc"],
+                "fc_nfc",
+                # Renewals (grant_renewals.py): the grant this one renews, and "1" when an
+                # ending grant will not be renewed (clears its Renewal not started warning).
+                "renews_grant_id", "no_renewal"],
     # 'manual' = "1" when a human edited the amount/date via saveTargetGift, so the
     # nightly recompute leaves the row alone. (updated_by can't carry this — the
     # recompute itself stamps the caller.)

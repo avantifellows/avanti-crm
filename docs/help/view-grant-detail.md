@@ -102,6 +102,26 @@ is worked through its life, and almost everything edits inline.
 All of these — doc links, reporting cadence + dates, cost centre, FY26/27 amounts — are edited here
 in the CRM (the grant page is the source of truth). Reporting deadlines are added on the grant too.
 
+## Renewal
+
+A box in the right column links a grant to the one it continues, so its history follows it: the
+Giving page shows the earlier grants beside the renewal, with their money by year.
+
+- **Renews**: the earlier grant of the same account this one continues. Pick it from the list, or
+  *— none*.
+- **Renewed by**: the grant that continues this one, once there is one.
+- On a grant we won (Signed, Approved, or already *Grant Complete / Ended*) with no renewal yet:
+  **Start renewal** creates next year's ask, already linked. It copies the account, name, type, entity, currency, FC/NFC, Ops POC, cost
+  centre and the money rules; its stage is *Renewal due*, its term starts the day after this one
+  ends (or, if that day has passed, on 1 April of the next year for AF India, 1 January for AF USA)
+  and runs a year, and its ask is last year's amount (change it on the new grant). It gets a
+  new code, and the new grant opens. Documents, reports and utilisation are not copied: they
+  belong to the old agreement.
+- **Not renewing**: this grant ends for good. The *Renewal not started* warning stops; **Undo**
+  brings it back.
+
+A renewal made before December 2026 has no link yet: set **Renews** on it once.
+
 ## How to use it
 
 1. **Edit inline** — click any value to change it: status, amounts, dates, links, cost centres.

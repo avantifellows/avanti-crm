@@ -44,13 +44,13 @@ import compliance as _compliance       # Compliance → Agreements: docs + repor
 import concern_tasks                 # Giving's AI donor concern as a closable task (store 'concern')
 import task_focus, task_overdue, task_grid  # Tasks page lanes (focus | suggestion) + reporting horizon; overdue rule; Grid mode's inline kinds + paste
 import budget_api as _budget_api      # budget app → CRM: the per-line projection (live pull, CSV fallback)
-import funder_type                    # CSR / Individual / Foundation / Award — and the account it's inherited from
+import funder_type, fx                # funder type: CSR / Individual / Foundation / Award; fx: gifts in another currency
 import giving_export                  # Giving CSV: the entity's FY calendar + the Funds available (Budgeted + Carry) columns
 import gazetteer                     # GeoNames city gazetteer: structured location display + search
 import partner_links, ea_links       # contacts.partner_id: two-way contact link; ea_to_contact_id: whose EA (both via saveRecord)
 import private_contacts, google_contacts, google_tasks_sync  # per-user PRIVATE address book (owner-gated) + its Google sync; CRM tasks → Google Tasks
 import contact_phones, email_sync    # admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
-import donor_hints, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events  # account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
+import donor_hints, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, cultivation, giving_history, grant_renewals, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events  # account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
 import location_resolve, contact_segments  # free-text location -> geoname_id; the Contacts list's six-way Segment
 import grant_budget_flags             # per-grant 'No budget' / 'Amount Mismatch' against the budget app
 import db_backup                      # debounced + rotated on-disk restore points before merges
@@ -1166,9 +1166,9 @@ def getPipeline(user, back=0):
             continue
         key = (ent, aid)
         s = ind_rollup.setdefault(key, {"total": 0.0, "count": 0, "last_date": "",
-                                        "prev_fy": 0.0, "cur_fy": 0.0,
-                                        "currency": d.get("currency") or out[ent]["currency"]})
-        amt = float(d.get("amount") or 0)
+                                        "prev_fy": 0.0, "cur_fy": 0.0, "currency": out[ent]["currency"]})
+        # A USD gift to AF India's Benevity listing is added to rupee totals at fx's rate, not as rupees.
+        amt = fx.convert(d.get("amount"), d.get("currency"), s["currency"]); s["fx"] = s.get("fx") or fx.note(d.get("currency"), s["currency"])
         s["total"] += amt
         s["count"] += 1
         dt = str(d.get("date") or "")[:10]
@@ -1230,7 +1230,7 @@ def getPipeline(user, back=0):
                                         # structured region for the dropdown filter — keyed off the
                                         # geoname_id, so spelling variants collapse for free.
                                         "loc_key": _lvi["region"] or _lvi["city"] or loc.split(",")[0].strip().title(),
-                                        "total": s["total"], "currency": s["currency"],
+                                        "total": s["total"], "currency": s["currency"], "fx": s.get("fx", ""),
                                         "count": s["count"], "last_date": s["last_date"],
                                         "prev_fy": s["prev_fy"], "cur_fy": s["cur_fy"],
                                         # Grant money this individual holds for the viewed
@@ -1269,10 +1269,9 @@ def getPipeline(user, back=0):
         ent = d.get("entity") or ""
         if ent not in out or aid in grant_accts[ent]:
             continue
-        s = inst_rollup.setdefault((ent, aid), {"total": 0.0, "count": 0, "last_date": "",
-                                                "prev_fy": 0.0, "cur_fy": 0.0, "cur_fy_count": 0,
-                                                "currency": d.get("currency") or out[ent]["currency"]})
-        amt = float(d.get("amount") or 0)
+        s = inst_rollup.setdefault((ent, aid), {"total": 0.0, "count": 0, "last_date": "", "prev_fy": 0.0,
+                                                "cur_fy": 0.0, "cur_fy_count": 0, "currency": out[ent]["currency"]})
+        amt = fx.convert(d.get("amount"), d.get("currency"), s["currency"]); s["fx"] = s.get("fx") or fx.note(d.get("currency"), s["currency"])
         s["total"] += amt
         s["count"] += 1
         dt = str(d.get("date") or "")[:10]
@@ -1292,7 +1291,7 @@ def getPipeline(user, back=0):
             # These accounts hold no grant in this entity by construction, so there is no
             # grant_type to read — the funder type comes off the account type alone.
             "grant_type": funder_type.from_account_type(a.get("type", "")),
-            "total": s["total"], "currency": s["currency"], "count": s["count"],
+            "total": s["total"], "currency": s["currency"], "fx": s.get("fx", ""), "count": s["count"],
             "last_date": s["last_date"], "prev_fy": s["prev_fy"], "cur_fy": s["cur_fy"],
             # gifts inside the picked window — the panel sums cur_fy, so it needs the
             # matching count rather than the lifetime one.
@@ -7887,7 +7886,7 @@ def addInstruction(user, text):
 # until an API exists. We tie them to the CRM's grant→cost-centre tags so the
 # team can toggle funders and see which centres are (un)funded.
 _CC_BUDGET_CACHE = None
-_CC_USD_TO_INR = 83.0
+_CC_USD_TO_INR = fx.RATES_TO_INR["USD"]
 _CC_FY = "2026-27"
 # The FY year-key the budget app's exports cover — _CC_FY as the grants table spells it
 # (fy27_amount / fy27_carry). One place, so a card and a rollup can't read different years.
@@ -9489,7 +9488,7 @@ RPC = {f.__name__: f for f in [
     importStripeAPI, searchAccounts, searchContacts, searchGrants, getHelp, searchHelp, helpChat, searchDonorTargets, startEmailSearch, getEmailSearch, accountForInstitution, getChannels, resolveTagging, resolveQuestion, bulkIgnoreTagging, bulkTaskAction, addDepositAdjustment, getDonationHistory,
     getCostCentreFunding, getGrantProjection, _budget_api.refreshBudgetProjection, _budget_api.getProjectionStatus, _budget_api.refreshBudgetFeeds, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
     setInlineField, setInlineFields, task_grid.setInlineCells, _gg.suggestGrantCode, gazetteer.searchLocations, searchPrivateContacts, contact_phones.getContactPhone, contact_phones.setContactPhone, contact_phones.agentWhatsappLinks, agent_permissions.getAgentPermissions, agent_permissions.setAgentPermission, donation_pan.getDonationPan, donation_pan.listDonationPans, fundraisers.listFundraisers, fundraisers.getFundraiser, fundraisers.saveFundraiser, fundraisers.setFundraiserStatus, fundraisers.setFundraiserPhoto, fundraiser_page.getFundraiserPitch, fundraiser_page.saveFundraiserPitch, fundraiser_page.setFundraiserPitchPhoto, fundraiser_page.setFundraiserDeck, deploy_button.getDeployStatus, deploy_button.startDeploy, contact_phones.backfillPhonesFromMyContacts, google_contacts.declineContacts, google_contacts.bookPhonesPlan, google_contacts.contactsSyncStatus, google_contacts.contactsPushReport, google_contacts.contactsPushDryRun, google_contacts.setContactsSyncLive, google_tasks_sync.googleTasksStatus, google_tasks_sync.syncMyGoogleTasks, email_sync.emailSyncStatus,
-    student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, ea_links.setContactEA, ea_links.agentSetEA, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto,
+    student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, giving_history.getGivingHistory, cultivation.setAccountCultivation, cultivation.setDecisionMaker, cultivation.getAccountContactsBrief, grant_renewals.setRenews, grant_renewals.setNoRenewal, grant_renewals.startRenewal, grant_renewals.suggestRenewalLinks, ea_links.setContactEA, ea_links.agentSetEA, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto,
  getArchived, listDonorFiles, seedDonorFiles,
     previewDuplicateFiles, markDuplicateFiles, previewReclassifyFiles, reclassifyDonorFiles,
     setSummary, deleteNote, editNote, pinNote,
@@ -9515,7 +9514,7 @@ RPC = {f.__name__: f for f in [
 # can't reach it until it's explicitly whitelisted as a read). webBootstrap MUST
 # be here so the SPA can load for viewers.
 _READ_OK = {
-    "webBootstrap", "getDashboard", "getPipeline", "getNeedsCounts", "listDonors", "listFundraisers", "getFundraiser",
+    "webBootstrap", "getDashboard", "getPipeline", "getNeedsCounts", "getGivingHistory", "suggestRenewalLinks", "getAccountContactsBrief", "listDonors", "listFundraisers", "getFundraiser",
     "listContacts", "getActivity", "getTodos", "getDonorProfile", "getDonorFull",
     "getContactProfile", "getContactFull", "getGrantFull", "getGrantUtilised", "getResearch",
     "getDuplicateAccounts", "getDuplicateContacts", "getInstitutions", "getInstitutionFull",

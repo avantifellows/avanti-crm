@@ -202,7 +202,8 @@ function _dashView(d){
   var lane={committed:{lane:'committed',rows:_shLaneRows('committed',aCmt,gifts,indCmt)},
             pipeline:{lane:'pipeline',rows:_shLaneRows('pipeline',aPipe,[],indPipe)},
             cultivation:{lane:'cultivation',rows:_shLaneRows('cultivation',aCult,[],[])}};
-  h+=_givingSheet({ent:ent,cur:cur,back:_back,counts:counts,sel:!!window.CUR_GSEL,
+  // One table per lane, one row per account (giving_sheet.js); All stages stacks the three.
+  h+=_givingSheet({ent:ent,cur:cur,back:_back,counts:counts,sel:!!window.CUR_GSEL,d:d,
                    lanes:isAll?[lane.committed,lane.pipeline,lane.cultivation]:[lane[isPipe?'pipeline':isCult?'cultivation':'committed']]});
   if(isCmt||isAll)h+=_givingPendingPanel(entData.pending,cur);
   setView(h);

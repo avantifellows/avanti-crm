@@ -91,6 +91,19 @@ can also set it from chat: "these seven are Acme Capital's champions", "Leela Ko
 decision maker and lead". Claude shows the change first and makes it when you confirm. Every
 change is in the account's history.
 
+## Cultivation
+
+Below **Who to talk to**, the **Cultivation** card holds four things about how much we want this
+funder, which the Giving page's Cultivation tile shows on every ask:
+
+- **Priority**, H / M / L, and a **reason** picked from a list: *Size of potential gift*, *Strong
+  fit*, *Warm intro*, *Timing*, *Low fit*, *Unresponsive*, *Small ticket*.
+- **Introduced by**: who brought us to them, a board member, a donor or a team member.
+- **Funder interests**: what they fund, in your own words (geography, theme, grade, ticket size).
+
+Each saves when you leave the box. The next step and its owner are not typed here: they are the
+account's open tasks.
+
 ## The tabs
 
 - **Overview** — the **Issues and needs** card (above), the KB summary (what the team knows about this funder), any **pinned note**, and

@@ -191,7 +191,9 @@ def health_context() -> dict:
                         for a in webdb.rows("accounts")},
             # each account's summary concern, less any the team closed or dismissed
             # (concern_tasks owns that rule).
-            "concern": concern_tasks.live()}
+            "concern": concern_tasks.live(),
+            # grants a live grant renews (grant_renewals.py), for the Renewal not started flag
+            "renewed": __import__("grant_renewals").renewed_ids(webdb.rows("grants"))}
 
 
 def _flag(family: str, severity: str, label: str, detail: str) -> dict:
@@ -263,6 +265,14 @@ def flags(g: dict, budget_flags: list, ctx: dict) -> list[dict]:
                              "Committed grant with no budget DOCUMENT linked. (Different from "
                              "'No budget', which means the Budget app has no line items.)"))
 
+    # --- renewal: ends within six months and nobody has started (or ruled out) its renewal ---
+    import grant_renewals
+    if ctx.get("renewed") is not None and grant_renewals.needs_renewal(g, ctx["renewed"], _dt.date.fromisoformat(today[:10])):
+        out.append(_flag("renewal", "amber", "Renewal not started",
+                         f"Ends {str(g.get('end_date'))[:10]} and no renewal is linked to it. Start the "
+                         "renewal on the grant page, link the renewal you already made, or mark it "
+                         "Not renewing."))
+
     # --- budget: grant_budget_flags verbatim, severity by the rule the UI already uses ---
     for f in budget_flags or []:
         sev = "red" if (f.get("code") == "no_budget" or f.get("direction") == "over") else "amber"
@@ -290,7 +300,9 @@ def health(g: dict, flags_: list[dict]) -> str:
     # carry an amber concern on live data, and letting a judgment call plus one missing
     # document turn a row red would make red mean "an LLM noticed something".
     concern_red = any(f["family"] == "concern" and f["severity"] == "red" for f in serious)
-    paper = {f["family"] for f in serious if f["family"] != "concern"}
+    # A renewal to start is a nudge about next year, not a problem with this grant's paperwork:
+    # it makes a row amber but never counts toward "two areas at once".
+    paper = {f["family"] for f in serious if f["family"] not in ("concern", "renewal")}
     if tied_overdue or concern_red or len(paper) >= 2:
         return "red"
     return "amber"

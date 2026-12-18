@@ -1365,7 +1365,7 @@ The Giving page's table is one compact sheet, replacing the per-account organisa
 - **Rows open pages.** No drawer since 18 Dec 2026: a grant row is `go('grant',id)` and a donor
   row `go('donor',aid)`, where every edit lives; the Grant column shows the start of the name
   (`_issGrantName`), the code in the hover.
-- **Issues.** `_shIssueCells` draws the grant's issues as three count columns (Docs, Overdue,
+- **Issues.** `_shIss` draws an account's (or a grant's) issues as three count columns (Docs, Overdue,
   Other) from `issues.js`'s `_issueBuckets`; the open-needs slot (`_needsSlot`, clickable to the
   account) sits on the account's first row only.
 - **Styles.** The sheet injects its own `<style>` (13 px, 28 px rows, the viewed year shaded),
@@ -1378,13 +1378,83 @@ the stage pill; rows open the grant or account page; the grant name; the three c
 rule), `tests/test_giving_flags_render.py` (the buckets, account-wide flags counted once, the
 needs slot, the Overview card), `tests/test_giving_sheet_years.py`.
 
+### The sheet, account level (`apps_script/modules/giving_sheet.js`, December 2026)
+`_givingSheet(ctx)` draws one table per lane, one row per account. `_shLaneRows` still builds the
+lane's grant, gift and person rows; `_shAccounts` groups them by account (stage = the most advanced
+live grant, `_SH_RANK`; money added up) and attaches the history. `_shCols(lane, c)` is the column
+config: each column has `h`, `tip`, `num`, `cur`, `a(A)` (the account row's cell), `g(R)` (a grant
+row's cell; `R.k` is `grant` for a live grant in this lane, `hist` for one in another lane or an
+earlier one (`R.live` when it is still in play elsewhere: shown in full colour, and counted on the
+account's line as "1 other stage"), `ghost` for a renewal not started) and `t(rows)` (the lane total). Committed adds the issue counts (`_shIss`, over
+`_issueBuckets`), Last interaction and the needs slot. Cultivation is the 17 fields of the
+"Cultivation lead fields" sheet, one column each and in its order (`intro`, `owner`, `actor`, `stage`,
+`type`, `fc`, `pri`, `why`, `step`, `lastAt`, `since`, `interests`, `ask`, `close`, `decision`, `dm`,
+`inStage`); Pipeline is the same list in the same order, with `yearCols()` and Likely in place of
+`ask`. Every lane
+starts with the account's giving: **Giving till date** (`given[entity].total` on the account, and on
+a grant row its committed money up to the viewed year, `_shWonToDate`), then **Given** in the year
+before the viewed one and in the viewed one (`_shGivenIn`: `given[entity].by_fy`, which
+`giving_history.past_giving` buckets with `grant_renewals.year_of`; with no gifts recorded, the won
+grants' money that year). The lane's name is a full-width row (`tr.glane`) and its totals a
+**Total** row under it (`tr.gtotal`), so the name never widens the Account column. Account cells
+are click-to-edit through `giving_edit.js` (`_shAE` / `_shAccOpen`): Priority and FR owner via
+`setInlineField('account')`, Priority reason / Introduced by / Funder interests via
+`setAccountCultivation`, Decision maker via `cultivation.setDecisionMaker` (picker:
+`getAccountContactsBrief`), and Next step / Next action owner open the task form (the soonest open
+task, `next_step.task_id`, or a new one on the account). Expansion state is `window._shExp`
+(`_shToggle`, `_shExpandAll`); an account whose one live grant is all it has stays editable on its
+own row. Cultivation's cells and the account page card live in `cultivation.js`.
+
+### Frozen columns (`apps_script/modules/list_grid.js`, December 2026)
+Any `table.modern` with `data-freeze="1"` keeps its first column fixed while the rest scrolls
+sideways; `data-freeze="2"` keeps the first two (a select checkbox and the name), offset by the
+first column's measured width (`--fz1`, set after every draw by a MutationObserver). The list
+engine sets it on every table it draws (`cfg.freeze:false` opts out; 2 when it has a select
+column), and the Giving sheet sets it per lane. Desktop only: at 768px and below rows stack into
+cards.
+
+### Account history (`giving_history.py`, December 2026)
+`getGivingHistory(user, account_ids)`, read-only, is called once per Giving payload
+(`_shHist`, keyed on the payload object). For each account: every live grant (`fy` = budgeted plus
+carry per two-digit year, `renews_grant_id`, term), **given** (`past_giving`: `account_gifts.counts`
+decides what counts, `fx.convert` into the entity's currency), **next_step** (soonest open task on
+the account by name or id, `task_states.is_open`, undated last), **last_heard** (an inbound email in
+the `activity` feed or a *held* `grant_meetings` row; outbound mail never counts),
+**decision_maker** (`account_people` decision_maker, else lead) and the Cultivation fields. `grants`
+gives open asks their `in_stage_days` (latest status change in `changelog`, else `created_at`; the
+log starts 2026-06-24). `renewals_missing` is `grant_renewals.missing`. The Cultivation account
+fields `introduced_by`, `priority_reason` (one of `cultivation.PRIORITY_REASONS`) and
+`funder_interests` are written by `cultivation.setAccountCultivation` (targeted update plus a
+changelog row, never a partial saveRecord). The budget cycle is the grant's `decision_date`, the
+expected close is the FY the ask sits in, and the next action is the open task.
+
+### Renewals (`grant_renewals.py`, `apps_script/modules/grant_renewals.js`, December 2026)
+Two grant columns: `renews_grant_id` (the grant this one continues, same account) and `no_renewal`
+(TEXT flag). `needs_renewal`: committed (Approved / Signed), ends within `RENEW_WINDOW_DAYS` (183)
+or already ended, not renewed by a live grant, not `no_renewal`. `compliance.health_context()`
+carries `renewed` and `compliance.flags` adds an amber *Renewal not started* flag (family
+`renewal`, an *other* issue; it does not make health red). `missing()` gives the Pipeline's ghost
+rows for the year after the grant ends (`year_of`: AF India April–March, AF USA calendar year).
+Writes: `setRenews` (same account, not itself, no loop), `setNoRenewal`, and `startRenewal`, which
+creates the renewal through `server.saveRecord` (status Renewal due, term from the day after, last
+year's amount, `grant_guards.suggest_code`) and then links it. `suggestRenewalLinks` (read-only)
+ranks an unlinked Renewal due grant's candidates by shared words in name and cost centre, for a
+person to confirm. The grant page's **Renewal** box is `_grantRenewalCard(p)`.
+
+### Gifts in another currency (`fx.py`, December 2026)
+`getDashboard`'s individuals and institutions rollups convert each donation into the entity's
+currency with `fx.convert` (fixed `RATES_TO_INR`; an unknown currency raises) and mark the row
+`fx` with the foreign currency, which the sheet shows as **≈** with a hover. Cause: AF India's
+Benevity listing (charity id `356-`) takes USD and GBP gifts, and the rollups summed raw
+`amount` in ₹. `server._CC_USD_TO_INR` reads its rate from `fx`.
+
 ### Issues and needs (`apps_script/modules/issues.js`, December 2026)
 One rule for a grant's issues, read everywhere they show. `_issueBuckets(grants)` sorts the
 red and amber flags (`compliance.flags`) into **docs** (family `docs`), **overdue** (a `reporting`
 flag labelled overdue) and **other** (budget, reports due soon, concerns). Info flags are left out.
 A concern and an account-level overdue report ride on every committed grant of the account, so
 they are counted once per account. Readers: the Giving summary line (`_issueCounts`, click a count
-to list it under the line via `_issToggle`), the sheet's three columns (`_shIssueCells`), the
+to list it under the line via `_issToggle`), the sheet's three columns (`_shIss`), the
 account Overview card (`_needsFlagsCard(p)`, flags from `p.donations.grants`, which `getDonations`
 decorates, needs from `p.todos`) and the grant page (`_nfSlot(aid,gid)`: getGrantFull carries
 neither, so it loads `getTodos` and, unless the Giving payload already has the grant, `getDonations`,

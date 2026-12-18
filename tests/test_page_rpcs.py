@@ -372,6 +372,38 @@ def test_pipeline_institution_donation_without_grant():
     assert full["archived_grants"] == []
 
 
+def test_pipeline_foreign_currency_gifts_convert_to_the_entity_currency():
+    # A USD gift to AF India's Benevity listing used to be added to rupee totals as rupees
+    # ($7,000 showed as Rs 7,000). It is AF India money, so it stays on India, converted.
+    import fx
+    now = webdb.now_iso()
+    webdb.insert("accounts", {"account_id": "ACC-IND-RAVI", "account_name": "Ravi Test",
+                              "type": "Individual", "created_by": "t", "created_at": now})
+    webdb.insert("accounts", {"account_id": "ACC-ACMEX", "account_name": "Acme Trust",
+                              "type": "Foundation", "created_by": "t", "created_at": now})
+    for did, aid, cur, amt in (("DON-FX1", "ACC-IND-RAVI", "USD", 100.0),
+                               ("DON-FX2", "ACC-IND-RAVI", "INR", 500.0),
+                               ("DON-FX3", "ACC-ACMEX", "GBP", 10.0)):
+        webdb.insert("donations", {"donation_id": did, "platform": "Benevity-India",
+                                   "date": "2026-05-12", "year": "2026", "currency": cur,
+                                   "amount": amt, "account_id": aid, "account_name": "x",
+                                   "tag_type": "Individual", "entity": "AF India", "ingested_at": now})
+    ind = server.getPipeline(USER)["AF India"]
+    ravi = next(i for i in ind["individuals"] if i["account_id"] == "ACC-IND-RAVI")
+    assert ravi["currency"] == "INR" and ravi["fx"] == "USD"
+    assert ravi["cur_fy"] == 100.0 * fx.RATES_TO_INR["USD"] + 500.0
+    acme = next(i for i in ind["institutions"] if i["account_id"] == "ACC-ACMEX")
+    assert acme["currency"] == "INR" and acme["fx"] == "GBP"
+    assert acme["total"] == 10.0 * fx.RATES_TO_INR["GBP"]
+
+
+def test_fx_refuses_a_currency_it_has_no_rate_for():
+    import fx
+    assert fx.convert(5, "", "INR") == 5.0 and fx.note("INR", "INR") == ""
+    with pytest.raises(ValueError):
+        fx.convert(5, "JPY", "INR")
+
+
 def test_getdonorfull_archived_grant_surfaces_and_clears_flag():
     now = webdb.now_iso()
     webdb.insert("accounts", {"account_id": "ACC-EXC", "account_name": "Example Corp Ltd",

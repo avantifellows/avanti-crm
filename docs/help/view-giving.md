@@ -103,23 +103,48 @@ and it moves rightward on its own (see [the pipeline](page:pipeline)).
    where a grant had only carry forward dropped it from the file even though the page showed the
    money.
 
-## The sheet: one row per grant
+## The sheet: one row per account
 
-Every tile shows the same columns:
+Each tile is one row per **account**: its money added up, its most advanced stage, and what it
+has given us so far. Click a row (or **▸**) to open it: one row per grant underneath, the grants
+in that stage first, then **every other grant the account has had**. Grants still live in
+another stage (an Approved grant beside a Cultivation ask, say) come next, in full colour, and
+the line under the account's name says so before you open it (*1 other stage*): a donor you are
+chasing may already be giving. Old and ended
+grants come last, in grey. So the history of a funder is on every tile: a renewal in the FY28 Pipeline sits right
+above the FY26 and FY27 grants it continues, with their money in the same year columns. **expand
+all** on the group's line opens every account at once.
+
+A grant that renews an earlier one is marked **↻** (hover it for which). An account with a single
+grant and nothing earlier has nothing to open: its row is that grant, edited in place, and a click
+opens the grant page.
+
+The tiles share their first columns and then each shows what matters at its stage:
 
 | Column | What it holds | Edit in place |
 |---|---|---|
-| **Account** | The funder; its name shows once per account, then **〃** | — |
-| **Grant** | The start of the grant's name (hover for the full name and its code) | — |
+| **Account** | The funder, and under it the grant's name, or *3 grants · 2 earlier* | — |
 | **Type** | The funder type: CSR, Corporate, Foundation, Individual, Award | — |
-| **FC** | FC or NFC: which FCRA account the money lands in, per grant | Yes |
-| **POC** | The account's FR POC | — |
-| **Stage** | The grant's status, as a pill coloured by group: green Committed, teal Pipeline, blue Cultivation | Yes |
-| **FY26 · FY27 · FY28** | The year before the one you picked, that year (shaded), and the year after | Yes |
-| **Likely** | Likelihood the ask lands: High / Medium / Low (Pipeline and Cultivation only) | Yes |
-| **Decision** | When the donor decides (Pipeline and Cultivation only) | Yes |
-| **Docs · Overdue · Other** | The grant's issues as three counts: documents missing, reports overdue, other issues (blank when none) | — |
-| *(last)* | The account's open needs, e.g. *6 needs* (click to open the account) | — |
+| **FC** | FC or NFC: which FCRA account the money lands in, per grant | Yes, on a grant |
+| **POC / FR owner** | The account's FR POC | Yes |
+| **Stage** | The most advanced live grant, as a pill coloured by group (green Committed, teal Pipeline, blue Cultivation), *+2* when there are more | Yes, on a grant |
+| **FY26 · FY27 · FY28** | The year before the one you picked, that year (shaded), and the year after. On the account, its grants added up | Yes, on a grant |
+| **Giving till date** | On the account: everything it has given this entity so far, across all its grants and gifts (money received; hover for the count and the first and last gift). On a grant: what that grant has committed up to the year you picked | — |
+| **Given FY26 · Given FY27** | What the account gave in the year before the one you picked, and in that year (money received, by the entity's own year). With no gifts recorded, what its won grants committed in that year, marked *grants* | — |
+
+Then, per tile:
+
+- **Committed**: **Docs · Overdue · Other**, the issues of the account's grants as three counts
+  (see below), **Last interaction** (when they last wrote to us or we met them, and days since) and the account's
+  open needs (*6 needs*, click to open the account).
+- **Pipeline**: the same columns as Cultivation, in the same order (see the next section), except
+  that the ask is the three years with **Likely** (High / Medium / Low) after them, in place of one
+  Potential ask.
+- **Cultivation**: see [the next section](#the-cultivation-tile-has-its-own-columns).
+
+The sheet is wider than most screens. Scroll it sideways and the **Account** column stays where it
+is, so you always know whose row you are reading (with the select boxes on, they stay too). Every
+list in the CRM does the same.
 
 **Editing a cell.** Every value reads as plain text. Hover a row and the values you can change
 get a dotted underline; click one (or Tab to it and press Enter) and it becomes a dropdown, a
@@ -147,6 +172,60 @@ gifts) cannot be edited here, because it is money received, not a plan: its stag
 or *Renewal ask*, and hovering it shows the last gift.
 
 Viewers who cannot edit see the same sheet as text.
+
+## The Cultivation tile has its own columns
+
+An ask in Cultivation owes no paperwork yet, so the year columns, Likely and the issue counts say
+little about it. The Cultivation tile shows the 17 lead fields instead, one column each, in this
+order. Pipeline shows the same columns in the same order, with the three years and Likely where
+Cultivation has Potential ask:
+
+| Column | What it holds | Where you set it |
+|---|---|---|
+| **Account** | The funder | — |
+| **Giving till date · Given FY26 · Given FY27** | What the account has given: so far, and in each of the two years (see above) | Worked out |
+| **Introduced by** | Who brought us to them | Click it here |
+| **FR owner** | The account's FR POC, accountable for moving it | Click it here |
+| **Next action owner** | Who does the next step: the assignee of the soonest open task | Click it: opens the task |
+| **Stage** | Qualified lead, Outreach made, In conversation, Concept note | Click it here |
+| **Type** | CSR / Foundation / Corporate / Individual, per grant | Click it here |
+| **FC** | FC or NFC | Click it here |
+| **Priority** | H / M / L | Click it here |
+| **Priority reason** | *Size of potential gift*, *Strong fit*, *Warm intro*, *Timing*, *Low fit*, *Unresponsive*, *Small ticket* | Click it here |
+| **Next step** | The soonest open task on the account, with its due date (red when late). *none* means nobody has one: click it to add one | Click it: opens the task, or a new one |
+| **Last interaction** | The last real two-way contact: an email **from them**, or a meeting held. An email we sent with no reply does not count. *never* when neither has happened | Worked out |
+| **Days since** | Days since the last interaction, amber past 90 | Worked out |
+| **Funder interests** | What they fund: geography, theme, grade, ticket size | Click it here |
+| **Potential ask** | What we expect to ask: this year's amount, else next year's | Click it here |
+| **Expected closure** | The year the ask sits in. Move the amount to another year to change it | The ask |
+| **Decision date** | When the funder decides: their budget cycle | Click it here |
+| **Decision maker** | The person tagged *Decision maker* in **Who to talk to** on the account, else its Grant Lead | Click it: pick one of the account's contacts |
+| **In stage since** | The date the stage last changed, and days since (amber past 90). The CRM's history of stage changes starts in June 2026, so an older ask counts from then | Worked out |
+
+The giving columns come right after **Account** on every tile, so a funder's history is the first
+thing you see. The sheet is wide: scroll it sideways and the Account column stays in place. Each
+tile's totals sit on the **Total** row under its name.
+
+Every cell you can set is a click away (editors only): click it, pick or type, and it saves. The
+ones marked *Worked out* follow the mail, the meetings, the stage history and the gifts, so there
+is nothing to type: to change one, change what it comes from. **Expected closure** moves when you
+move the ask to another year.
+
+The funder's budget cycle is the **Decision date**: the date they decide. The expected closure is
+the year you put the ask in.
+
+The four account fields behind the Priority column live in a **Cultivation** card on the account
+page: Priority, Priority reason, Introduced by and Funder interests. See
+[Account page](page:view-account-detail).
+
+## Gifts made in another currency
+
+A few donors gave to AF India in dollars or pounds, for example through AF India's listing on
+Benevity, which employees of US and UK companies use. Those gifts are AF India's, so they sit on
+the AF India view, but they used to be added to the rupee totals as if they were rupees. They are
+now converted at the CRM's fixed rate (US$1 = ₹83, £1 = ₹105) and the amount shows with **≈**;
+hover it to see the currency the gift was made in. The figure is approximate: the rupees the bank
+actually credited can differ.
 
 ## The year column is Funds available
 
@@ -381,6 +460,15 @@ due. A donor who last gave **more than three years** before the
 viewed year is **lapsed**: hidden, and left out of the Pipeline tile, unless you press
 **Show N lapsed** above the sheet. (It listed 90 renewals for AF India, many last heard
 from in 2011.) A donor who has never given is a first ask, not lapsed, and always shows.
+
+### Renewal not started
+
+A Signed or Approved grant that ends within the next six months (or has already ended), with no
+renewal linked to it, is flagged **Renewal not started**. It counts among the grant's **Other**
+issues, and in the Pipeline of the year after it ends it shows as a faint italic row with last
+year's amount for reference (*last ₹75L*). Faint rows add nothing to the totals. To clear it, open
+the grant and use its **Renewal** box: **Start renewal** creates next year's ask already linked,
+or link a renewal you already made, or mark it **Not renewing**. See [Grant page](page:view-grant-detail).
 
 ## When to use it
 
