@@ -7,34 +7,42 @@ is worked through its life, and almost everything edits inline.
 
 ## Finding your way around the page
 
-- **Issues and needs.** The first card is this grant's issues as three counts (**documents
-  missing**, **reports overdue**, **other issues**: click one for the reasons) and the account's
-  open needs, this grant's own first and marked *this grant*. Click a need for its evidence,
-  **Open** and **✓ Done**. It is the same card as on the account Overview, and the counts match the
-  grant's row on [Giving](page:view-giving), whose rows open this page.
+The page is one column, read top to bottom. Every field edits in place.
 
-- **Jump chips.** Under the header is a row of chips, one per card: Funds, Budget by year, Line
-  items, Projection, Documents (with how many links are filled), MoU summary, Notes, AI read, Comms
-  plan, Reporting and Meetings (with counts). Click one to jump to that card. The row stays at the
-  top as you scroll. On a narrow screen a **Details & people** chip jumps to the People /
-  Pipeline status / Grant attributes cards, which sit below the others there.
-- **Collapsible cards.** Click a card's title to collapse it to one line; click the line to open it
-  again. **Line items**, **Projection** and the **AI read** start collapsed because they are long
-  and read-only here. Your choices are remembered on this computer and apply to every grant.
+- **Getting to the account.** Above the grant's name is *← Back | Account: <name> › this grant*,
+  and beside the name an **Open account: <name> →** button. Either opens the donor's account page.
+  **← Back** goes to wherever you came from.
+- **The line under the name** gives the status, account, entity, grant code, the money committed
+  (and over which years) and the end date.
+- **Section chips.** Under the header is a row of chips, one per section, which stays at the top as
+  you scroll. Click one to jump there. The first shows the counts (*Issues 4 · Tasks 3*); Documents,
+  Reporting, Meetings and Comms plan show how many they hold.
+- **Issues and tasks** come first. Each issue with this grant is on its own line, with the reason
+  under it and a link to the section where you fix it (*Documents ↓*, *Funds ↓*, *Renewal ↓*).
+  An issue clears by itself once its field is fixed. They are the same issues counted on
+  [Giving](page:view-giving) and the account page: documents missing, reports overdue and other
+  issues. Below them are the account's open tasks, this grant's own first and marked *this grant*.
+  Click a task for its evidence, **Open** and **✓ Done**.
+- **Details** comes next, in four groups:
+  - **Status**: Status, Likelihood (High / Medium / Low), Submission deadline and Decision date.
+    A Rejected or Deprioritized grant also shows the reason here.
+  - **Term and people**: the Term (start → end on one line: click either date to change it),
+    FR POC, Ops POC and meeting cadence. The FR POC belongs to the account, so changing it here
+    changes it for all of that donor's grants.
+  - **Classification**: grant code, donor type, FC / NFC, currency, entity, cost centres,
+    flexibility, line-item adherence, utilisation rule, reserves & surplus, and the link to the
+    Budget app.
+  - **Renewal**: which grant this one renews and which renews it, with **Start renewal** and
+    **Not renewing** buttons on a grant we won.
+- **Then the money** (Funds, Budget by year, Line items, Projection), **Documents**, **Reporting**,
+  **Meetings**, **Comms plan**, **Notes** and the **AI read**. The **MoU summary** is last.
+- **Collapsible sections.** Click a section's title to collapse it to one line; click the line to
+  open it again. **Line items**, **Projection** and the **AI read** start collapsed because they are
+  long and read-only here. Your choices are remembered on this computer and apply to every grant.
   **Expand all** / **Collapse all** sit at the end of the chips.
 - **Actions keep your place.** Marking a report done, reopening or deleting one, saving the
   reporting or meeting form, or marking a meeting held or missed refreshes the page without
   jumping back to the top.
-- **The right-hand column has three boxes, and every field in them edits in place.**
-  - **People** — FR POC, Ops POC and meeting cadence.
-  - **Pipeline status** — Status, Likelihood (High / Medium / Low), Submission deadline and
-    Decision date. A Rejected or Deprioritized grant also shows the reason here.
-  - **Grant attributes** — Donor type (CSR, Corporate, Individual, Foundation, Award), FC / NFC,
-    Currency, Entity and the Term (start → end, on one line: click either date to change it). Under
-    **Classification** in the same box: grant code, cost centres, flexibility, line-item adherence,
-    utilisation rule, reserves & surplus, and the link to the Budget app.
-
-  The column stays beside you as you scroll; if it doesn't all fit on screen, scroll inside it.
 
 ## What a grant carries
 

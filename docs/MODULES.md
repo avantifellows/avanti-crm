@@ -937,10 +937,14 @@ Pipeline tile counts its orgs. The grant's **term** is structured
 **`start_date` / `end_date`** (replacing the old free-text `period`); they drive the
 org-**Lapsed** signal and were backfilled from the FY span. The grant detail page edits
 **every field inline** (no big form — the Grants form is create-only); see [DESIGN.md](DESIGN.md).
-Its right rail is three cards (Dec 2026): **People** (FR POC — written to the *account*, Ops POC,
-meeting cadence), **Pipeline status** (status, likelihood, submission deadline, decision date, the
-rejection reason when it applies) and **Grant attributes** (donor type = `grant_type`, `fc_nfc`,
-currency, entity, the term as one start → end line, then the Classification fields).
+The page is one column since 18 Dec 2026 (`apps_script/modules/grant_page.js`): Issues and tasks
+first, then a **Details** section with four groups: **Status** (status, likelihood, submission
+deadline, decision date, the rejection reason when it applies), **Term and people** (the term as one
+start → end line, FR POC — written to the *account*, Ops POC, meeting cadence), **Classification**
+(grant code, donor type = `grant_type`, `fc_nfc`, currency, entity, cost centres, flexibility,
+line-item adherence, utilisation rule, reserves & surplus) and **Renewal** (with its buttons). The
+money, documents, reporting, meetings, comms, notes and AI read follow; the MoU summary is last.
+A breadcrumb and an **Open account →** button lead to the account.
 **FC / NFC per grant (Dec 2026).** `grants.fc_nfc` (FC / NFC) moved down from the account, because
 one donor can fund grants from both Indian and foreign money. [`grant_fcra.py`](../grant_fcra.py)
 owns the rules: `for_grant` (own value, else the account's) feeds the Giving list, its CSV and the
@@ -953,7 +957,7 @@ is a MONEY field on Grants, as it already was on Accounts.
 the budget tool joins on (e.g. `SMC-ALM`), distinct from the immutable `grant_id` (PK/URL). `grant_id`
 stays decoupled and unchangeable, so renaming a code never breaks URLs or FKs. `searchGrants` (universal
 search) matches on **and returns** `grant_code`, so a grant is findable by its code (e.g. `SMX-JNV`).
-Editable inline on the grant page (Classification rail).
+Editable inline on the grant page (Details › Classification).
 
 The three rules now live in **[`grant_guards.py`](../grant_guards.py)** — pure functions over row
 dicts, so they are testable without a DB and cannot drift between the write paths that share them
@@ -1456,7 +1460,8 @@ A concern and an account-level overdue report ride on every committed grant of t
 they are counted once per account. Readers: the Giving summary line (`_issueCounts`, click a count
 to list it under the line via `_issToggle`), the sheet's three columns (`_shIss`), the
 account Overview card (`_needsFlagsCard(p)`, flags from `p.donations.grants`, which `getDonations`
-decorates, needs from `p.todos`) and the grant page (`_nfSlot(aid,gid)`: getGrantFull carries
+decorates, needs from `p.todos`) and the grant page (`_nfSlot(aid,gid)`, drawn by `_grantIssuesHtml`: every issue on its own line
+with a link to the section that fixes it, then the tasks; getGrantFull carries
 neither, so it loads `getTodos` and, unless the Giving payload already has the grant, `getDonations`,
 after the page draws). Needs are `getTodos` items that are open and near-term, concerns left out
 (they are an issue already), the focus lane first. The Overview card is `<details id="dTasks">` so

@@ -213,20 +213,24 @@ add-contact-to-institution — are separate action modals, not form fields.)
 
 List pages share the three-area toolbar; **detail pages** share a different
 spine: **header → KPI/stat strip → two columns (working area + sticky context
-rail)**. The account page (`renderDonor`) is the canonical instance; the **grant
-page** (`renderGrant`) follows the same shape (header with the name inline-editable
-→ stat strip *Committed / FY27 / Term / Status* → left work area with inline-edit
-**Amounts / Documents / MoU summary / Notes** → sticky rail *Stage / Term / Key
-dates / Classification / People*). New detail pages should follow this shape.
+rail)**. The account page (`renderDonor`) is the canonical instance.
 
-The grant page has no tabs, so it navigates differently (`apps_script/modules/grant_sections.js`):
-each middle card is wrapped in `_gSec(key, title, html, {count, closed, hint})`, a sticky strip of
-**jump chips** (`_gSecStrip`) sits under the stat strip, and clicking a card's title collapses it to
-a one-line bar. Collapse state is per person, per section key, in `localStorage` (`crm.gsec.<key>`);
-long read-only cards (line items, projection, AI read) default to collapsed. At `lg` the rail
-(`#gRail`) is capped to the viewport and scrolls on its own, so its last card is always reachable.
+**The grant page is one column (18 Dec 2026)** (`renderGrant`, `apps_script/modules/grant_page.js`):
+header (breadcrumb *← Back | Account: <name> › this grant*, the name inline-editable, a meta line
+with status, account, entity, code, money and end date, and an **Open account →** button) → jump
+chips → **Issues and tasks** → **Details** (Status · Term and people · Classification · Renewal,
+two groups to a row on a wide screen; this was the right rail) → Funds · Budget by year · Line items
+· Projection → Documents · Reporting · Meetings · Comms plan · Notes · AI read → **MoU summary** last.
+There is no stat strip and no rail. An action sits in the section it acts on (Start renewal and Not
+renewing in Renewal), not in a bar at the top.
 
-**Rails that fit the window (both detail pages).** Mark a sticky rail `data-fit-rail` and call
+It has no tabs, so it navigates with `apps_script/modules/grant_sections.js`: each section is
+wrapped in `_gSec(key, title, html, {count, closed, hint})`, a sticky strip of **jump chips**
+(`_gSecStrip`) sits under the header, and clicking a section's title collapses it to a one-line
+bar. Collapse state is per person, per section key, in `localStorage` (`crm.gsec.<key>`); long
+read-only sections (line items, projection, AI read) default to collapsed.
+
+**Rails that fit the window (the account page).** Mark a sticky rail `data-fit-rail` and call
 `_fitRails()` after `setView` (`apps_script/modules/fit_rail.js`). At `lg` it gets its own scroll and
 a max-height of "window height − where the rail starts on screen", recomputed on scroll, resize
 and layout size changes, so the last rail card is reachable at the top of the page, on a short tab,

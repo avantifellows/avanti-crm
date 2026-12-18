@@ -1,5 +1,5 @@
-// Grant page navigation: a sticky strip of jump chips, collapsible cards, and a right rail that
-// scrolls on its own.
+// Grant page navigation: a sticky strip of jump chips and collapsible sections. (The right rail
+// went on 18 Dec 2026, when the page became one column: modules/grant_page.js.)
 //
 // Why: the grant page's middle column runs ~5,000px (line-item budget, projection, reporting
 // timeline, MoU summary, the AI read), and the right rail (Stage · Term · Key dates ·
@@ -31,8 +31,7 @@
       '.gsec-t:hover{color:#0f766e}'+
       '#gsecStrip{top:var(--gsec-hdr,56px)}'+
       '#gsecStrip .gchip.gchip-on{background:#0f766e;color:#fff;border-color:#0f766e}'+
-      // The rail's height/scroll come from modules/fit_rail.js (data-fit-rail); only its sticky top is here.
-      '@media (min-width:1024px){#gRail{top:var(--gsec-top,120px)}}';
+      '';
     document.head.appendChild(s);
   }
 
@@ -61,8 +60,6 @@
         return '<button type="button" data-gchip="'+s.key+'" onclick="_gSecJump(\''+s.key+'\')" class="gchip shrink-0 px-2.5 py-1 rounded-full border border-zinc-200 bg-white text-xs text-zinc-700 hover:border-teal-600 hover:text-teal-700">'+
           esc(s.title)+(s.count!=null&&s.count!==''?' <span class="opacity-60">'+esc(String(s.count))+'</span>':'')+'</button>';
       }).join('')+
-      // Below lg the rail (People, Pipeline status, Grant attributes) sits under the cards.
-      '<button type="button" onclick="_gSecJumpRail()" class="lg:hidden shrink-0 px-2.5 py-1 rounded-full border border-teal-600 bg-white text-xs text-teal-700">Details &amp; people</button>'+
       '<span class="ml-auto shrink-0 pl-2 text-xs text-zinc-400">'+
         '<a class="cursor-pointer hover:text-teal-700" onclick="_gSecAll(true)">Expand all</a> · '+
         '<a class="cursor-pointer hover:text-teal-700" onclick="_gSecAll(false)">Collapse all</a></span></div>';
@@ -127,6 +124,5 @@
     var c=document.querySelector('[data-gchip="'+key+'"]');
     if(c){c.classList.add('gchip-on');setTimeout(function(){c.classList.remove('gchip-on');},1200);}
   };
-  window._gSecJumpRail=function(){var r=document.getElementById('gRail');if(r)r.scrollIntoView({behavior:'smooth',block:'start'});};
   window._gSecAll=function(open){SECS.forEach(function(s){_gSecToggle(s.key,open);});};
 })();
