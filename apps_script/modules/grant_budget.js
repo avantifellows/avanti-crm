@@ -10,6 +10,9 @@
 // app) keeps the old hand-entered Utilised / as-of fields instead.
 
 function _gbPct(a,b){return b>0?Math.round(a*100/b):null;}
+// Over / under is read off the ROUNDED %, the number on the screen: a line a few rupees over its
+// budget shows 100%, and must not be red (18 Dec 2026, seen on a live grant).
+function _gbOver(spent,budget){var p=_gbPct(spent,budget);return p!=null&&p>100;}
 function _gbPctCell(p,warn){return p==null?'<span class="text-zinc-300">—</span>':'<span class="num'+(warn?' text-red-700 font-semibold':'')+'">'+p+'%</span>';}
 function _gbMonthLabel(ym){var m=/^(\d{4})-(\d{2})$/.exec(ym||'');if(!m)return ym||'';
   return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+m[1];}
@@ -39,17 +42,17 @@ function _grantBudgetHtml(b,o){
   var h='<div class="card ring-soft p-5 mb-4">'+head+'<table class="text-sm"><tbody>'+rows+'</tbody></table>';
   // What the year-end figure means for this grant's money, by its utilisation rule.
   var gap=funds-eoy;
-  if(funds>0&&gap>1){
+  if(ePct!=null&&ePct<100){
     var lost=/full/i.test(g.utilisation||'');
     h+='<div class="mt-3 text-sm rounded-lg px-3 py-2 '+(lost?'bg-amber-50 border border-amber-200 text-amber-900':'bg-zinc-50 text-zinc-600')+'">'+
       esc(money(gap,'INR'))+' projected unspent at year end'+(lost?' — this grant\u2019s rule is Full utilisation, so unspent money is lost.':(/carry/i.test(g.utilisation||'')?', to carry forward.':'.'))+'</div>';
-  }else if(funds>0&&gap<-1)h+='<div class="mt-3 text-sm rounded-lg px-3 py-2 bg-red-50 border border-red-200 text-red-800">Projected to overspend by '+esc(money(-gap,'INR'))+'.</div>';
+  }else if(_gbOver(eoy,funds))h+='<div class="mt-3 text-sm rounded-lg px-3 py-2 bg-red-50 border border-red-200 text-red-800">Projected to overspend by '+esc(money(-gap,'INR'))+'.</div>';
   if(Math.abs((b.funds||0)-funds)>1)h+='<div class="mt-2 text-xs text-zinc-500">The Budget app holds '+esc(money(b.funds,'INR'))+' for this grant; the % above are against the CRM\u2019s '+esc(money(funds,o.cur))+'.</div>';
   // Donor line items: the line budget is the Budget app's (the donor's), not editable here.
   var lines=(b.lines||[]).filter(function(l){return l.funds||l.actuals||l.projection;});
   if(lines.length){
     h+='<div class="mt-5 text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Line items</div><div class="overflow-x-auto scroll-thin"><table class="modern" style="margin:0"><thead><tr><th>Line item</th><th class="text-right">Budget</th><th class="text-right">Actuals</th><th class="text-right">% utilised</th><th class="text-right">Year-end</th><th class="text-right">% of budget</th></tr></thead><tbody>'+
-      lines.map(function(l){var e=l.actuals+l.projection,ep=_gbPct(e,l.funds),over=l.funds>0?e-l.funds>1:e>1;
+      lines.map(function(l){var e=l.actuals+l.projection,ep=_gbPct(e,l.funds),over=_gbOver(e,l.funds);
         return '<tr><td>'+esc(l.line||'(grant level)')+'</td><td class="text-right num">'+esc(money(l.funds,'INR'))+'</td><td class="text-right num">'+esc(money(l.actuals,'INR'))+'</td><td class="text-right">'+_gbPctCell(_gbPct(l.actuals,l.funds))+'</td><td class="text-right num'+(over?' text-red-700 font-semibold':'')+'">'+esc(money(e,'INR'))+'</td><td class="text-right">'+_gbPctCell(ep,over)+'</td></tr>';}).join('')+
       '</tbody></table></div>';
   }

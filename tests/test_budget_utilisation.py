@@ -107,3 +107,14 @@ def test_grant_page_reads_it_and_the_rpc_is_a_read():
     assert server.RPC["getGrantBudget"] is bu.getGrantBudget and "getGrantBudget" in server._READ_OK
     page = (ROOT / "apps_script" / "modules" / "grant_page.js").read_text()
     assert "_grantBudgetHtml(p.budget" in page and "_grantAllocCard" not in page
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node not installed")
+def test_over_budget_flag_follows_the_rounded_percent():
+    """A line a few rupees over its budget shows 100% and must not be red; 101% is."""
+    import json
+    import subprocess
+    js = (ROOT / "apps_script" / "modules" / "grant_budget.js").read_text()
+    probe = js + "\nconsole.log(JSON.stringify([_gbOver(530004,530000),_gbOver(535400,530000),_gbOver(8700,0),_gbPct(1,0)]));"
+    out = subprocess.run(["node", "-e", probe], capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == [False, True, False, None]
