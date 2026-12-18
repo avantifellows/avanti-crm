@@ -2,7 +2,7 @@
 // became one column (Akshay: "a single column layout - the grant attributes ... up top - actions
 // as buttons start renewal etc"). Top to bottom:
 //   Issues and tasks · Details (status, term and people, classification, renewal) · the money
-//   (funds, budget by year, line items, projection) · Documents · Reporting · Meetings ·
+//   (budget and utilisation, budget by year) · Documents · Reporting · Meetings ·
 //   Comms plan · Notes · AI read · MoU summary.
 // Every section is a collapsible _gSec (modules/grant_sections.js) with a jump chip. The issues
 // and tasks load after the page draws (_nfSlot, modules/issues.js); so does the renewal box
@@ -78,23 +78,10 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
   h+='<div id="gMain" class="min-w-0 max-w-5xl">';
   h+=_gSec('tasks','Issues and tasks',_nfSlot(p.account_id,id));   // filled once it loads (modules/issues.js)
   h+=_gSec('details','Details',det);
-  // Amounts (inline per FY)
-  // Funds available for the current year, as its two stored halves and their sum. The sum is
-  // the number people plan against; the halves are why it is that number. Budgeted is the
-  // year's own inline field, so editing either row edits the same value the year list shows.
-  var _cfv=gnum(g['fy'+_curY+'_carry']),_bgv=gnum(g['fy'+_curY+'_amount']);
-  h+=_gSec('funds','Funds','<div class="card ring-soft p-5 mb-4"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-3">Funds available · '+_yl(_curY)+(cur?' <span class="text-zinc-400 normal-case font-normal">· '+esc(cur)+'</span>':'')+'</div>'+
-    '<table class="w-full text-sm" style="max-width:26rem"><tbody>'+
-    '<tr><td class="py-1 text-zinc-500">Budgeted</td><td class="py-1 text-right num">'+_inlineText('grant',id,'fy'+_curY+'_amount',_bgv||'','set')+'</td></tr>'+
-    '<tr><td class="py-1 text-zinc-500" title="Unspent money this grant brought into the year. It belongs on the grant still spending the money, never on a newer grant that replaced it.">Carry forward</td><td class="py-1 text-right num">'+_inlineText('grant',id,'fy'+_curY+'_carry',_cfv||'','set')+'</td></tr>'+
-    '<tr class="border-t border-zinc-200"><td class="py-1 font-semibold">Funds available</td><td class="py-1 text-right num font-semibold">'+esc(money(_bgv+_cfv,cur))+'</td></tr>'+
-    // Utilised = SPENT so far, as of a date (grant_mou_utilised.py). The % is read against the
-    // funds available of the year the as-of date falls in, on the grant's own calendar — the
-    // server works it out, so it may name a different year than the card's.
-    '<tr class="border-t border-zinc-200"><td class="py-1 text-zinc-500" title="How much of the grant has been spent, as of the date beside it. Not the Utilisation rule (Full utilisation / Carry forward allowed), which is the donor\u2019s spend policy.">Utilised</td><td class="py-1 text-right num">'+_inlineText('grant',id,'utilised_amount',g.utilised_amount||'','set')+'</td></tr>'+
-    '<tr><td class="py-1 text-zinc-500">as of</td><td class="py-1 text-right">'+_inlineDate('grant',id,'utilised_as_of',g.utilised_as_of)+'</td></tr>'+
-    '<tr><td></td><td class="py-1 text-right text-xs text-zinc-500" id="gUtilPct">'+_gUtilPct(p.utilised,g.entity)+'</td></tr>'+
-    '</tbody></table></div>');
+  // Budget and utilisation: the grant's budget against actuals and the year-end projection from the
+  // daily Budget connector pull (modules/grant_budget.js). Keyed 'funds' so the Budget issues' jump
+  // links (modules/issues.js _ISS_WHERE) still land here.
+  h+=_gSec('funds','Budget and utilisation',_grantBudgetHtml(p.budget,{g:g,id:id,cur:cur,curY:_curY,yl:_yl,utilised:p.utilised}));
   h+=_gSec('years','Budget by year','<div class="card ring-soft p-5 mb-4"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-3">Approved Grant Budget by Year'+(cur?' <span class="text-zinc-400 normal-case font-normal">· '+esc(cur)+'</span>':'')+'</div>'+
     '<div class="flex flex-wrap gap-x-6 gap-y-3">'+(fys.length?fys:[{y:_curY,v:0}]).map(function(x){return '<div><div class="text-xs text-zinc-400">'+_yl(x.y)+'</div><div class="num font-medium">'+_inlineText('grant',id,'fy'+x.y+'_amount',x.v||'','set')+'</div></div>';}).join('')+'</div>'+
     '<details class="mt-3"><summary class="cursor-pointer text-xs text-teal-700">Edit all years…</summary>'+
@@ -104,11 +91,6 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
       '<tr><td class="text-zinc-500">Budgeted</td>'+fysAll.map(function(y){return '<td class="text-right num">'+_inlineText('grant',id,'fy'+y+'_amount',gnum(g['fy'+y+'_amount'])||'','set')+'</td>';}).join('')+'</tr>'+
       '<tr><td class="text-zinc-500">Carry forward</td>'+fysAll.map(function(y){return '<td class="text-right num">'+(y>=26?_inlineText('grant',id,'fy'+y+'_carry',gnum(g['fy'+y+'_carry'])||'','set'):'<span class="text-zinc-300">—</span>')+'</td>';}).join('')+'</tr>'+
       '</tbody></table></div></details></div>');
-  // The budget app's line-item budget for this grant (3 measures x 12 months). Long and
-  // read-only here, so it starts collapsed (the person's own choice wins once they toggle it).
-  h+=_gSec('lines','Line items',_grantAllocCard(p.allocations||{}),{closed:true,hint:'From the Budget app · show'});
-  // Budget-Dashboard projection breakdown (per-grant cost-centre × expense-head allocation).
-  h+=_gSec('projection','Projection',_grantProjCard(p.projection||{}),{closed:true,hint:'From the Budget Dashboard · show'});
   // Documents (inline urls)
   function docRow(label,field){var v=g[field]||'';return '<div class="flex items-center justify-between gap-3 py-1.5 border-b border-zinc-50 last:border-0"><span class="text-sm text-zinc-600 whitespace-nowrap">'+label+(v?' <a href="'+esc(v)+'" target="_blank" class="text-teal-600">↗</a>':'')+'</span><span class="text-sm text-right truncate" style="max-width:60%">'+_inlineText('grant',id,field,v,'— add link')+'</span></div>';}
   var _docF=['proposal_link','budget_link','mou_link','reports_link','kpi_link','folder_link'];

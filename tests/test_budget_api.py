@@ -320,25 +320,11 @@ def test_server_refresh_keeps_its_csv_signature(api_db, monkeypatch, tmp_path):
     assert (n, source) == (1, "csv")
 
 
-def test_refresh_rpc_reports_the_source_it_actually_got(api_db, monkeypatch, tmp_path):
-    """The ↻ button's payload: a CSV fallback must not come back looking like a live pull."""
+def test_no_refresh_button_rpcs():
+    """Budget numbers arrive by the scheduled pulls only (Akshay, 18 Dec 2026: "remove the budget
+    refresh button from CRM - only daily pull from connector to be used")."""
     import server
-    csv_path = tmp_path / "proj.csv"
-    csv_path.write_text(CSV_BODY)
-    monkeypatch.setattr(budget_api, "CSV_PATH", str(csv_path), raising=False)
-    monkeypatch.setattr(server, "_PROJ_BUDGET_CACHE", None, raising=False)
-    _serve(monkeypatch, requests.ConnectionError("down"))
-    out = budget_api.refreshBudgetProjection("u")
-    assert out["source"] == "csv" and out["rows"] == 1
-    _serve(monkeypatch, _Resp([{"Cost Centre": "Tech", "Grant": "G-NEW",
-                                "Annual (INR)": "4000"}]))
-    out = budget_api.refreshBudgetProjection("u")
-    assert out["source"] == "api" and out["grants"] == 1
-
-
-def test_both_rpcs_are_registered_under_their_own_names():
-    import server
-    assert server.RPC["refreshBudgetProjection"] is budget_api.refreshBudgetProjection
+    assert "refreshBudgetProjection" not in server.RPC and "refreshBudgetFeeds" not in server.RPC
     assert server.RPC["getProjectionStatus"] is budget_api.getProjectionStatus
 
 

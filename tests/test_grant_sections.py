@@ -28,7 +28,7 @@ def test_render_grant_wires_sections_strip_and_rail():
     assert src.index("setView(h)") < src.index("_gSecInit()")
     keys = re.findall(r"_gSec\('([a-z]+)'", src)
     assert len(keys) == len(set(keys)), "section keys must be unique"
-    for k in ("tasks", "details", "funds", "lines", "projection", "docs", "mou", "notes", "ai", "comms", "reporting", "meetings"):
+    for k in ("tasks", "details", "funds", "years", "docs", "mou", "notes", "ai", "comms", "reporting", "meetings"):
         assert k in keys, k
     # Issues and tasks first, then Details; the MoU summary at the bottom (Akshay, 18 Dec 2026).
     assert keys[:2] == ["tasks", "details"] and keys[-1] == "mou", keys
@@ -50,7 +50,7 @@ def test_details_holds_the_old_rail_and_renewal_buttons():
 
 def test_long_readonly_cards_default_collapsed():
     src = _render_grant()
-    for k in ("lines", "projection", "ai"):
+    for k in ("ai",):
         assert re.search(r"_gSec\('" + k + r"'[^\n]*closed:true", src), k
 
 

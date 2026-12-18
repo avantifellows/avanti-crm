@@ -23,9 +23,12 @@ on **Draft** or **WIP**.
 
 ## Utilised amount
 
-How much of the grant has been **spent**, as of a date. On the grant page's **Funds** card, under
-Funds available: **Utilised** (an amount, typed the way you type budgets: commas and ₹ are fine) and
-**as of** (the date the figure is true on). Below them the CRM shows the percentage:
+How much of the grant has been **spent**, as of a date. Since 18 Dec 2026 the grant page's
+**Budget and utilisation** section reads this from the Budget app (actuals from Tally, up to the last
+closed month), so for most grants there is nothing to type. The hand-entered figure below is kept for
+a grant the Budget app does not carry (no grant code, or an AF USA grant): there the section shows
+**Utilised** (an amount, typed the way you type budgets: commas and ₹ are fine) and **as of** (the
+date the figure is true on). Below them the CRM shows the percentage:
 
 > **75%** of FY27 funds available
 

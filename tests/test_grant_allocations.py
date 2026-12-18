@@ -392,7 +392,7 @@ def test_nightly_hook_includes_the_derived_allocations(alloc_db, monkeypatch):
     assert webdb.rows("budget_projection", "fy=?", (FY,))[0]["dli"] == "Rent"
 
 
-# --- Giving page freshness line + ↻ (budget_api.feed_status / refreshBudgetFeeds) --------
+# --- Giving page freshness line (budget_api.feed_status) --------
 
 def test_feed_status_reports_the_live_and_committed_ages_separately(alloc_db):
     """Amount Mismatch reads Committed (hand export); No budget reads the live Allocated
@@ -412,15 +412,6 @@ def test_feed_status_reports_the_live_and_committed_ages_separately(alloc_db):
 def test_feed_status_on_an_empty_table_is_blank_not_an_error(alloc_db):
     st = budget_api.feed_status(FY)
     assert (st["live_at"], st["committed_at"]) == ("", "")
-
-
-def test_refresh_button_is_the_nightly_pull_and_editor_only(alloc_db, monkeypatch):
-    import server
-    monkeypatch.setattr(budget_api, "nightly_refresh", lambda: {"grant_allocations": 2})
-    out = budget_api.refreshBudgetFeeds("u")
-    assert out["refreshed"] == {"grant_allocations": 2} and "live_at" in out["status"]
-    assert server.RPC["refreshBudgetFeeds"] is budget_api.refreshBudgetFeeds
-    assert "refreshBudgetFeeds" not in server._READ_OK       # rewrites three tables
 
 
 def test_dashboard_payload_carries_the_feed_status(alloc_db, monkeypatch):

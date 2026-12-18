@@ -43,7 +43,7 @@ import account_domains                  # save an account's domain learnt from i
 import compliance as _compliance       # Compliance → Agreements: docs + reporting, grant by grant
 import concern_tasks                 # Giving's AI donor concern as a closable task (store 'concern')
 import task_focus, task_overdue, task_grid  # Tasks page lanes (focus | suggestion) + reporting horizon; overdue rule; Grid mode's inline kinds + paste
-import budget_api as _budget_api      # budget app → CRM: the per-line projection (live pull, CSV fallback)
+import budget_api as _budget_api, budget_utilisation as _bu   # budget app → CRM; _bu: actuals + projection from the daily connector pull
 import funder_type, fx, donation_grants                # funder type: CSR / Individual / Foundation / Award; fx: gifts in another currency
 import giving_export                  # Giving CSV: the entity's FY calendar + the Funds available (Budgeted + Carry) columns
 import gazetteer                     # GeoNames city gazetteer: structured location display + search
@@ -5261,11 +5261,9 @@ def getGrantFull(user, grantId):
                             key=lambda r: (r.get("quarter") or "Z", r.get("due_date") or "Z")),
             "reporting": _reporting_for(grant_id=grantId),
             "meetings": getGrantMeetings(user, grantId),
-            "projection": getGrantProjection(user, grantId),
-            # The budget app's line-item budget for this grant — 3 measures x 12 months,
-            # deliberately NOT merged into budget_lines (why: the grant_allocations DDL).
-            "allocations": _budget_api.grant_allocations(
-                _CC_FY, g.get("grant_code") or "", _funds_available(g, _CC_FY_YEAR)),
+            # Actuals, projection, line items and expense heads from the daily Budget connector
+            # pull (budget_utilisation.py); the page's Budget section reads only this.
+            "budget": _bu.for_grant(g.get("grant_code") or ""),
             # Option list so the rail's ops-POC + cost-centre fields are lookups, not free
             # text. (No fr_team: FR POC is the account's and is edited there.)
             "ops_team": _team_picker_options("Operations"),
@@ -9486,7 +9484,7 @@ RPC = {f.__name__: f for f in [
     importRazorpayAPI, stripeFcStart, stripeFcSave, importStripeFC, stripeFcStatus, money_refresh.refreshMoneyFeeds, receipt_queue.listReceiptQueue, receipt_queue.skipReceipt, receipt_recipient.setReceiptRecipients, rpc_profile.profileRpc, receipt_queue.startReceiptEmailCheck, receipt_queue.getReceiptEmailCheck, donor_hints.getDonorHintNever, donor_hints.setDonorHintNever,
     generateReceipt, sendReceipt, setReceiptMethod, setReceiptType, mintDonorToken, getDonorPageUrl, setAccountType, enrichChecks,
     importStripeAPI, searchAccounts, searchContacts, searchGrants, getHelp, searchHelp, helpChat, searchDonorTargets, startEmailSearch, getEmailSearch, accountForInstitution, getChannels, resolveTagging, resolveQuestion, bulkIgnoreTagging, bulkTaskAction, addDepositAdjustment, getDonationHistory,
-    getCostCentreFunding, getGrantProjection, _budget_api.refreshBudgetProjection, _budget_api.getProjectionStatus, _budget_api.refreshBudgetFeeds, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
+    getCostCentreFunding, getGrantProjection, _budget_api.getProjectionStatus, _bu.getGrantBudget, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
     setInlineField, setInlineFields, task_grid.setInlineCells, _gg.suggestGrantCode, gazetteer.searchLocations, searchPrivateContacts, contact_phones.getContactPhone, contact_phones.setContactPhone, contact_phones.agentWhatsappLinks, agent_permissions.getAgentPermissions, agent_permissions.setAgentPermission, donation_pan.getDonationPan, donation_pan.listDonationPans, fundraisers.listFundraisers, fundraisers.getFundraiser, fundraisers.saveFundraiser, fundraisers.setFundraiserStatus, fundraisers.setFundraiserPhoto, fundraiser_page.getFundraiserPitch, fundraiser_page.saveFundraiserPitch, fundraiser_page.setFundraiserPitchPhoto, fundraiser_page.setFundraiserDeck, deploy_button.getDeployStatus, deploy_button.startDeploy, contact_phones.backfillPhonesFromMyContacts, google_contacts.declineContacts, google_contacts.bookPhonesPlan, google_contacts.contactsSyncStatus, google_contacts.contactsPushReport, google_contacts.contactsPushDryRun, google_contacts.setContactsSyncLive, google_tasks_sync.googleTasksStatus, google_tasks_sync.syncMyGoogleTasks, email_sync.emailSyncStatus,
     student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, giving_history.getGivingHistory, cultivation.setAccountCultivation, cultivation.setDecisionMaker, cultivation.getAccountContactsBrief, grant_renewals.setRenews, grant_renewals.setNoRenewal, grant_renewals.startRenewal, grant_renewals.suggestRenewalLinks, donation_grants.setDonationGrant, ea_links.setContactEA, ea_links.agentSetEA, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto,
  getArchived, listDonorFiles, seedDonorFiles,
@@ -9522,7 +9520,7 @@ _READ_OK = {
     "suggestGrantCode",
     "getDonations", "getContactDonations", "getReconciliation", "getBankRecon",
     "searchAccounts", "searchContacts", "searchGrants", "getHelp", "searchHelp", "helpChat", "searchDonorTargets", "getEmailSearch", "accountForInstitution",
-    "getChannels", "getDonationHistory", "getCostCentreFunding", "getGrantProjection", "getExpenseHeads", "listBudgetLines", "getCommsStream", "getFieldPhoto",
+    "getChannels", "getDonationHistory", "getCostCentreFunding", "getGrantProjection", "getGrantBudget", "getExpenseHeads", "listBudgetLines", "getCommsStream", "getFieldPhoto",
     "getUnresolvedLocations", "previewLocationMigration",
     "getCommsEngagements", "getCommsPlan", "getCommsGrid", "getAgreements", "getComplianceTracker", "assistantChat",
     "getArchived", "getHostOptions", "getDriveTree", "morningPreview", "getGrantMeetings",

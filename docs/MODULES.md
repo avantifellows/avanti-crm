@@ -1014,7 +1014,8 @@ dicts, so they are testable without a DB and cannot drift between the write path
    for the year the as-of date falls in, on the entity's calendar (AF USA CY, AF India Apr–Mar FY);
    blank with no date or a zero base. It rides Giving rows (`utilised_pct` / `_base` / `_year`, the
    Committed tab's Utilised column, a multi-grant row = Σ utilised ÷ Σ bases), `getGrantFull`
-   (`utilised`) and `getGrantUtilised` (the grant page's refresh after an inline edit).
+   (`utilised`) and `getGrantUtilised` (the grant page's refresh after an inline edit). Since 18 Dec
+   2026 the grant page shows it only for a grant the Budget connector pull does not carry.
    `utilised_amount` is a money field (`grant_guards._MONEY_FIELD_RE`: digits only, and the
    connector's money confirmation). Both are inline-editable, in the form, a Giving filter (MoU
    status) and patchable through `agentPatch`. Before these existed, seven grants got the Donor MoU
@@ -2501,14 +2502,14 @@ it to `resolveConcern`, which resolves the flagged item on the summary
 (`setSummaryOverride(..., "resolve")`, so the AI cannot reopen it) and writes a
 `concern_resolutions` row (human table, in `HUMAN_DDL`) and a changelog row.
 
-**Freshness line + ↻ (`budget_api.feed_status` / `refreshBudgetFeeds`).** `getDashboard` carries
+**Freshness line (`budget_api.feed_status`).** `getDashboard` carries
 `budget_feed` = `feed_status(_CC_FY)`: the newest `updated_at` of `grant_allocations`' live (`source='api'`)
 Allocated rows and, separately, of its Committed rows (hand export), as ISO-8601 UTC. Two ages because the
 two Budget flags read different measures — **No budget** asks `grant_guards.budget_codes()` (any row,
 so the live pull), **Amount Mismatch** compares against Committed, which no budget-app endpoint serves.
-`refreshBudgetFeeds` (editor-only — not in `_READ_OK`) runs `nightly_refresh()` on demand and returns
-`{refreshed, status}`; the SPA toasts only what the API actually answered and re-renders via
-`renderDash(true)`. The line turns amber when the live pull is >36h old (a failing nightly).
+The line turns amber when the live pull is >36h old (a failing nightly). There is no ↻ button since
+18 Dec 2026 (Akshay: budget numbers arrive by the scheduled pulls only); `refreshBudgetFeeds` and
+`refreshBudgetProjection` were removed.
 
 ### Workplace matches — donor-primary model (July 2026)
 A workplace match is one payment with three views, on two different axes. **Giving credit**
@@ -3384,13 +3385,39 @@ expense head** and **by cost centre**, plus **reconciliation flags** against the
 *forward mismatch* (projection funds a **physical** centre — `_cc_is_physical` via `_cc_geo` — the grant
 isn't tagged to), *inverse* (grant tagged to a physical centre with zero projection spend). Only
 physical/program centres are reconciled: the projection spreads shared-service cost (Finance/HR/Tech/…)
-across every grant, so checking those flags ~all of them (31/34) — noise. Consumed by `getGrantProjection`
-(the grant page's **Budget-Dashboard projection** card, `_grantProjCard`) and by `listBudgetLines`
-(per-line flag fields → the **⚠** chip + **Reconciliation** filter in the Budgets view).
-`refreshBudgetProjection` (editor-only RPC; **↻ Refresh projection** button) re-ingests + rebuilds.
+across every grant, so checking those flags ~all of them (31/34) — noise. Consumed by `getGrantProjection` (an RPC; the grant page no longer shows it, since 18 Dec 2026) and by
+`listBudgetLines` (per-line flag fields → the **⚠** chip + **Reconciliation** filter in the Budgets view).
+It is re-ingested by the nightly pull (`budget_api.nightly_refresh`); there is no button.
 Magnitude checks (allocation-vs-commitment) and %-of-line checks were **dropped** — the projection isn't
 a clean fraction of commitment (per-grant ratio 10–33×) and the % column already sums to 100 everywhere.
 The donor line-item → canonical-head mapping (plan §2–3) shipped in the **Budgets** module below.
+
+## Grant budget and utilisation (`budget_utilisation.py` — Dec 2026)
+The grant page's **Budget and utilisation** section (`apps_script/modules/grant_budget.js`,
+`_grantBudgetHtml`, section key `funds`) sets the grant's own budget (the CRM's `fyNN_amount` +
+`fyNN_carry`) against **actuals** (Tally, to the last closed month) and the **year-end** figure (actuals +
+the Budget app's projection for the open months), per grant, per donor line item (`v_grant_line.funds` as
+the line budget) and per expense head (`v_spend_line.category`). The Budget app's board budget is not
+used (Akshay, 18 Dec 2026).
+
+**Where it comes from.** Actuals are not on the budget app's token API, and the Avanti Budget connector
+that has them needs a Google sign-in through Claude. So a Claude scheduled task on the maintainer's Mac
+(`budget-utilisation-pull`, 08:20 daily; its files live on that Mac, not in git) runs three read-only
+SQL queries on the connector, writes one text file, validates it with `budget_utilisation.py --check`
+(taken from `origin/main`) and copies it to `/data/budget_exports/grant_utilisation_fy<FY>.txt`. The VM's
+`committed_pickup.sh` (03:15, 05:15, 08:15, 12:15 UTC) loads it with `--pickup` (md5-gated; unchanged costs one hash).
+
+**Integrity.** The file is copied out of a tool result by a model, so each section (`@grants`, `@lines`,
+`@heads`) carries the connector's own row count and md5 over its rows; a mismatch, a missing section or an
+unreadable header REFUSES the file loudly and keeps the previous snapshot. The actuals cut-off is not a
+field anywhere: it is read from the connector's column name (`actuals_apr_oct` → through 2026-10, 7 of 12
+months), so it moves by itself when finance closes a month.
+
+**Storage and reads.** One JSON snapshot in `app_config` (`budget_util:<fy>`), replaced whole. `for_grant(code)`
+matches the CRM grant code to the connector's `crm_code` and returns `found`, actuals, projection, lines and
+expense heads; `getGrantFull.budget` carries it and `getGrantBudget(grant_id)` is the read RPC. A grant
+not in the pull (`found: false`) keeps the hand-entered `utilised_amount` / `utilised_as_of`
+(grant_mou_utilised.py). FY is a constant to bump each April with the Mac task.
 
 ## Grant line-item budgets (`grant_allocations` — Sept 2026)
 The budget app's **second** inbound feed, and a different export from the projection above: grain is
@@ -3416,10 +3443,10 @@ payload with no `DLI` on any row is refused (it would collapse every grant into 
 view failing writes neither measure. `grant_allocations()` reports provenance **per measure**
 (`sources`), which the card prints.
 
-Surfaced by `budget_api.grant_allocations(fy, grant_code)` → `getGrantFull.allocations` → the grant
-page's **Line-item budget** card (`_grantAllocCard`): a row per line item with all three measures,
-a monthly bar strip, and two gaps named in words — committed-not-allocated, and committed-with-no-
-month (the annual figure exceeding the 12-month split; ₹41.0M across 57 lines on the first export).
+`budget_api.grant_allocations(fy, grant_code)` reads it per grant. Until 18 Dec 2026 it fed the grant
+page's **Line-item budget** card; that card is gone (its *Allocated - Budget* is the board budget, which
+Akshay ruled out for the grant page) and the table now feeds only the Giving page's Budget flags. The
+grant page's line items come from the Budget connector pull instead (next section).
 Joined on `grant_code`, case-insensitively (the budget app never sees `grant_id`).
 
 **It is NOT merged into `budget_lines` and must not be.** That table is the FR-authored *Consolidated

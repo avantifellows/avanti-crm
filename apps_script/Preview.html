@@ -3869,140 +3869,7 @@ function renderDrive(fid){busy();run('getDriveTree',[fid||''],function(p){
   window._drvFilt();
 });}
 // ----- Original (pre-reorg) structure browser — files moved, but findable by old path -----
-// Budget-Dashboard projection card for the grant page. `pr` = getGrantProjection payload:
-// the cost-centre × expense-head allocation the dashboard exports for THIS grant, plus
-// reconciliation flags against the grant's CRM cost_centre tag (the source of truth).
-// The projection is a monthly per-line figure, so it's shown as a mix/breakdown, not an
-// annual budget. Flags: absent = grant has a donor budget but no projection allocation;
-// forward = projection funds a physical centre the CRM grant isn't tagged to; inverse =
-// CRM tags a physical centre with zero projection spend.
-// Budget-app LINE-ITEM budget for one grant (getGrantFull.allocations, from the
-// grant_allocations export: grant x line item x measure, monthly). Three measures per
-// line — Committed, Allocated - Budget, Allocated - Projection — so the card's job is to
-// make the GAPS legible: committed money the budget hasn't allocated, and budget the
-// projection has moved away from. Deliberately separate from the Consolidated Budgets
-// sheet (budget_lines): the two disagree, and this one is the budget app's assertion.
-var _ALLOC_MON=['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
-function _allocN(v){return (v==null||v===''||isNaN(Number(v)))?0:Number(v);}
-// One line item's monthly profile as a bar row — the whole point of the "monthly" export.
-function _allocMonths(months){
-  var mx=Math.max.apply(null,months.concat([1]));
-  return '<div class="flex items-end gap-px h-6 mt-1" title="'+months.map(function(v,i){
-      return _ALLOC_MON[i]+' '+_ccFmt(v);}).join(' · ')+'">'+
-    months.map(function(v){
-      var pct=Math.max(2,Math.round(_allocN(v)*100/mx));
-      return '<div class="flex-1 bg-teal-200 rounded-sm" style="height:'+pct+'%"></div>';}).join('')+'</div>';
-}
-function _grantAllocCard(al){
-  var lines=(al&&al.lines)||[];
-  var link='<a href="https://budget.avantifellows.org/cost-centres" target="_blank" rel="noopener" class="text-xs text-teal-700 hover:underline">Budget app ↗</a>';
-  var hd='<div class="flex items-center justify-between mb-2"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Line-item budget <span class="normal-case font-normal text-zinc-400">· from the Budget app</span></div>'+link+'</div>';
-  if(!lines.length){
-    // No rows for this grant code in the export. That is a real gap worth naming: the
-    // budget app has no line-item budget for it, so nobody has planned how it is spent.
-    return '<div class="card ring-soft p-5 mb-4">'+hd+
-      '<div class="rounded-lg bg-zinc-50 border border-zinc-200 text-sm text-zinc-500 px-3 py-2">No line-item budget for this grant in the Budget app'+
-      (al&&al.grant_code?' under <b>'+esc(al.grant_code)+'</b>':'')+'. Add the grant there (or check its grant code matches) so its spend has a plan.</div></div>';
-  }
-  var t=al.totals||{};
-  function tile(label,val,cls){
-    return '<div><div class="text-xs text-zinc-400">'+label+'</div><div class="num font-semibold '+(cls||'text-zinc-800')+'">'+_ccFmt(val||0)+'</div></div>';
-  }
-  var gapBudget=_allocN(t['Committed'])-_allocN(t['Allocated - Budget']);
-  var gapProj=_allocN(t['Allocated - Budget'])-_allocN(t['Allocated - Projection']);
-  var meta=[al.donor,al.fc_nfc,al.carry_forward].filter(Boolean).map(esc).join(' · ');
-  var warn='';
-  // The CRM owns what a donor promised (the contract, rule 4), so Committed running ABOVE
-  // the grant's funds available is the Budget app's error, not ours — and in every case
-  // measured on 16 Sep it was a DUPLICATED line rather than real over-commitment (a lump
-  // sum entered beside its own breakdown; a typo'd second copy of a line; a "(Per Student)"
-  // twin). Said plainly, with the number, so it can be fixed at the source.
-  if(_allocN(al.committed_excess)>1)
-    warn+='<div class="rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm px-3 py-2 mt-2">⚠ <b>'+_ccFmt(al.committed_excess)+'</b> more is committed in the Budget app than this grant has funds for'+(al.crm_funds?' (CRM: '+_ccFmt(al.crm_funds)+')':'')+'. The CRM is the record of what the donor promised — so this is the Budget app\'s to fix. Check its line items for a <b>duplicate</b>: a lump sum entered beside its own breakdown, or the same line twice under slightly different names.</div>';
-  if(gapBudget>1)
-    warn+='<div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm px-3 py-2 mt-2">⚠ <b>'+_ccFmt(gapBudget)+'</b> of committed money is not allocated in the budget.</div>';
-  if(_allocN(al.unspread)>1)
-    warn+='<div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm px-3 py-2 mt-2">⚠ <b>'+_ccFmt(al.unspread)+'</b> committed with no month against it — the annual figure exceeds the 12-month split.</div>';
-  var rows=lines.map(function(l){
-    var m=l.measures||{};
-    function mv(k){return _allocN((m[k]||{}).annual);}
-    var mon=((m['Committed']||m['Allocated - Budget']||{}).months)||[];
-    var drift=mv('Allocated - Budget')-mv('Allocated - Projection');
-    return '<tr class="border-b border-zinc-50 last:border-0 align-top">'+
-      '<td class="py-2 pr-2 text-zinc-700">'+esc(l.line_item)+
-        (mon.length?_allocMonths(mon):'')+'</td>'+
-      '<td class="py-2 px-2 text-right num whitespace-nowrap">'+_ccFmt(mv('Committed'))+'</td>'+
-      '<td class="py-2 px-2 text-right num whitespace-nowrap">'+_ccFmt(mv('Allocated - Budget'))+'</td>'+
-      '<td class="py-2 pl-2 text-right num whitespace-nowrap">'+_ccFmt(mv('Allocated - Projection'))+
-        (Math.abs(drift)>1?'<div class="text-xs '+(drift>0?'text-amber-600':'text-teal-600')+'">'+(drift>0?'−':'+')+_ccFmt(Math.abs(drift))+'</div>':'')+'</td></tr>';
-  }).join('');
-  return '<div class="card ring-soft p-5 mb-4">'+hd+
-    (meta?'<div class="text-sm text-zinc-500 mb-2">'+meta+'</div>':'')+
-    '<div class="flex flex-wrap gap-x-8 gap-y-2 mb-1">'+
-      tile('Committed',t['Committed'],'text-teal-700')+tile('Allocated · budget',t['Allocated - Budget'])+
-      tile('Allocated · projection',t['Allocated - Projection'])+
-      (Math.abs(gapProj)>1?tile('Budget vs projection',gapProj,gapProj>0?'text-amber-700':'text-teal-700'):'')+
-    '</div>'+warn+
-    '<table class="w-full text-sm mt-3"><thead><tr class="text-[11px] uppercase tracking-wider text-zinc-400 border-b border-zinc-100">'+
-      '<th class="text-left font-semibold py-1">Line item · monthly profile</th>'+
-      '<th class="text-right font-semibold py-1 px-2">Committed</th>'+
-      '<th class="text-right font-semibold py-1 px-2">Budget</th>'+
-      '<th class="text-right font-semibold py-1 pl-2">Projection</th></tr></thead>'+
-      '<tbody>'+rows+'</tbody></table>'+
-    '<div class="mt-2 text-xs text-zinc-400">'+lines.length+' line item'+(lines.length===1?'':'s')+
-      ' · FY 2026-27 · '+_allocProvenance(al.sources||{})+' Edit amounts in the Budget app. Separate from the Consolidated Budgets sheet shown in <b>Budgets</b>, which does not always agree.</div></div>';
-}
-// Provenance per measure. Since Sept 2026 the two Allocated columns are derived nightly from
-// the Budget app's API, while Committed still arrives as a hand-exported file — so one date for
-// the card would misdate one of them. Says which is which, and when.
-function _allocProvenance(src){
-  function when(s){return s&&s.updated_at?(' '+String(s.updated_at).slice(0,10)):'';}
-  var c=src['Committed'],b=src['Allocated - Budget'];
-  var parts=[];
-  if(c) parts.push('Committed from the export'+when(c));
-  if(b) parts.push('Budget &amp; Projection '+(b.source==='api'?'live from the Budget app':'from the export')+when(b));
-  return parts.length?parts.join(' · ')+'.':'';
-}
-function _grantProjCard(pr){
-  var link='<a href="https://budget.avantifellows.org/cost-centres" target="_blank" rel="noopener" class="text-xs text-teal-700 hover:underline">Budget app ↗</a>';
-  var hd='<div class="flex items-center justify-between mb-2"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Budget-Dashboard projection</div>'+link+'</div>';
-  // Committed money with no donor budget at all and no flexible cost centre. This used to
-  // fall through to a grey "no projection allocation", which read as "nothing to see".
-  var gap=pr.budget_gap?'<div class="rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm px-3 py-2 mb-2">⚠ <b>No donor budget for a committed grant.</b> '+esc(pr.budget_gap)+'</div>':'';
-  if(pr.absent_from_projection){
-    return '<div class="card ring-soft p-5 mb-4">'+hd+gap+
-      '<div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm px-3 py-2">⚠ This grant has a donor budget but <b>no allocation in the Budget-Dashboard projection</b>. Tag its spend in the Budget app so cost-centre reconciliation can run.</div></div>';
-  }
-  if(!pr.in_projection || !(pr.by_head||[]).length){
-    return '<div class="card ring-soft p-5 mb-4">'+hd+gap+'<div class="text-sm text-zinc-400">No projection allocation for this grant.</div></div>';
-  }
-  var flags=gap;
-  if((pr.cc_forward_mismatch||[]).length)
-    flags+='<div class="rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm px-3 py-2 mb-2">⚠ Projection funds cost centre(s) this grant is <b>not tagged to</b> in the CRM: '+esc(pr.cc_forward_mismatch.join(', '))+'. Fix the grant tag or the Budget-app allocation.</div>';
-  if((pr.cc_inverse_unallocated||[]).length)
-    flags+='<div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm px-3 py-2 mb-2">⚠ Grant is tagged to cost centre(s) with <b>no projection spend</b>: '+esc(pr.cc_inverse_unallocated.join(', '))+'.</div>';
-  function tbl(rows,label,keyf){
-    var tot=rows.reduce(function(s,r){return s+(r.amount||0);},0)||1;
-    return '<div class="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold mt-3 mb-1">'+label+'</div>'+
-      '<table class="w-full text-sm"><tbody>'+rows.slice(0,12).map(function(r){
-        var pct=Math.round((r.amount||0)*100/tot);
-        return '<tr class="border-b border-zinc-50 last:border-0"><td class="py-1 pr-2 text-zinc-600">'+esc(keyf(r))+'</td>'+
-          '<td class="py-1 text-right num whitespace-nowrap">'+_ccFmt(r.amount)+'</td>'+
-          '<td class="py-1 pl-2 text-right text-xs text-zinc-400 num w-10">'+pct+'%</td></tr>';}).join('')+'</tbody></table>';
-  }
-  return '<div class="card ring-soft p-5 mb-4">'+hd+flags+
-    '<div class="text-sm text-zinc-500 mb-1">Monthly allocation total <span class="num font-semibold text-zinc-800">'+_ccFmt(pr.total)+'</span> <span class="text-xs text-zinc-400">· grant-tagged share of the FY26-27 projection</span>'+
-      // What is still ahead of us, READ from the monthly split rather than pro-rated from
-      // the annual figure. It is the only part of this grant's plan that can still be
-      // re-tagged to another funder, so it is the number a re-allocation conversation
-      // actually needs. Absent (null) when the projection rows predate the monthly columns.
-      (pr.remaining?' · <span class="text-zinc-500">'+esc(pr.remaining.from_month)+'–Mar still ahead: <b class="text-zinc-800">'+_ccFmt(pr.remaining.amount)+'</b></span>':'')+
-      '</div>'+
-    '<div class="text-xs mb-1">'+_projSrcLine({rows:1,source:pr.proj_source,updated_at:pr.proj_updated_at,live_available:true})+'</div>'+
-    tbl(pr.by_head||[],'By expense head',function(r){return r.expense_head+(r.expense_type?' · '+r.expense_type:'');})+
-    tbl(pr.by_cost_centre||[],'By cost centre',function(r){return r.cost_centre+(r.physical&&!r.in_crm_tag?' <span class="text-rose-500">⚠</span>':'');})+
-  '</div>';
-}
+// The grant page's Budget section: apps_script/modules/grant_budget.js (from the daily Budget connector pull).
 // Archive / unarchive from the grant page. The button used to be hardcoded to "Archive" and to
 // send archived=true, so on an already-archived grant it silently re-archived and claimed success.
 // Archiving leaves the page (the grant drops out of the lists you came from); unarchiving stays put
@@ -6252,16 +6119,6 @@ function _projSrcLine(st){
 // data/sources/ dump), rebuild the per-grant cost-centre reconciliation, then re-render
 // the Budgets view. The toast names the source it actually got — a fallback to the old
 // dump must not read as a successful live refresh.
-function _refreshProjection(btn){
-  if(btn){btn.disabled=true;btn.textContent='Refreshing…';}
-  run('refreshBudgetProjection',[],function(d){
-    var src=(d&&d.source)||'none';
-    if(src==='api')_toast('Projection refreshed live — '+((d&&d.rows)||0)+' lines, '+((d&&d.grants)||0)+' grants');
-    else if(src==='csv')_toast('No live pull — re-read the hand-exported dump ('+((d&&d.rows)||0)+' lines, '+((d&&d.grants)||0)+' grants)',true);
-    else _toast('Projection refresh got nothing — the previous numbers are unchanged',true);
-    renderBudgets();
-  });
-}
 // ----- Budgets: two expandable hierarchies over the consolidated donor budgets
 // (budget_lines, from the FY26-27 sheet). "By grant": grant → expense head → line items.
 // "By line item": expense head → grant → line items. Each raw line carries an editable
@@ -6437,7 +6294,6 @@ function renderBudgets(){
       h+='<div class="flex flex-wrap items-center gap-2 mb-3">'+toggle+search+reconSel+
         '<span class="flex-1"></span>'+
         '<button onclick="_budExportCSV()" title="Export all budget lines to CSV" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">⤓ CSV</button>'+
-        '<button onclick="_refreshProjection(this)" title="Re-ingest the Budget-Dashboard projection dump and rebuild cost-centre reconciliation" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">↻ Refresh projection</button>'+
         '<a href="https://budget.avantifellows.org/cost-centres" target="_blank" rel="noopener" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm text-teal-700 hover:bg-zinc-50">Edit in Budget app ↗</a></div>';
       h+='<div id="budTree"></div>';
       setView(h);

@@ -123,7 +123,7 @@ function _nfSlot(aid,gid){
 // section where it is fixed, then the tasks. Same flags and the same three buckets as the counts
 // on Giving and the account page, so "Issues · 4" here is their sum. The section's jump chip
 // takes the two counts once they load.
-var _ISS_WHERE={docs:['docs','Documents'],reporting:['reporting','Reporting'],budget:['funds','Funds'],concern:['ai','AI read'],renewal:['details','Renewal']};
+var _ISS_WHERE={docs:['docs','Documents'],reporting:['reporting','Reporting'],budget:['funds','Budget'],concern:['ai','AI read'],renewal:['details','Renewal']};
 function _grantIssuesHtml(g,todos,gid){
   var b=_issueBuckets(g?[g]:[]),all=b.docs.concat(b.overdue,b.other),needs=_needItems(todos);
   var rows=all.length?all.map(function(e){var f=e.f,ai=f.family==='concern',w=_ISS_WHERE[f.family]||['details','Details'];

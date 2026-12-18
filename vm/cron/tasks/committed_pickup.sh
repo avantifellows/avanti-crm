@@ -14,5 +14,9 @@ set -e; set -o pipefail
 CHAIN=committed_pickup . "$(dirname "$0")/../guard.sh"
 . "$(dirname "$0")/../lib.sh"
 echo "=== $(date -u) committed_pickup ==="
-run_step pickup ./venv/bin/python budget_api.py --allocations-pickup
+fenced pickup ./venv/bin/python budget_api.py --allocations-pickup
+# The daily Budget connector pull (actuals + projection per grant, line and expense head) lands
+# beside it; same posture: md5-gated, refused loudly if it does not check out (budget_utilisation.py).
+# Fenced, so a refused file of one kind never stops the other loading.
+fenced utilisation ./venv/bin/python budget_utilisation.py --pickup
 chain_ok

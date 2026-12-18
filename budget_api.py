@@ -306,7 +306,7 @@ def load_projection(fy: str, path: str | None = None,
 
       'api'      live pull first, manual CSV as the fallback — the same
                  live-first/CSV-fallback shape as build_model._load_budget_lines.
-                 What the ↻ Refresh projection button uses.
+                 What a manual pull from the CLI uses.
       'csv'      CSV only, no network. Used on boot and on the empty-table
                  bootstrap, which must not wait on the budget app.
       'api-only' live pull or nothing. Used by the nightly hook: re-ingesting an
@@ -848,7 +848,7 @@ def _boot_reload(table: str, fy: str, ingest, label: str) -> str:
     restart to stay visible.
 
     So: the dump may replace a dump, never a live pull. api rows are left alone and the
-    nightly hook (or the ↻ button, or `post_boot_refresh` below) keeps them current.
+    nightly hook (or `post_boot_refresh` below) keeps them current.
     'mixed' counts as live: grant_allocations is mixed BY DESIGN (Committed from the
     export, the two Allocated measures from the API), and for the other tables a
     half-landed refresh is fixed by the post-boot pull, not by the dump.
@@ -925,16 +925,6 @@ def nightly_refresh() -> dict:
 
 # --- RPCs (registered in server.RPC by __name__) -----------------------------------
 
-def refreshBudgetProjection(user):
-    """↻ Refresh projection: pull the projection and rebuild the per-grant reconciliation.
-    Live endpoint first, the manual dump as the fallback — the returned `source` says which
-    one answered, because the button must never claim a live refresh it didn't get."""
-    import server
-    n, source, note = server.refresh_budget_projection_full()
-    return dict(projection_status(server._CC_FY), rows=n, source=source, note=note,
-                grants=len(server._projection_grant_index()))
-
-
 def getProjectionStatus(user):
     """Where the projection now in the DB came from and when — 'api' = a live pull, 'csv' =
     the hand-exported dump, which goes stale silently (five weeks' drift and eight missing
@@ -951,7 +941,7 @@ def feed_status(fy: str) -> dict:
 
     Those flags read ONE table, grant_allocations, which mixes two ages BY DESIGN:
       live_at       the two Allocated measures, rewritten from the API nightly, after every
-                    deploy and by the ↻ button. Whether a grant has a budget at all
+                    deploy. (No button since 18 Dec 2026.) Whether a grant has a budget at all
                     ("No budget") is answered from these.
       committed_at  the Committed measure -- what the donor promised per line -- which no
                     endpoint serves, so it is only as fresh as the last hand export.
@@ -973,16 +963,6 @@ def feed_status(fy: str) -> dict:
     iso = lambda ts: ts.replace(" ", "T") + ":00Z" if len(ts) == 16 else ts  # noqa: E731
     return {"fy": fy, "live_at": iso(live), "committed_at": iso(committed),
             "live_available": bool(token())}
-
-
-def refreshBudgetFeeds(user):
-    """↻ on the Giving page: the nightly pull, on demand -- projection, cost-centre budgets
-    and the two Allocated measures, api-only. Editor-only (not in server._READ_OK): it
-    rewrites three tables. `refreshed` lists only what the API actually answered, so the
-    toast can never claim a live refresh that fell back or failed."""
-    import server
-    refreshed = nightly_refresh()
-    return {"refreshed": refreshed, "status": feed_status(server._CC_FY)}
 
 
 def reconcile_allocations(fy: str) -> dict:

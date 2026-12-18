@@ -27,18 +27,9 @@ function _budgetFeedLine(st){
   var stale=st.live_at&&(Date.parse(st.live_at)||0)<(Date.now()-36*3600000);
   var h='<span id="gbfeed" class="text-xs text-zinc-500 inline-flex items-center gap-1 flex-wrap">Budget app: '+
     (live?'<span class="'+(stale?'text-amber-700':'')+'">'+(stale?'⚠ ':'')+'live pull '+esc(live)+'</span>':'<span class="text-amber-700">no live pull yet</span>')+
-    (st.committed_at?' · <span title="Budget mismatch and Under-allocated compare against these. The Budget app has no endpoint for them yet, so they change only when someone re-exports them — ↻ does not refresh them.">committed amounts from a hand export, '+esc(_projAge(st.committed_at))+'</span>':'');
-  if(_canEdit()&&st.live_available)h+=' <button onclick="_refreshBudgetFeeds(this)" class="ml-1 px-2 py-0.5 rounded-md border border-teal-600 text-teal-700 font-medium hover:bg-teal-50" title="Pull the Budget app now (also runs every night and after every deploy)">↻ Refresh</button>';
+    (st.committed_at?' · <span title="Budget mismatch and Under-allocated compare against these. The Budget app has no endpoint for them yet, so they change only when someone re-exports them — the nightly pull does not refresh them.">committed amounts from a hand export, '+esc(_projAge(st.committed_at))+'</span>':'');
   return h+'</span>';}
-function _refreshBudgetFeeds(btn){
-  if(btn){btn.disabled=true;btn.textContent='Refreshing…';}
-  run('refreshBudgetFeeds',[],function(d){
-    var n=Object.keys((d&&d.refreshed)||{}).length;
-    if(n===3)_toast('Budget app pulled live — flags recomputed');
-    else if(n)_toast('Partial pull — only '+Object.keys(d.refreshed).join(', ')+' answered; the rest are unchanged',true);
-    else _toast('Budget app did not answer — the previous numbers are unchanged',true);
-    renderDash(true);});}
-
+// No ↻ here since 18 Dec 2026 (Akshay): the Budget numbers arrive by the scheduled pulls only.
 function _dshMore(){window.CUR_DSH_MORE=!window.CUR_DSH_MORE;renderDash();}
 function _dshSelMode(){window.CUR_GSEL=!window.CUR_GSEL;renderDash();}
 function _dshLapsed(){window.CUR_DSH_LAPSED=!window.CUR_DSH_LAPSED;renderDash();}

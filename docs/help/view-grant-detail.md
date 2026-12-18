@@ -18,7 +18,7 @@ The page is one column, read top to bottom. Every field edits in place.
   you scroll. Click one to jump there. The first shows the counts (*Issues 4 · Tasks 3*); Documents,
   Reporting, Meetings and Comms plan show how many they hold.
 - **Issues and tasks** come first. Each issue with this grant is on its own line, with the reason
-  under it and a link to the section where you fix it (*Documents ↓*, *Funds ↓*, *Renewal ↓*).
+  under it and a link to the section where you fix it (*Documents ↓*, *Budget ↓*, *Renewal ↓*).
   An issue clears by itself once its field is fixed. They are the same issues counted on
   [Giving](page:view-giving) and the account page: documents missing, reports overdue and other
   issues. Below them are the account's open tasks, this grant's own first and marked *this grant*.
@@ -34,11 +34,10 @@ The page is one column, read top to bottom. Every field edits in place.
     Budget app.
   - **Renewal**: which grant this one renews and which renews it, with **Start renewal** and
     **Not renewing** buttons on a grant we won.
-- **Then the money** (Funds, Budget by year, Line items, Projection), **Documents**, **Reporting**,
+- **Then the money** (Budget and utilisation, Budget by year), **Documents**, **Reporting**,
   **Meetings**, **Comms plan**, **Notes** and the **AI read**. The **MoU summary** is last.
 - **Collapsible sections.** Click a section's title to collapse it to one line; click the line to
-  open it again. **Line items**, **Projection** and the **AI read** start collapsed because they are
-  long and read-only here. Your choices are remembered on this computer and apply to every grant.
+  open it again. The **AI read** starts collapsed because it is long and read-only here. Your choices are remembered on this computer and apply to every grant.
   **Expand all** / **Collapse all** sit at the end of the chips.
 - **Actions keep your place.** Marking a report done, reopening or deleting one, saving the
   reporting or meeting form, or marking a meeting held or missed refreshes the page without
@@ -78,8 +77,9 @@ The page is one column, read top to bottom. Every field edits in place.
   on a carry-forward grant; **overspending the total is never allowed** on any grant. Set it with
   Line-item adherence, from the donor's terms. It uses the Budget app's own wording, so both tools
   say the same thing.
-- **MoU status** (Attached / Draft / WIP / No MoU) on the MoU summary card, and **Utilised** with
-  its **as of** date on the Funds card, shown as a percentage of that year's funds available. See
+- **MoU status** (Attached / Draft / WIP / No MoU) on the MoU summary card. **Utilised** comes from
+  the Budget app (see *Budget and utilisation* below); only a grant the Budget app does not carry
+  keeps a hand-entered **Utilised** and **as of** date. See
   [MoU status and utilised amount](page:mou-status-and-utilised).
 - **Owners** — **Ops POC** and **FR POC**, both set here. The FR POC belongs to the **account**,
   so there is one owner per donor relationship: changing it on a grant changes it on the account and
@@ -87,25 +87,27 @@ The page is one column, read top to bottom. Every field edits in place.
 - **Document links** — proposal, budget, MoU, KPI, reports — and the Drive folder.
 - **Reporting** — the obligations (cadence, deadlines) the funder expects.
 - **Meetings** — scheduled/held update meetings.
-- **Line-item budget** — a card showing this grant's own budget **line by line**, straight from the
-  Budget app: for each line, what the donor **committed**, what the budget app has **allocated** to
-  it, and what its current **projection** expects to spend — plus each line's monthly profile
-  (Apr→Mar) as a small bar strip. Two gaps are called out in words when they appear: committed money
-  the budget hasn't allocated, and committed money with **no month against it** (the annual figure
-  exceeds the 12-month split). If the Budget app has no rows under this grant's code, the card says
-  so — that means nobody has planned how the money is spent, and it is usually either a grant missing
-  from the Budget app or a **grant code that doesn't match** between the two systems.
-  The **allocated** and **projection** columns refresh from the Budget app every night; the
-  **committed** column is what the donor promised per line, which the Budget app does not yet
-  publish, so it is loaded from an export by hand — the card's footer says the date of each.
-  This is the **Budget app's** view of the grant's budget. The **Budgets** page shows the FR team's
-  *Consolidated Budgets* sheet instead, and the two do not always agree — where they differ, neither
-  is silently preferred. Amounts are edited in the Budget app.
-- **Budget-Dashboard projection** — a card showing how this grant's money is projected to be spent,
-  from the Budget Dashboard's cost-centre export: the allocation **by expense head** (one of 24
-  canonical heads) and **by cost centre**, plus reconciliation flags where the projection disagrees
-  with this grant's cost-centre tag (the CRM tag is the source of truth). See the reconciliation
-  section on the [Budgets](page:view-budgets) page.
+- **Budget and utilisation** — this grant's budget against what it has spent and is expected to
+  spend this year. Three numbers, from three places:
+  - **Budget** is the grant's own: the year's budget plus carry forward (both edit in place here)
+    make **Funds available**. Per line item, the budget is the donor's line budget as the Budget app
+    holds it.
+  - **Actuals to date** is what finance has booked in Tally to this grant, up to the last closed
+    month, which the section names (*Actuals through Oct 2026*). Beside it, **% utilised** and how
+    much of the year has gone, so you can see at a glance whether spending is behind.
+  - **Year-end (projected)** is actuals plus the Budget app's projection for the months not yet
+    closed, as a % of funds.
+
+  Under them: a note of the money **projected unspent** at year end (amber when the grant's
+  utilisation rule is *Full utilisation*, because that money is lost), or of a projected
+  **overspend**; a **Line items** table (budget, actuals, % utilised, year-end, % of budget, a line
+  projected over its budget in red); and **Expense heads** (staff, travel, books…) with their
+  actuals and projection, collapsed. If the Budget app holds a different total for the grant than
+  the CRM, a line says so; the percentages are always against the CRM's funds available.
+
+  The numbers arrive once a day from the Budget app; there is no refresh button. Spend and its
+  tagging are changed in the Budget app, not here. A grant the Budget app does not carry (no grant
+  code, or an AF USA grant) shows the hand-entered **Utilised** and **as of** fields instead.
 
 All of these — doc links, reporting cadence + dates, cost centre, FY26/27 amounts — are edited here
 in the CRM (the grant page is the source of truth). Reporting deadlines are added on the grant too.
