@@ -395,6 +395,8 @@ def mirror_india_transfers() -> int:
         have = {r[0] for r in c.execute(
             "SELECT donation_id FROM donations WHERE source='afusa_india_transfer'").fetchall()}
         ts = webdb.now_iso()
+        import donation_grants
+        tgrant = donation_grants.transfer_grant()   # the AFU grant a transfer pays (donations.grant_id)
         for d in debits:
             memo = f"{d[2] or ''} {d[3] or ''}"
             if AFUSA_INDIA_BEN_ACCT not in memo.replace(" ", ""):
@@ -408,7 +410,7 @@ def mirror_india_transfers() -> int:
                        amount=usd, amount_usd=usd, donor_name="Avanti Fellows USA",
                        account_id="ACC-AFUSA", account_name="AF USA", tag_type="Institution",
                        platform="Bank-Wire", entity="AF India", source="afusa_india_transfer",
-                       tag_source="stripe_fc_mirror", tagged_by="system", tagged_at=ts,
+                       tag_source="stripe_fc_mirror", tagged_by="system", tagged_at=ts, grant_id=tgrant,
                        ingested_at=ts,
                        notes="AF USA → AF India operating transfer, matched automatically on "
                              f"beneficiary a/c ····{AFUSA_INDIA_BEN_ACCT[-5:]}. "

@@ -129,7 +129,7 @@ The tiles share their first columns and then each shows what matters at its stag
 | **POC / FR owner** | The account's FR POC | Yes |
 | **Stage** | The most advanced live grant, as a pill coloured by group (green Committed, teal Pipeline, blue Cultivation), *+2* when there are more | Yes, on a grant |
 | **FY26 · FY27 · FY28** | The year before the one you picked, that year (shaded), and the year after. On the account, its grants added up | Yes, on a grant |
-| **Giving till date** | On the account: everything it has given this entity so far, across all its grants and gifts (money received; hover for the count and the first and last gift). On a grant: what that grant has committed up to the year you picked | — |
+| **Giving till date** | On the account: everything it has given this entity so far, across all its grants and gifts (money received; hover for the count and the first and last gift). On a grant: what that grant has committed up to the year you picked A gift paid against one of the account's grants, such as an AF USA transfer against an AFU grant, counts toward that grant, not here | — |
 | **Given FY26 · Given FY27** | What the account gave in the year before the one you picked, and in that year (money received, by the entity's own year). With no gifts recorded, what its won grants committed in that year, marked *grants* | — |
 
 Then, per tile:

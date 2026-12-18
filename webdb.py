@@ -1737,6 +1737,10 @@ _COLUMN_MIGRATIONS = {
                   # Drive link to the scanned check (from the Virtual Office archive,
                   # matched by virtual_office.py) — shown on the Bank Recon row.
                   "check_scan_link",
+                  # The grant this gift pays (donation_grants.py): a tranche of a grant, e.g. an
+                  # AF USA → AF India transfer against an AFU-* grant. Blank = a gift in its own
+                  # right. A linked gift counts toward its grant, not as the account's giving.
+                  "grant_id",
                   # Name to address the receipt to — for checks this is the name ON the
                   # cheque (drawer / DAF recommender, set by virtual_office); otherwise
                   # the receipt falls back to the transaction donor_name.

@@ -1432,6 +1432,19 @@ fields `introduced_by`, `priority_reason` (one of `cultivation.PRIORITY_REASONS`
 changelog row, never a partial saveRecord). The budget cycle is the grant's `decision_date`, the
 expected close is the FY the ask sits in, and the next action is the open task.
 
+### Gifts paid against a grant (`donation_grants.py`, December 2026)
+`donations.grant_id` names the grant a gift pays: a tranche, not a gift in its own right. The case
+it was built for is AF USA's operating transfers to AF India (`source='afusa_india_transfer'`),
+each paid against one of the AFU-* grants that mirror US-raised money on AF India's books. Left
+unlinked they read as the AF USA account giving AF India money of its own, beside the grants they
+pay. `setDonationGrant(user, donation_id, grant_id)` sets or clears the link (editor; the grant
+must be live, of the gift's entity and on the gift's account; changelog row).
+`stripe_fc_import.mirror_india_transfers` tags each new transfer with `transfer_grant()`: the live
+grant whose code is org config `afusa_transfer_grant_code` (default `AFU-ORG`), else leaves it
+blank rather than guess. `giving_history.past_giving` skips a linked gift (`is_tranche`), so the
+account's Giving columns fall back to its won grants, marked *grants*, as for any funder that
+recorded no gifts.
+
 ### Renewals (`grant_renewals.py`, `apps_script/modules/grant_renewals.js`, December 2026)
 Two grant columns: `renews_grant_id` (the grant this one continues, same account) and `no_renewal`
 (TEXT flag). `needs_renewal`: committed (Approved / Signed), ends within `RENEW_WINDOW_DAYS` (183)

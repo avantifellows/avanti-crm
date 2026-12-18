@@ -215,8 +215,20 @@ def test_only_af_india_wires_are_mirrored(db):
     r = rows[0]
     assert r["amount_usd"] == 200000.0                # positive: AF India INBOUND
     assert r["entity"] == "AF India" and r["account_id"] == "ACC-AFUSA"
+    assert r["grant_id"] == ""                        # no AFU-ORG grant here: left unlinked, never guessed
 
     assert fc.mirror_india_transfers() == 0           # idempotent
+
+
+def test_a_new_transfer_is_tagged_to_the_flexible_afusa_grant(db):
+    """Each transfer pays an AFU-* grant (donation_grants): the nightly tags new ones to AFU-ORG."""
+    webdb.insert("grants", {"grant_id": "GR-AFUORG", "grant_code": "AFU-ORG", "account": "AF USA",
+                            "grant_name": "AFU Flexible", "status": "Approved", "entity": "AF India",
+                            "created_by": "t", "created_at": webdb.now_iso()})
+    fc.import_transactions([_txn("fc_india", -20000000, AT, desc=AF_INDIA_MEMO)])
+    assert fc.mirror_india_transfers() == 1
+    r = webdb.rows("donations", "source=?", ("afusa_india_transfer",))[0]
+    assert r["grant_id"] == "GR-AFUORG"
 
 
 class _Resp:

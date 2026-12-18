@@ -54,14 +54,17 @@ def past_giving(donations: list, account_ids: set) -> dict:
     """{account_id: {entity: {total, currency, fx, n, first, last, by_fy}}}: giving till date per
     entity, in the entity's currency, and by_fy {"26": amount} by the entity's own year
     (grant_renewals.year_of: AF India Apr–Mar, AF USA the calendar year). account_gifts owns what
-    counts."""
+    counts. A gift paid against a grant (donation_grants: an AF USA transfer against an AFU-*
+    grant) is that grant's money, not the account's own giving: it is left out here, and the
+    account's giving falls back to its grants as for any funder without gifts."""
     import account_gifts
+    import donation_grants
     import fx
     import grant_renewals
     out: dict = {}
     for d in donations:
         aid = d.get("account_id") or ""
-        if aid not in account_ids or not account_gifts.counts(d):
+        if aid not in account_ids or not account_gifts.counts(d) or donation_grants.is_tranche(d):
             continue
         ent = d.get("entity") or ""
         cur = entity_currency(ent)
