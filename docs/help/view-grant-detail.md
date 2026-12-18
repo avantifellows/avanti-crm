@@ -109,9 +109,10 @@ The page is one column, read top to bottom. Every field edits in place.
   in the signed MoU or grant document. So under the line items the grant's FR person records a check,
   with a link to the MoU: **Matches the document**, **Differs…** (say what differs, and fix it in the
   Budget app), or **No document** when there is nothing to check against, in which case the pulled
-  figures stand. Until it is done the grant carries a *Line budget not checked* note in its issues. If
-  the Budget app's line budgets change after a check, the box turns amber (*Changed since the FR
-  check*) until someone looks again.
+  figures stand. Until it is done the box reads *Not yet checked by FR*; that alone does not count as
+  an issue. *Differs* does, and so does a check made before the Budget app's line budgets changed:
+  the box turns amber (*Changed since the FR check*) and the grant gets a Budget issue until someone
+  looks again.
 
   The numbers arrive once a day from the Budget app; there is no refresh button. Spend and its
   tagging are changed in the Budget app, not here. A grant the Budget app does not carry (no grant

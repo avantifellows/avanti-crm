@@ -3451,7 +3451,7 @@ that document on the grant page (`_gbCheckHtml`) and records a verdict with `set
 `grant_budget_checks` (one row per grant, created on first use, history in the change log) with a
 fingerprint of the lines it was given on, so a later change in the Budget app reads **changed since the
 check**. `compliance.flags` raises it in the *budget* family: *Line budget not checked* (info, so ~50 grants
-do not turn amber at once), *Line budget differs from MoU* and *Line budget changed since FR check* (amber).
+do not turn amber at once; info stays out of the issue counts, so the grant page's box is where it shows), *Line budget differs from MoU* and *Line budget changed since FR check* (amber).
 The chat connector cannot set it (`agent_permissions.NEVER`): it is FR's own attestation.
 
 ## Grant line-item budgets (`grant_allocations` — Sept 2026)
