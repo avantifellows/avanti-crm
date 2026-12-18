@@ -37,7 +37,7 @@ import pandas as pd
 
 import channel_links
 import datastore
-import webdb
+import live_db
 import whatsapp_events
 
 PATH = datastore.path("account_events")
@@ -214,10 +214,11 @@ def contact_accounts(accounts: pd.DataFrame) -> dict:
     """contact_id -> (account_id, full_name) for live contacts on a live account.
     `contacts.account` holds the account NAME (it is a ref to accounts.account_name);
     an id there is accepted too. A contact on no account, or a dead one, is left out:
-    the timeline is per account, so their notes and chats have nowhere to go."""
+    the timeline is per account, so their notes and chats have nowhere to go.
+    Read from the live database (live_db): the pipeline's own SQLite is an empty mirror."""
     live, by_name = _account_index(accounts)
     out = {}
-    for c in webdb.rows("contacts"):
+    for c in live_db.rows("contacts"):
         if str(c.get("archived") or "") == "1":
             continue
         ref = str(c.get("account") or "").strip()
@@ -256,11 +257,11 @@ def _note_events(accounts: pd.DataFrame, contacts: dict | None = None) -> pd.Dat
             "mailbox": "",
         })
 
-    for n in webdb.rows("donor_notes"):
+    for n in live_db.rows("donor_notes"):
         aid = str(n.get("account_id") or "")
         if aid in live:
             _add(aid, n.get("ts"), n.get("user"), n.get("note"), "account", "account note")
-    for n in webdb.rows("contact_notes"):
+    for n in live_db.rows("contact_notes"):
         hit = contacts.get(str(n.get("contact_id") or ""))
         if hit:
             aid, full = hit

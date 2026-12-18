@@ -216,9 +216,9 @@ def team_open_tasks() -> dict:
     Reconcile only ever saw its own account_tasks, so once notes reached the timeline a call
     write-up whose action someone had already turned into a task would be raised a second
     time. Passing these in, and dropping a near-copy, stops that."""
-    import webdb
+    import live_db             # the pipeline's own SQLite is an empty mirror; see live_db
     out: dict = {}
-    for t in webdb.rows("tasks"):
+    for t in live_db.rows("tasks"):
         if task_states.is_open(t.get("status")) and str(t.get("title") or "").strip():
             out.setdefault(str(t.get("account") or "").strip().lower(), []).append(
                 str(t["title"]).strip())

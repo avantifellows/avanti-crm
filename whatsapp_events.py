@@ -31,8 +31,8 @@ from pathlib import Path
 
 import pandas as pd
 
+import live_db
 import org_config
-import webdb
 
 TARGETS = "targets.json"
 MESSAGE_GLOB = "messages-*.jsonl"
@@ -41,12 +41,21 @@ MAX_CHARS = 1000          # one message; a pasted document must not crowd out th
 
 def export_dir() -> Path:
     return Path(os.environ.get("AVANTI_WHATSAPP_DIR")
-                or os.path.join(os.path.dirname(os.path.abspath(webdb.DB_PATH)), "whatsapp_exports"))
+                or os.path.join(os.path.dirname(os.path.abspath(live_db.path())), "whatsapp_exports"))
 
 
 def excluded() -> set:
-    v = org_config.get("whatsapp_exclude", []) or []
-    return {str(x).strip() for x in v if str(x).strip()}
+    """Contact ids whose chats never leave the Mac or enter the timeline (org config
+    `whatsapp_exclude`). Read from the LIVE app_config, not org_config.get(): inside the
+    pipeline that reads the throwaway mirror, which holds only the GCS seed, so an exclusion
+    added in the live database would be missed (live_db explains the mirror)."""
+    if "whatsapp_exclude" in org_config._overrides:          # tests
+        v = org_config._overrides["whatsapp_exclude"]
+    else:
+        key = org_config.PREFIX + "whatsapp_exclude"
+        raw = next((r.get("value") for r in live_db.rows("app_config") if r.get("key") == key), None)
+        v = json.loads(raw) if raw else []
+    return {str(x).strip() for x in (v or []) if str(x).strip()}
 
 
 def targets(contacts: dict) -> list[dict]:
@@ -55,7 +64,7 @@ def targets(contacts: dict) -> list[dict]:
     a nickname."""
     skip = excluded()
     goes_by = {str(c["contact_id"]): str(c.get("goes_by") or "").strip()
-               for c in webdb.rows("contacts")}
+               for c in live_db.rows("contacts")}
     return [{"contact_id": cid, "full_name": full, "goes_by": goes_by.get(cid, ""), "account_id": aid}
             for cid, (aid, full) in sorted(contacts.items())
             if cid not in skip and full]

@@ -269,3 +269,41 @@ def test_reconcile_skips_tasks_the_team_already_tracks(seeded, monkeypatch):
     assert "Tasks the team already tracks by hand" in seen["msg"]
     assert "arrange a centre visit" in seen["msg"]          # the note reached the prompt
     assert [t["text"] for t in tasks] == ["Send Asha the annual report"]
+
+
+# --- prod shape: the pipeline's own DB is an empty mirror ----------------------------------
+
+def test_pipeline_mirror_reads_the_live_db(seeded, tmp_path, monkeypatch):
+    """On the VM, pipeline.sh points AVANTI_SQLITE_PATH (and so webdb) at an emptied /tmp mirror.
+    Notes, contacts, hand-made tasks and the WhatsApp exclusion must come from the live DB,
+    and the WhatsApp folder must sit beside it, not in /tmp."""
+    import live_db
+    live = webdb.DB_PATH                                   # the seeded DB plays /data/crm.sqlite
+    webdb.insert("tasks", {"task_id": "TASK-9", "title": "Send the annual report",
+                           "account": "Asha Example", "assignee": "TM-1", "status": "Open"})
+    with sqlite3.connect(live) as c:
+        c.execute("INSERT INTO app_config (key, value) VALUES (?, ?)",
+                  ("org:whatsapp_exclude", json.dumps(["C-RAVI"])))
+    mirror = tmp_path / "pipeline_mirror.sqlite"
+    sqlite3.connect(mirror).close()                        # empty, like the real mirror
+    monkeypatch.setenv("AVANTI_CANONICAL_PATH", live)
+    monkeypatch.delenv("AVANTI_WHATSAPP_DIR", raising=False)
+    monkeypatch.setattr(webdb, "DB_PATH", str(mirror))
+    webdb.rows_cache_clear()
+
+    assert live_db.path() == live
+    contacts = account_events.contact_accounts(ACCOUNTS)
+    assert set(contacts) == {"C-ASHA", "C-RAVI"}
+    assert len(account_events._note_events(ACCOUNTS, contacts)) == 2
+    assert reconcile.team_open_tasks() == {"asha example": ["Send the annual report"]}
+    assert whatsapp_events.excluded() == {"C-RAVI"}
+    assert whatsapp_events.export_dir().parent == Path(live).parent
+    with sqlite3.connect(live) as c:
+        c.execute("DELETE FROM app_config WHERE key = 'org:whatsapp_exclude'")
+
+
+def test_live_db_missing_is_loud(monkeypatch, tmp_path):
+    import live_db
+    monkeypatch.setenv("AVANTI_CANONICAL_PATH", str(tmp_path / "nope.sqlite"))
+    with pytest.raises(FileNotFoundError):
+        live_db.rows("contacts")

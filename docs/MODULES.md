@@ -2267,7 +2267,11 @@ re-resolved to tonight's account; `targets.json` is written on the same run). Th
 wrapped by `scripts/whatsapp_push.sh`. Org config `whatsapp_exclude` (contact ids) is applied on
 both sides. Reconcile also gets the account's open hand-made `tasks` (`reconcile.team_open_tasks`)
 in its prompt and drops a near-copy of one in code, so notes don't duplicate tasks people already
-made.
+made. All of these read the **live** database read-only through `live_db.py`
+(`AVANTI_CANONICAL_PATH`, else `/data/crm.sqlite`, else `webdb.DB_PATH`): inside the nightly
+pipeline `webdb` points at the emptied `/tmp/pipeline_mirror.sqlite`, where notes, tasks, contacts
+and live org config do not exist. The first version read the mirror and would have been empty on
+prod; caught before deploy.
 
 ## Cancelled status, and reporting rows in one call (`task_states.py`, `reporting_rows.py`, Dec 2026)
 The 5 Dec 2026 sheets-to-CRM write through the agent bridge exposed three gaps. **Cancelled** is a
