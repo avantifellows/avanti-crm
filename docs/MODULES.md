@@ -1320,13 +1320,13 @@ otherwise. The current-year amount follows the books: AF USA on the **calendar**
 See [help/view-agreements.md](help/view-agreements.md).
 
 ### Giving page view (`apps_script/modules/giving_view.js`, November 2026 rework)
-The Giving view (`_dashView`, the ▸ drawer) lives in its own module (the table itself is the
+The Giving view (`_dashView`) lives in its own module (the table itself is the
 sheet below since December 2026),
 moved out of `Preview.html` (which may only shrink); `giving_load.js` is still the loader. The rework
 followed `gs://avantifellows-avanti-crm/local-state/repo-scrub-2026-12/docs/GIVING-REVIEW-2026-11.md`. Each Committed row has one **Attention** cell
 (`_attnCell`): worst-health dot + the most severe of `g.flags` (rank) + "+N" + the open-needs slot.
-Concerns render as "Donor: …". The full list and `why` are a hover title; the drawer (`_issuesCell`,
-`_whyBlock`) shows every flag per grant and splits `why` at "From the channel:". Per-tab column sets
+Concerns render as "Donor: …". (Dec 2026: the Attention cell and the drawer gave way to three issue
+counts, see Issues and needs below.) Per-tab column sets
 (Pipeline: Ask / Likelihood / Decision from the existing payload keys; Cultivation: Stage / Funder
 type) — no server change. Open needs (`getNeedsCounts`) are patched into fixed-width `.gneeds[data-aid]`
 slots by `_dshPatchNeeds`; the view is redrawn only when the "Has open needs" filter is on, because
@@ -1362,22 +1362,35 @@ The Giving page's table is one compact sheet, replacing the per-account organisa
   change moves the row to its lane without a fetch. A stage change offers Undo for 6 s
   (`_shUndoToast`, which saves the old status back). Stage reads as a pill coloured by lane
   (`_shChip`). The server's weighted pipeline figure refreshes on the next load.
-- **Drawer.** A grant row's ▸ opens `_shDrawer` → `_shDrawerHtml`: the grant's full name, each
-  flag once with its detail (not `why` as well, which rewords the same flags), every year with
-  money from the full grant row, the dates and people the row leaves off, and one line about the
-  account naming its other grants on the sheet. The full row comes from `getDonations(aid)`,
-  cached in `_dshCache`, so no new RPC. Gift-only rows keep `_dshExpand` (donations by year).
-- **Flags.** `_shFlagCell` is the grant's health dot, a count when there is more than one issue,
-  and the hover (flags worst first, `why`, Utilised %); the open-needs slot sits on the account's
-  first row only. `_attnCell` and `_utilCell` were removed with the old table.
+- **Rows open pages.** No drawer since 18 Dec 2026: a grant row is `go('grant',id)` and a donor
+  row `go('donor',aid)`, where every edit lives; the Grant column shows the start of the name
+  (`_issGrantName`), the code in the hover.
+- **Issues.** `_shIssueCells` draws the grant's issues as three count columns (Docs, Overdue,
+  Other) from `issues.js`'s `_issueBuckets`; the open-needs slot (`_needsSlot`, clickable to the
+  account) sits on the account's first row only.
 - **Styles.** The sheet injects its own `<style>` (13 px, 28 px rows, the viewed year shaded),
   because Preview.html may only shrink. The table is `no-sort`: rows are grouped, so a header sort
   would break the groups.
 
 Tests: `tests/test_giving_view_render.py` (cells line up on every tab and in select mode; three
 years; one row per grant; gift rows; All stages lanes; edit hooks; no controls at render time;
-the stage pill; which drawer a row opens; the grant drawer's content; the lane rule),
-`tests/test_giving_flags_render.py` (the dot and its hover), `tests/test_giving_sheet_years.py`.
+the stage pill; rows open the grant or account page; the grant name; the three counts; the lane
+rule), `tests/test_giving_flags_render.py` (the buckets, account-wide flags counted once, the
+needs slot, the Overview card), `tests/test_giving_sheet_years.py`.
+
+### Issues and needs (`apps_script/modules/issues.js`, December 2026)
+One rule for a grant's issues, read everywhere they show. `_issueBuckets(grants)` sorts the
+red and amber flags (`compliance.flags`) into **docs** (family `docs`), **overdue** (a `reporting`
+flag labelled overdue) and **other** (budget, reports due soon, concerns). Info flags are left out.
+A concern and an account-level overdue report ride on every committed grant of the account, so
+they are counted once per account. Readers: the Giving summary line (`_issueCounts`, click a count
+to list it under the line via `_issToggle`), the sheet's three columns (`_shIssueCells`), the
+account Overview card (`_needsFlagsCard(p)`, flags from `p.donations.grants`, which `getDonations`
+decorates, needs from `p.todos`) and the grant page (`_nfSlot(aid,gid)`: getGrantFull carries
+neither, so it loads `getTodos` and, unless the Giving payload already has the grant, `getDonations`,
+after the page draws). Needs are `getTodos` items that are open and near-term, concerns left out
+(they are an issue already), the focus lane first. The Overview card is `<details id="dTasks">` so
+`_taskDone` redraws the account page from its cache. No server change.
 
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
 The Giving page's three adjacent flag cells — Docs, Budget, and the ⚠ open-needs count — are one

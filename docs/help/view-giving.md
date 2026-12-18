@@ -60,12 +60,11 @@ and it moves rightward on its own (see [the pipeline](page:pipeline)).
    record (**Gave · no grant**) and individual donors. Until December 2026 individuals sat in a
    collapsed section below the organisations, and people missed them; they are rows like any other
    now. An individual who holds a grant shows by that grant, not a second time.
-4. **Open a funder** — click the name to jump to its account, or the grant code to open the grant.
-   Click anywhere else on the row to open its **▸** drawer. A grant's drawer is about that one
-   grant: its full name, each issue once with its reason, **every year** of its money (not only
-   the three on the sheet), its decision date, MoU, utilised % and POC, and one line about the
-   account (lifetime giving, the account's other grants on the sheet by code, how many have ended,
-   and **Open account →**). A gift-only row's drawer shows that donor's donations by year. To
+4. **Open a grant or a funder** — click a grant's row to open the [grant page](page:view-grant-detail),
+   where every field is editable; click the funder's name, a gift row or the *N needs* count to
+   open the [account](page:view-account-detail). Both pages open with the **Issues** and
+   **Open needs** at the top, one line each: click a line to see the reason and act on it. (Until
+   18 Dec 2026 a row opened a **▸** drawer under it instead.) To
    move several grants to a stage at once, editors
    press **Select** in the toolbar: a checkbox appears on each grant row. Press **Done selecting**
    to hide them again.
@@ -111,7 +110,7 @@ Every tile shows the same columns:
 | Column | What it holds | Edit in place |
 |---|---|---|
 | **Account** | The funder; its name shows once per account, then **〃** | — |
-| **Grant** | The grant code (hover for the grant's name; click to open it) | — |
+| **Grant** | The start of the grant's name (hover for the full name and its code) | — |
 | **Type** | The funder type: CSR, Corporate, Foundation, Individual, Award | — |
 | **FC** | FC or NFC: which FCRA account the money lands in, per grant | Yes |
 | **POC** | The account's FR POC | — |
@@ -119,7 +118,8 @@ Every tile shows the same columns:
 | **FY26 · FY27 · FY28** | The year before the one you picked, that year (shaded), and the year after | Yes |
 | **Likely** | Likelihood the ask lands: High / Medium / Low (Pipeline and Cultivation only) | Yes |
 | **Decision** | When the donor decides (Pipeline and Cultivation only) | Yes |
-| *(last)* | A dot for the grant's health, and the account's open needs | — |
+| **Docs · Overdue · Other** | The grant's issues as three counts: documents missing, reports overdue, other issues (blank when none) | — |
+| *(last)* | The account's open needs, e.g. *6 needs* (click to open the account) | — |
 
 **Editing a cell.** Every value reads as plain text. Hover a row and the values you can change
 get a dotted underline; click one (or Tab to it and press Enter) and it becomes a dropdown, a
@@ -180,12 +180,12 @@ year. The header reads **Giving · next year**.
   columns.
 - **⤓ CSV** works here too and names the file for the year, e.g. `AF USA 2027 committed grants.csv`.
 
-## The grant code on a row
+## The grant name on a row
 
-The **Grant** column shows each grant's **code** — `SAM-ONL`, `HOV-ALM`. That's the key the
-Budget app and finance join on, so you can read it straight off the row instead of opening the
-grant; hover it for the grant's name, click it to open the grant. The same code shows on an
-account's **Asks & Giving** tab, against each of its grants.
+The **Grant** column shows the start of each grant's **name**, which is what people call it.
+Hover it for the full name and the grant **code** (`SAM-ONL`, `HOV-ALM`), the key the Budget app
+and finance join on. Search still finds a grant by its code. (Until 18 Dec 2026 the column showed
+the code.)
 
 ## The Type column
 
@@ -214,20 +214,25 @@ Note that **Type** and the account's own **type** answer different questions: th
 classification; the funder type is what the **money** is. A Corporate account's grant reads
 **Corporate** until finance confirms it as **CSR**.
 
-## The health dot
+## Issues: three counts
 
-The last column answers *does this donor need something from me?* without widening the row:
+A grant's issues show as three counts, in three narrow columns on the sheet, and the same three
+everywhere else they appear (the line above the sheet, the account Overview, the grant page):
 
-- a **dot** for the grant's Health — red, amber or green;
-- a small number when the grant has more than one issue;
-- the account's **open needs** (tasks and follow-ups), e.g. *6 needs*, on the account's first row.
+- **Docs**: documents missing (no signed MoU, no budget document);
+- **Overdue**: reports overdue;
+- **Other**: everything else that needs a look: a Budget-app problem, a report due within 14 days,
+  or a concern from the donor's channel.
 
-**Hover** the dot for the full list of issues, the reason in words, and how much of the grant is
-**utilised**. **Expand ▸** for the detail per grant. (Until December 2026 this was a wider
-*Attention* column with the worst issue written out; the sheet keeps each row to one line.)
+A blank cell means none. **Hover** a count for the issues behind it. Only committed grants owe
+paperwork, so Pipeline and Cultivation rows are blank. Two kinds of issue belong to the whole
+account and ride on each of its committed grants: a concern from the channel, and a report not
+tied to one grant. Above the sheet and on the account page they count **once**, not once per grant.
+(Until 18 Dec 2026 this column was a red, amber or green health dot.)
 
-The open needs arrive a moment after the rows (they are slow to count). They fill in a space
-already kept for them, so the page does not move, and an open drawer stays open.
+The last column is the account's **open needs** (tasks and follow-ups), e.g. *6 needs*, on the
+account's first row. They arrive a moment after the rows (they are slow to count) and fill a space
+kept for them, so the page does not move. Click it to open the account, where the needs are listed.
 
 **What an issue means.** Either a document or a number is missing or late (paperwork and budget
 hygiene from the CRM and the Budget app), or it is a **concern** read by AI from the donor's own
@@ -236,31 +241,29 @@ item as a pointer to go and read the channel, not a CRM fact.
 
 ### A worked example
 
-**Sample Logistics — CoE Chandigarh (DEX-COE)**, Signed, ₹20 L. Its row shows a red dot and a
-**2**; hovering it, or the drawer, lists both:
+**Sample Logistics — CoE Chandigarh (DEX-COE)**, Signed, ₹20 L. Its row shows **1** under
+Overdue and **1** under Other; the grant page lists both:
 
 - `REPORTING` **Quarterly Report 1 overdue** — due 30 Jun, still open.
 - `REPORTING` **Quarterly Report 2 due in 7d** — due 30 Sep.
 
-A report **tied to this grant** is past due, so Health is **Red**. Nothing else is wrong with it:
-the MoU and budget are on file, and the Budget app agrees with the grant.
-
-Mark Q1 done on the grant's Reporting card and the red clears on the next load — leaving the Q2
-reminder, which makes it **Amber**.
+Nothing else is wrong with it: the MoU and budget are on file, and the Budget app agrees with the
+grant. Mark Q1 done on the grant's Reporting card and the Overdue count clears on the next load,
+leaving the Q2 reminder under Other.
 
 ### The flags
 
-| Flag | Severity | What it means |
+| Flag | Counts as | What it means |
 |---|---|---|
-| *report* **overdue** | Red if the report is tied to this grant; Amber if it is an account-level report | An open reporting row is past its deadline |
-| *report* **due in Nd** | Amber | An open report is due within 14 days |
-| **No MoU** | Amber | Committed grant with no signed agreement linked |
-| **No budget doc** | Amber | Committed grant with no budget *document* linked |
-| **No budget** | Red | The *Budget app* has no line items under the grant's code |
-| **Budget mismatch · ₹X over** | Red | The Budget app commits *more* than the grant holds — almost always a duplicated line in the Budget app (a lump sum beside its own breakdown). Fix it there. |
-| **Under-allocated · ₹X** | Amber | The Budget app has allocated *less* than the grant holds — the money is real, part of it just has no plan yet. An allocation gap, not an error: allocate the rest in the Budget app. |
+| *report* **overdue** | Overdue | An open reporting row is past its deadline |
+| *report* **due in Nd** | Other | An open report is due within 14 days |
+| **No MoU** | Docs | Committed grant with no signed agreement linked |
+| **No budget doc** | Docs | Committed grant with no budget *document* linked |
+| **No budget** | Other | The *Budget app* has no line items under the grant's code |
+| **Budget mismatch · ₹X over** | Other | The Budget app commits *more* than the grant holds — almost always a duplicated line in the Budget app (a lump sum beside its own breakdown). Fix it there. |
+| **Under-allocated · ₹X** | Other | The Budget app has allocated *less* than the grant holds — the money is real, part of it just has no plan yet. An allocation gap, not an error: allocate the rest in the Budget app. |
 | | | Gaps of **₹1,000 or less** either way are not flagged: below that it is rounding, not a plan to change. (It was ₹1, which flagged a ₹106 gap.) |
-| **No reporting dates** | *(drawer only)* | The grant says it reports (say, Quarterly) but nothing is scheduled |
+| **No reporting dates** | *(not counted)* | The grant says it reports (say, Quarterly) but nothing is scheduled |
 | **N needs** | *(no severity)* | Open tasks on the account, in the last column of its first row |
 
 ### How fresh the Budget flags are
@@ -278,7 +281,7 @@ At the right of the status line above the sheet, a note says how old the Budget-
 
 ### The reason in words, and concerns from the channel
 
-The drawer (and the dot's hover) says, in words, why a row is red or amber — leading with whatever set the colour. The
+The grant's paperwork reasons are spelled out on the grant page. The
 paperwork part comes from the CRM and the Budget app ("No signed MoU on file; the Budget app
 commits ₹6.0L more than the grant holds."). The part after **From the channel:** is different
 in kind: it is the concern from the account's [AI summary](page:ai-summaries), rewritten
@@ -286,13 +289,13 @@ nightly from the donor's notes, grants, gifts, Discord channel and email. A conc
 things: the funder is unhappy, their money is held or at risk, Avanti is delivering less than it
 committed, a promise to them is overdue, or their next tranche waits on Avanti. One about a single
 grant shows only on that grant's row; one about their giving in general shows on every committed
-grant. The same finding shows as a **Donor:** issue, with its short headline. In the drawer it sits in its own
-paragraph labelled **From the channel (AI read)**, under the paperwork reason.
+grant. The same finding shows as a **Donor:** issue, with its short headline, counted under
+**Other** and labelled **AI read of the channel** where it is listed.
 
 Treat a concern as a pointer, not a fact: it is a model's reading of the conversation, dated
 ("as of …") by the latest message it rests on. It only sees channels and email the CRM already
-ingests — a problem discussed only in a programme channel or on WhatsApp will not appear. On a
-the drawer, every grant of the account shows its own reason.
+ingests — a problem discussed only in a programme channel or on WhatsApp will not appear. On the
+grant page, each grant shows its own reasons.
 
 **Closing a concern.** Every live concern is also a task on [Tasks](page:view-tasks), under the
 **Concern** tab, owned by the account's FR POC. Once the team has dealt with it, mark that task
@@ -301,18 +304,10 @@ this page and the task leaves Tasks, and the AI cannot reopen that item. It come
 message dated **after** you closed it raises the problem again, which is what you would want to
 see.
 
-### How Health is decided
+### Health
 
-- **Red** — a report *tied to this grant* is overdue, **or** the AI read found a **serious**
-  concern (red), **or** there are paperwork problems in **two areas at once** (say, a missing MoU
-  *and* a Budget-app mismatch). An amber concern never counts toward "two areas".
-- **Amber** — problems in one area only, or an amber concern from the channel.
-- **OK** — nothing outstanding.
-- **No dot** — the grant is not committed yet, so no paperwork is owed. Only **Approved** and
-  **Signed** grants are rated; an ask still in the pipeline has no agreement by definition.
-
-A single flag in one area never turns a row red on its own, except a tied overdue report. That is
-deliberate: a rating where most rows are red tells nobody where to look.
+The server still rates each committed grant Red, Amber or OK, but the Giving sheet no longer
+shows the rating: the three counts say *what* is wrong, which a colour did not.
 
 ### Two things that are easy to mix up
 
@@ -325,15 +320,11 @@ deliberate: a rating where most rows are red tells nobody where to look.
 
 ### Above the sheet
 
-One line above the sheet counts how many accounts **need attention** (red and amber, zero counts
-left out) and how many reports are overdue, with a link through to
-[Agreements](page:view-agreements) to fix paperwork in one place. Expand a row's **▸** drawer for
-each of the account's grants with its own dot and full list of issues, including **No reporting
-dates**, which is kept off the row.
-
-**The ▸ drawer** shows the viewed year and the two years before it, labelled in the account's
-own year (FY for AF India, CY for AF USA). Money there is in the same short form as the rows
-(₹7.03Cr, not ₹70,290,000).
+One line above the sheet adds up the three counts across the committed grants in view:
+*12 documents missing · 5 reports overdue · 9 other issues*. Click a count to list those issues
+under the line, each with its grant (click the grant to open it). A link goes through to
+[Agreements](page:view-agreements) to fix paperwork in one place. **No reporting dates** is not
+counted; it shows on the Agreements page.
 
 A flag clears when you fix the record it points at — there is nothing to dismiss. AF USA grants are
 never given Budget-app flags. A flexible grant is **not** exempt from **No budget**: one line,
@@ -370,7 +361,7 @@ confirms it as CSR.
   so picking one matches any grant that includes it — not only grants where it's the sole value.
 - Search covers the funder, grant name, status, **grant code**, **POC** and cost centre.
 
-**POC** is a column on the sheet and in the **▸** drawer. To read one owner's list, use the
+**POC** is a column on the sheet. To read one owner's list, use the
 **FR POC** pill. (The sheet does not sort by header, because rows are grouped by stage and by
 account; it is ordered by money, biggest account first.)
 

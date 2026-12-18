@@ -7,6 +7,12 @@ is worked through its life, and almost everything edits inline.
 
 ## Finding your way around the page
 
+- **Issues and needs.** The first card is this grant's issues as three counts (**documents
+  missing**, **reports overdue**, **other issues**: click one for the reasons) and the account's
+  open needs, this grant's own first and marked *this grant*. Click a need for its evidence,
+  **Open** and **✓ Done**. It is the same card as on the account Overview, and the counts match the
+  grant's row on [Giving](page:view-giving), whose rows open this page.
+
 - **Jump chips.** Under the header is a row of chips, one per card: Funds, Budget by year, Line
   items, Projection, Documents (with how many links are filled), MoU summary, Notes, AI read, Comms
   plan, Reporting and Meetings (with counts). Click one to jump to that card. The row stays at the

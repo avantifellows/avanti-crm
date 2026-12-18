@@ -25,6 +25,23 @@ grant reads Corporate until finance confirms it as CSR). It's read-only here —
 type. **Mixed** means this account's grants carry different types, which is why Giving lists it
 once per type.
 
+## Issues and needs
+
+The **Overview** opens with an **Issues and needs** card, so you see what is wrong and what is
+owed without hunting for a tab:
+
+- **Issues**: three counts across the account's grants: **documents missing**, **reports
+  overdue** and **other issues** (a Budget-app problem, a report due soon, a concern from the
+  donor's channel). Click a count to list those issues, each with its grant and the reason; click
+  the grant to open it. A concern or an account-level report counts once, not once per grant.
+- **Open needs**: the account's tasks and follow-ups, one line each. **To do** (the team's own,
+  and meeting outcomes to log) comes first; **Suggested from email and Discord (AI)** after it.
+  An overdue one says so in red. Click a line for the evidence, **Open** and **✓ Done**; a Done
+  updates the Tasks tab count and the Next action tile too. Asks due months away are left out;
+  the Tasks tab lists everything.
+
+The *N needs* count on [Giving](page:view-giving) opens this page, on this card.
+
 ## Where things stand
 
 At the top of the **Overview**, the **Where things stand** card is the account's AI summary
@@ -76,7 +93,7 @@ change is in the account's history.
 
 ## The tabs
 
-- **Overview** — the KB summary (what the team knows about this funder), any **pinned note**, and
+- **Overview** — the **Issues and needs** card (above), the KB summary (what the team knows about this funder), any **pinned note**, and
   — if grant records are thin — a **🧹 Cleanup to-dos** card listing what's missing, each linking
   to the grant to fix. (The KB is never locked; cleanup is just a nudge.)
 - **Asks & Giving** — the grants and target gifts (the asks) plus actual donations received. A gift not in the bank yet carries an amber **on its way** tag and sits outside the lifetime total (shown next to it as "$X on its way"); an employer match sits under the gift it matched. A gift with a filed receipt has a **Receipt ↗** link (**80G ↗** for an AF India 80G receipt) in the Donations table's last column: it opens the PDF in a new tab, through the CRM, so you don't need access to the Finance drive. An AF India row marked **Year total (audited accounts)** is not a single payment: it is that donor's total for one fiscal year (dated 31 March) from AF India's audited accounts, which is how giving before FY27 got into the CRM. This

@@ -94,13 +94,17 @@ DATA["pipeline"]["AF India"]["grants"][7]["account_id"] = "ACC-P1"
 
 
 def _render(tab: str, sel: bool = False, lapsed: bool = False) -> str:
+    return _render_src(tab, DATA, sel, lapsed)
+
+
+def _render_src(tab: str, data: dict, sel: bool = False, lapsed: bool = False) -> str:
     js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(",
                               "function _fyLabel(", "function _grpByAcct(", "function _nAccts(",
                               "function _dshSel(", "function _dshActive(", "function _dshTokens(",
                               "function _dshMatch(")
-          + "\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text()
+          + "\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "issues.js").read_text()
           + f"\nCUR_DTAB={json.dumps(tab)};window.CUR_GSEL={json.dumps(sel)};window.CUR_DSH_LAPSED={json.dumps(lapsed)};"
-          + f"_dashView({json.dumps(DATA)});process.stdout.write(JSON.stringify(_OUT));")
+          + f"_dashView({json.dumps(data)});process.stdout.write(JSON.stringify(_OUT));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)
     r = subprocess.run(["node", f.name], capture_output=True, text=True)
@@ -115,8 +119,7 @@ def _sheet(html: str):
     labels = [re.sub(r"<[^>]+>", "", h).strip() for h in heads]
     rows = re.findall(r'<tr class="click"(.*?)</tr>', t, re.S)
     lanes = re.findall(r'<tr class="glane">(.*?)</tr>', t, re.S)
-    spans = [int(x) for x in re.findall(r'<td colspan="(\d+)" id="bc_', t)]
-    return labels, rows, lanes, spans
+    return labels, rows, lanes, []
 
 
 def _cells(lane_row: str) -> int:
@@ -131,7 +134,6 @@ def test_every_row_has_as_many_cells_as_the_header(tab, sel):
         assert len(re.findall(r"<td[ >]", r)) == len(labels), (tab, sel, labels)
     for ln in lanes:
         assert _cells(ln) == len(labels), (tab, sel, "lane total row")
-    assert spans and all(s + 1 == len(labels) for s in spans), "the ▸ drawer row must span the rest"
 
 
 def test_every_stage_has_three_years_and_open_asks_add_likelihood():
@@ -139,14 +141,14 @@ def test_every_stage_has_three_years_and_open_asks_add_likelihood():
         labels = [x for x in _sheet(_render(tab))[0] if x]
         assert labels[:6] == ["Account", "Grant", "Type", "FC", "POC", "Stage"], tab
         assert all(re.fullmatch(r"FY\d\d", y) for y in labels[6:9]), labels
-        assert labels[9:] == ([] if tab == "committed" else ["Likely", "Decision"]), tab
+        assert labels[9:] == ([] if tab == "committed" else ["Likely", "Decision"]) + ["Docs", "Overdue", "Other"], tab
 
 
 def test_one_row_per_grant_with_the_year_before_and_after():
     labels, rows, lanes, _ = _sheet(_render("committed"))
     g1 = [r for r in rows if ">G1<" in r][0]
     assert "₹111" in g1 and "₹500" in g1 and "₹777" in g1
-    acme = [r for r in rows if "ACC-Acme" in r]
+    acme = [r for r in rows if "go('grant','G1')" in r or "go('grant','G7')" in r]
     assert len(acme) == 2 and acme[0].count(">Acme<") == 1 and "〃" in acme[1]   # name once per account
 
 
@@ -191,41 +193,30 @@ def test_stage_reads_as_a_pill_coloured_by_lane():
     assert "bg-teal-100" in g3 and ">Sent<" in g3
 
 
-def test_a_grant_row_opens_its_own_drawer_and_a_gift_row_the_donor_history():
-    rows = _sheet(_render("committed"))[1]
-    assert "_shDrawer('sh_committed_" in [r for r in rows if ">G1<" in r][0]
+def test_a_grant_row_opens_the_grant_page_and_a_donor_row_the_account():
+    """No drawer (18 Dec 2026): every edit lives on the grant and account pages."""
+    html = _render("committed")
+    rows = _sheet(html)[1]
+    assert "go('grant','G1')" in [r for r in rows if ">G1<" in r][0]
     gift = [r for r in rows if "Example Fund" in r][0]
-    assert "_dshExpand(" in gift and "_shDrawer(" not in gift
+    assert "go('donor','ACC-DAF')" in gift
+    assert "_shDrawer" not in html and "_dshExpand" not in html and "▸" not in html
 
 
-def _drawer(gid: str, payload: dict) -> str:
-    js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(", "function _fyLabel(", "function _grpByAcct(")
-          + "\nfunction gnum(v){return +v||0;}\nfunction _dshYearNum(){return 27;}\n"
-          + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text()
-          + f"\nwindow._dashData={json.dumps(DATA)};window._shCur='INR';"
-          + f"process.stdout.write(JSON.stringify(_shDrawerHtml(_shGrant({json.dumps(gid)}),{json.dumps(payload)},'ACC-Acme')));")
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
-        f.write(js)
-    r = subprocess.run(["node", f.name], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout)
+def test_the_grant_column_shows_the_start_of_the_name():
+    data = json.loads(json.dumps(DATA))
+    data["pipeline"]["AF India"]["grants"][1]["grant_name"] = "Example Programme for Girls"
+    js = _render_src("committed", data)
+    row = [r for r in _sheet(js)[1] if "go('grant','G2')" in r][0]
+    assert '>Example Programme for Girls<' in row and "(G2)" in row     # the code rides in the hover
 
 
-def test_the_grant_drawer_is_about_one_grant():
-    """Each issue once with its reason, every year of the grant's money (not only the sheet's
-    three), and the sibling grants named in one line, not listed again as a table."""
-    payload = {"totals_by_currency": [{"currency": "INR", "amount": 900}],
-               "grants": [{"grant_id": "G1", "grant_name": "Example Programme", "entity": "AF India",
-                           "fy24_amount": 40, "fy26_amount": 111, "fy27_amount": 500, "fy27_carry": 25, "fy28_amount": 777},
-                          {"grant_id": "G7", "grant_code": "G7", "entity": "AF India", "status": "Signed"},
-                          {"grant_id": "G9", "grant_code": "G9", "entity": "AF India", "status": "Grant Complete / Ended"}]}
-    html = _drawer("G1", payload)
-    assert "Example Programme" in html and "go('grant','G1')" in html
-    assert html.count("No MoU") == 1 and html.count("Q1 overdue") == 1
-    assert "FY24" in html and "₹40" in html and "₹525" in html, "every year, budgeted + carry"
-    assert "1 other grant on this sheet (G7)" in html and "1 ended" in html and "lifetime ₹900" in html
-    assert "<table" not in html and "Open account" in html
-    assert "No MoU." not in html, "the health sentence rewords the flags; the drawer shows them once"
+def test_a_grant_shows_its_issues_as_three_counts():
+    row = [r for r in _sheet(_render("committed"))[1] if ">G1<" in r][0]
+    cells = re.findall(r'<td class="giss num"[^>]*>(.*?)</td>', row)
+    assert [re.sub(r"<[^>]+>", "", c) for c in cells] == ["1", "1", ""], "docs, overdue, other"
+
+
 def test_the_select_column_only_appears_in_select_mode():
     assert 'type="checkbox"' not in _render("committed")
     assert 'type="checkbox"' in _render("committed", sel=True)
@@ -248,7 +239,8 @@ def test_lapsed_renewals_leave_the_list_and_the_tile_together():
 def test_the_status_line_drops_zero_counts_and_the_old_caption():
     html = _render("committed")
     assert "0 red" not in html and "not that a donor is unhappy" not in html
-    assert "need attention" in html
+    assert "document missing" in html and "report overdue" in html and "other issue" in html
+    assert "need attention" not in html
 
 
 def test_renewal_due_sits_in_the_pipeline_lane_and_is_counted_on_the_tile():
@@ -258,7 +250,7 @@ def test_renewal_due_sits_in_the_pipeline_lane_and_is_counted_on_the_tile():
 
 
 def test_lane_rule_drops_ended_grants_with_no_money_this_year():
-    js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(") + "\n" + (MODS / "giving_sheet.js").read_text()
+    js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(") + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "issues.js").read_text()
           + "\nprocess.stdout.write(JSON.stringify([_shLane({status:'Grant Complete / Ended',amount:0}),"
           + "_shLane({status:'Grant Complete / Ended',amount:5}),_shLane({status:'Rejected'}),_shLane({status:'Sent'})]));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:

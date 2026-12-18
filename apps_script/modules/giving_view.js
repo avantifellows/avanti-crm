@@ -1,67 +1,23 @@
-// Giving page (#dash) view: the header, the stage tiles, the filters, and the ▸ drawer. The
+// Giving page (#dash) view: the header, the stage tiles, the filters and the summary line. The
 // table itself is the sheet in giving_sheet.js. renderDash (giving_load.js) fetches; this draws.
 //
 // Reworked Nov 2026 (gs://avantifellows-avanti-crm/local-state/repo-scrub-2026-12/docs/GIVING-REVIEW-2026-11.md):
-// a row answers "how much, and does it need me?" in one line, and the drawer is the one place
-// for detail: every flag, the paperwork sentence and the "From the channel" AI read, each
-// labelled. Dec 2026: the per-account tables and the Individuals section became one sheet.
-// Open needs land after the rows (getNeedsCounts is slow), so they go in a fixed-width slot
-// that _dshPatchNeeds fills in place: the page no longer jumps or closes an open drawer.
+// a row answers "how much, and does it need me?" in one line. Dec 2026: the per-account tables
+// and the Individuals section became one sheet, and the ▸ drawer gave way to the grant and
+// account pages (issues.js). Open needs land after the rows (getNeedsCounts is slow), so they
+// go in a fixed-width slot that _dshPatchNeeds fills in place, so the page does not jump.
 
-var _SEV_CLS={red:'pillerr',amber:'pillwarn',info:'pillmut'};
-var _HEALTH_RANK={red:3,amber:2,ok:1,'':0};
-var _SEV_TXT={red:'text-rose-700',amber:'text-amber-700',info:'text-zinc-500'};
 // The four filters a fundraiser actually slices by stay visible; the rest sit behind "More".
 var _DSH_MAIN_F={fr_poc:1,status:1,grant_type:1,cost_centre:1};
 
-// Worst health across the row's grants. '' = no rating applies (nothing committed on the row).
-function _worstHealth(grants){var w='';(grants||[]).forEach(function(g){var h=g.health||'';if(_HEALTH_RANK[h]>_HEALTH_RANK[w])w=h;});return w;}
-// A concern is an AI read of the donor's channel, never a CRM fact, so it says so.
-function _flagText(f){return (f.family==='concern'?'Donor: ':'')+(f.label||'');}
-// Each distinct flag across a row's grants once, with the grants it applies to, most severe
-// first. Red + amber only unless showInfo (the drawer shows info flags too).
-function _rowFlags(grants,showInfo){
-  var by={};(grants||[]).forEach(function(g){(g.flags||[]).forEach(function(f){
-    var k=f.family+'|'+f.severity+'|'+f.label;var e=(by[k]=by[k]||{f:f,codes:[]});
-    // A concern is ACCOUNT-level (concerns.py) and rides on every committed grant of the
-    // account; count it once, not "×N" as if each grant had its own.
-    if(f.family!=='concern'||!e.codes.length)e.codes.push(g.grant_code||g.grant_id||'?');});});
-  return Object.keys(by).map(function(k){return by[k];})
-    .filter(function(e){return showInfo||e.f.rank>=2;})
-    .sort(function(a,b){return b.f.rank-a.f.rank;});}
-function _healthDot(h){
-  var c={red:'bg-rose-500',amber:'bg-amber-500',ok:'bg-emerald-500'}[h]||'bg-zinc-200';
-  var t={red:'Red: a report is overdue, the donor’s channel shows a serious concern, or problems in two areas at once',
-         amber:'Amber: one area needs attention',ok:'OK: nothing outstanding'}[h]||'Nothing committed, so nothing is owed yet';
-  return '<span class="inline-block w-2 h-2 rounded-full shrink-0 '+c+'" title="'+esc(t)+'"></span>';}
 function _needsText(n){return n?(n+' need'+(n===1?'':'s')):'';}
 // Fixed-width slot, filled when getNeedsCounts lands (see _dshPatchNeeds).
 function _needsSlot(aid,n){
-  return '<span class="gneeds inline-block text-right text-xs text-zinc-500 whitespace-nowrap" style="min-width:4.5rem" data-aid="'+esc(aid||'')+
-    '" title="Open needs on this account (tasks and follow-ups) — open the account to work them">'+esc(_needsText(n))+'</span>';}
+  return '<span class="gneeds inline-block text-right text-xs text-zinc-500 whitespace-nowrap hover:text-teal-700 hover:underline cursor-pointer" style="min-width:4.5rem" data-aid="'+esc(aid||'')+
+    '" title="Open needs on this account (tasks and follow-ups): click to see them on the account page" onclick="event.stopPropagation();go(\'donor\',\''+esc(aid||'')+'\')">'+esc(_needsText(n))+'</span>';}
 function _dshPatchNeeds(c){
   [].forEach.call(document.querySelectorAll('#view .gneeds[data-aid]'),function(el){
     el.textContent=_needsText((c||{})[el.getAttribute('data-aid')]||0);});}
-// The worst-rated grant's sentence (compliance.why), for hover.
-function _rowWhy(grants){
-  var r=(grants||[]).filter(function(g){return g.why;})
-    .sort(function(a,b){return (_HEALTH_RANK[b.health]||0)-(_HEALTH_RANK[a.health]||0);});
-  return r.length?r[0].why:'';}
-// Drawer: every flag on a grant, one per line, coloured by severity.
-function _issuesCell(g){
-  var items=_rowFlags([g],true);
-  if(!items.length)return g.health?'<span class="text-xs text-zinc-400">Nothing outstanding</span>':'<span class="text-zinc-300">—</span>';
-  return '<div class="flex flex-col gap-0.5">'+items.map(function(e){
-    return '<div class="text-xs leading-snug '+(_SEV_TXT[e.f.severity]||'text-zinc-600')+'" title="'+esc(e.f.detail||'')+'">'+esc(_flagText(e.f))+'</div>';}).join('')+'</div>';}
-// compliance.why() joins the paperwork sentence and the channel read; the drawer shows them
-// apart so an AI read is never mistaken for a CRM fact.
-function _whyBlock(g){
-  var w=g.why||'';if(!w)return '';
-  var i=w.indexOf('From the channel: '),paper=(i<0?w:w.slice(0,i)).trim(),said=i<0?'':w.slice(i+18).trim();
-  return '<div class="text-xs leading-snug mb-1.5"><span class="font-medium text-zinc-800">'+esc(g.grant_name||g.grant_code||'Grant')+'</span>'+
-    (paper?'<span class="text-zinc-700"> — '+esc(paper)+'</span>':'')+
-    (said?'<div class="mt-0.5 text-zinc-600"><span class="text-[10px] uppercase tracking-wide text-zinc-400 mr-1">From the channel (AI read)</span>'+esc(said)+'</div>':'')+'</div>';}
-
 // Freshness of the Budget-app numbers behind the Budget flags (budget_api.feed_status).
 // Two ages on purpose: "No budget" rides the live pull; the mismatch flags compare against
 // the Committed amounts, which no endpoint serves yet, so ↻ cannot move those.
@@ -95,11 +51,6 @@ function _dshLapseCut(back){var d=new Date();d.setFullYear(d.getFullYear()-_DSH_
 function _indLapsed(i,cut){return !((i.grant_open||0)>0)&&!!i.last_date&&i.last_date<cut;}
 // Two-digit year number for a `fyNN_amount` column, in the entity's own booking year.
 function _dshYearNum(ent,back){var l=_fyLabel(ent,back);return ent==='AF USA'?(parseInt(l,10)%100):parseInt(l.slice(2),10);}
-// The ▸ drawer's year columns for a viewed `back`: periods back+2 … back-1 (two before, the
-// viewed year, one after). Each is {entity: fyNN number} in that entity's own book, so AF India
-// FY27 and AF USA CY26 are one column. Columns before FY21/CY21 (no data) are dropped.
-function _dshPeriodCols(ents,back){var out=[];for(var b=back+2;b>=back-1;b--){var c={},ok=true;
-  ents.forEach(function(e){c[e]=_dshYearNum(e,b);if(c[e]<21)ok=false;});if(ok)out.push(c);}return out;}
 function _dash(){return '<span class="text-zinc-300">—</span>';}
 
 function _dashView(d){
@@ -225,17 +176,13 @@ function _dashView(d){
 
   var isAll=CUR_DTAB==='all', isPipe=CUR_DTAB==='pipeline', isCult=CUR_DTAB==='cultivation', isCmt=!isAll&&!isPipe&&!isCult;
   h+='<div id="gbulk"></div>';
-  // ── One status line: health counts (non-zero only), overdue reports, budget feed ──
+  // ── One status line: the three issue counts (issues.js; click one to list it), budget feed ──
   if(isCmt||isAll){
-    var hTot=gCmtGrp.reduce(function(a,grp){var w=_worstHealth(grp.grants);if(w)a[w]++;
-      grp.grants.forEach(function(g){(g.flags||[]).forEach(function(f){if(f.family==='reporting'&&/overdue/.test(f.label))a.overdue++;});});
-      return a;},{red:0,amber:0,ok:0,overdue:0});
-    var part=[];
-    if(hTot.red||hTot.amber)part.push('<b>'+(hTot.red+hTot.amber)+'</b> need attention'+(hTot.red?' <span class="inline-flex items-center gap-1 ml-1">'+_healthDot('red')+hTot.red+'</span>':'')+(hTot.amber?' <span class="inline-flex items-center gap-1 ml-1">'+_healthDot('amber')+hTot.amber+'</span>':''));
-    if(hTot.overdue)part.push('<b>'+hTot.overdue+'</b> report'+(hTot.overdue===1?'':'s')+' overdue');
-    if(hTot.red||hTot.amber||hTot.ok)part.push('<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'agreements\')">Fix paperwork on Agreements →</a>');
+    var cg=[];gCmtGrp.forEach(function(grp){cg=cg.concat(grp.grants);});
+    var part=cg.length?[_issueCounts(_issueBuckets(cg),'dIss',{showGrant:true}),
+      '<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'agreements\')">Fix paperwork on Agreements →</a>']:[];
     var feed=_budgetFeedLine(d.budget_feed);
-    if(part.length||feed)h+='<div class="mb-3 px-1 flex items-center gap-x-3 gap-y-1 flex-wrap text-sm text-zinc-600">'+part.join('<span class="text-zinc-300">·</span>')+'<div class="flex-1"></div>'+feed+'</div>';
+    if(part.length||feed)h+='<div class="mb-3 px-1"><div class="flex items-center gap-x-3 gap-y-1 flex-wrap text-sm text-zinc-600">'+part.join('<span class="text-zinc-300">·</span>')+'<div class="flex-1"></div>'+feed+'</div><div id="dIss_list"></div></div>';
   }
   // Individuals' location and the lapsed renewals: one line above the sheet, when they apply.
   var _curLoc=window.CUR_DSH_LOC||'',_locs={};(entData.individuals||[]).forEach(function(i){if(i.loc_key)_locs[i.loc_key]=1;});
@@ -261,59 +208,4 @@ function _dashView(d){
   setView(h);
   // The pill panels are built empty; fill their checkbox lists now the DOM exists.
   (window._lvF_dsh||[]).forEach(function(f){if(document.getElementById('dsh_'+f.id+'_list'))_lvMsList('dsh',f.id,'');});
-}
-// The ▸ drawer of a GIFT-ONLY row (an individual, or an organisation with no grant record):
-// the donor's grants in this book, if any, and their donations by year. A grant row opens its
-// own drawer instead (_shDrawer, giving_sheet.js). Lazy-loads getDonations(aid), cached in
-// window._dshCache.
-function _dshExpand(rid,aid,ev){
-  if(ev&&ev.stopPropagation)ev.stopPropagation();
-  var b=document.getElementById('br_'+rid),a=document.getElementById('ar_'+rid),c=document.getElementById('bc_'+rid);
-  if(!b)return;
-  if(!b.hasAttribute('hidden')){b.setAttribute('hidden','');if(a)a.textContent='▸';return;}
-  b.removeAttribute('hidden');if(a)a.textContent='▾';
-  window._dshCache=window._dshCache||{};
-  function render(p){
-    // Only the viewed entity's grants: on AF India, a US donor's AF USA grants are the other book's
-    // business (and its money is in the other currency). Switch the entity to see those.
-    var ent=window.CUR_ENT||'AF India';
-    var grants=((p&&p.grants)||[]).filter(function(g){return (g.entity||'AF India')===ent;}),byYear=(p&&p.by_year)||[],totals=(p&&p.totals_by_currency)||[];
-    var amt=function(list){return list.map(function(t){return esc(money(t.amount,t.currency));}).join(' · ');};
-    var s='<div class="flex items-center justify-between mb-2">'+
-      (aid?'<a class="text-teal-700 hover:underline cursor-pointer text-sm font-medium" onclick="go(\'donor\',\''+aid+'\')">Open account →</a>':'<span class="text-zinc-400 text-sm">No linked account</span>')+
-      '<div class="text-sm text-zinc-500">lifetime: <b class="num text-zinc-900">'+(amt(totals)||'—')+'</b></div></div>';
-    if(grants.length){
-      // Columns are PERIODS, not year numbers: the two years before the viewed one, the viewed
-      // year, and the year after it (so FY28 shows while FY27 is current). Each grant reads its
-      // own book's column for that period (_dshPeriodCols): AF India's FY27 sits beside AF USA's
-      // CY26, the same pairing the page's year picker uses. One shared year number put a USA
-      // grant's CY27 money under the FY27 column, a year off.
-      var ents={};grants.forEach(function(g){ents[g.entity||'AF India']=1;});var ek=Object.keys(ents);
-      var yrs=_dshPeriodCols(ek,window.CUR_DSH_BACK||0);
-      var ylab=function(c){return ek.map(function(e){return _yLabel(e,c[e]);}).join(' / ');};
-      s+='<div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">'+esc(ent)+' grants · every year <span class="font-normal normal-case text-zinc-400">(the row counts only this view)</span></div>'+
-        '<table class="modern" style="margin:0 0 .5rem;"><thead><tr><th>Grant</th><th>Status</th><th style="min-width:14rem">Issues</th><th>POC</th>'+
-        yrs.map(function(y){return '<th class="text-right">'+esc(ylab(y))+'</th>';}).join('')+'</tr></thead><tbody>';
-      grants.forEach(function(g){var gc=g.currency||'';var open=g.grant_id?' class="click" title="Open grant" onclick="event.stopPropagation();go(\'grant\',\''+esc(g.grant_id)+'\')"':'';
-        s+='<tr'+open+'><td class="font-medium" style="max-width:16rem;word-break:break-word">'+esc(g.grant_name||'')+(g.grant_id?' <span class="text-zinc-300">→</span>':'')+_gcodeTag(g.grant_code)+'</td>'+
-          '<td>'+statusPill(g.status,g.grant_type)+'</td>'+
-          '<td><div class="flex items-start gap-1.5">'+(g.health?'<span class="mt-1">'+_healthDot(g.health)+'</span>':'')+_issuesCell(g)+'</div></td>'+
-          '<td class="text-zinc-500">'+(g.fr_poc?esc(_who(g.fr_poc)):_dash())+'</td>'+
-          yrs.map(function(c){var n=gnum(g['fy'+c[g.entity||'AF India']+'_amount']);return '<td class="text-right num">'+(n?esc(money(n,gc)):'—')+'</td>';}).join('')+'</tr>';});
-      s+='</tbody></table>';
-      var whys=grants.map(_whyBlock).filter(Boolean);
-      if(whys.length)s+='<div class="mb-3 px-1">'+whys.join('')+'</div>';
-    }
-    if(byYear.length){
-      s+='<div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Donations by year</div>'+
-        '<table class="modern" style="margin:0;"><thead><tr><th>Year</th><th class="text-right">Amount</th></tr></thead><tbody>';
-      byYear.forEach(function(y){s+='<tr><td>'+esc(y.year)+'</td><td class="text-right num font-medium">'+amt(y.currencies||[])+'</td></tr>';});
-      s+='</tbody></table>';
-    }
-    if(!grants.length&&!byYear.length)s+='<div class="text-zinc-400 text-sm">No grant or donation history.</div>';
-    c.innerHTML=s;
-  }
-  if(window._dshCache[aid]){render(window._dshCache[aid]);return;}
-  c.innerHTML='<div class="text-zinc-400 text-sm py-2">loading…</div>';
-  run('getDonations',[aid],function(p){window._dshCache[aid]=p;render(p);});
 }
