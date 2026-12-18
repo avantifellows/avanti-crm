@@ -168,10 +168,64 @@ def test_all_stages_is_one_sheet_with_a_total_row_per_lane():
 def test_stage_and_amounts_are_editable_in_place():
     rows = _sheet(_render("pipeline"))[1]
     g3 = [r for r in rows if ">G3<" in r][0]
-    assert "_shSave('G3','status'" in g3 and "_shSave('G3','likelihood'" in g3
-    assert "_shSave('G3','decision_date'" in g3 and "_shAmtEdit(this,'G3'," in g3
+    for f in ("status", "likelihood", "decision_date", "fc_nfc", "fy27_amount"):
+        assert f'data-id="G3" data-f="{f}"' in g3, f
     cmt = [r for r in _sheet(_render("committed"))[1] if ">G1<" in r][0]
-    assert "'likelihood'" not in cmt, "likelihood is for open asks"
+    assert 'data-f="likelihood"' not in cmt, "likelihood is for open asks"
+
+
+@pytest.mark.parametrize("tab", ["committed", "pipeline", "cultivation", "all"])
+def test_the_sheet_draws_values_not_controls(tab):
+    """A cell is text until clicked; the first version drew ~480 live dropdowns and date boxes
+    on All stages. One editor is created on click (_shOpen), never at render time."""
+    html = _render(tab)
+    body = html[html.index('class="modern no-sort gsheet"'):]
+    assert "<select" not in body and 'type="date"' not in body and 'type="number"' not in body
+
+
+def test_stage_reads_as_a_pill_coloured_by_lane():
+    html = _render("all")
+    g1 = [r for r in _sheet(html)[1] if ">G1<" in r][0]
+    g3 = [r for r in _sheet(html)[1] if ">G3<" in r][0]
+    assert "bg-emerald-100" in g1 and ">Signed<" in g1
+    assert "bg-teal-100" in g3 and ">Sent<" in g3
+
+
+def test_a_grant_row_opens_its_own_drawer_and_a_gift_row_the_donor_history():
+    rows = _sheet(_render("committed"))[1]
+    assert "_shDrawer('sh_committed_" in [r for r in rows if ">G1<" in r][0]
+    gift = [r for r in rows if "Example Fund" in r][0]
+    assert "_dshExpand(" in gift and "_shDrawer(" not in gift
+
+
+def _drawer(gid: str, payload: dict) -> str:
+    js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(", "function _fyLabel(", "function _grpByAcct(")
+          + "\nfunction gnum(v){return +v||0;}\nfunction _dshYearNum(){return 27;}\n"
+          + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text()
+          + f"\nwindow._dashData={json.dumps(DATA)};window._shCur='INR';"
+          + f"process.stdout.write(JSON.stringify(_shDrawerHtml(_shGrant({json.dumps(gid)}),{json.dumps(payload)},'ACC-Acme')));")
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+        f.write(js)
+    r = subprocess.run(["node", f.name], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_the_grant_drawer_is_about_one_grant():
+    """Each issue once with its reason, every year of the grant's money (not only the sheet's
+    three), and the sibling grants named in one line, not listed again as a table."""
+    payload = {"totals_by_currency": [{"currency": "INR", "amount": 900}],
+               "grants": [{"grant_id": "G1", "grant_name": "Example Programme", "entity": "AF India",
+                           "fy24_amount": 40, "fy26_amount": 111, "fy27_amount": 500, "fy27_carry": 25, "fy28_amount": 777},
+                          {"grant_id": "G7", "grant_code": "G7", "entity": "AF India", "status": "Signed"},
+                          {"grant_id": "G9", "grant_code": "G9", "entity": "AF India", "status": "Grant Complete / Ended"}]}
+    html = _drawer("G1", payload)
+    assert "Example Programme" in html and "go('grant','G1')" in html
+    assert html.count("No MoU") == 1 and html.count("Q1 overdue") == 1
+    assert "FY24" in html and "₹40" in html and "₹525" in html, "every year, budgeted + carry"
+    assert "1 other grant on this sheet (G7)" in html and "1 ended" in html and "lifetime ₹900" in html
+    assert "<table" not in html and "Open account" in html
+    assert "No MoU." not in html, "the health sentence rewords the flags; the drawer shows them once"
 def test_the_select_column_only_appears_in_select_mode():
     assert 'type="checkbox"' not in _render("committed")
     assert 'type="checkbox"' in _render("committed", sel=True)

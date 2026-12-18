@@ -262,8 +262,10 @@ function _dashView(d){
   // The pill panels are built empty; fill their checkbox lists now the DOM exists.
   (window._lvF_dsh||[]).forEach(function(f){if(document.getElementById('dsh_'+f.id+'_list'))_lvMsList('dsh',f.id,'');});
 }
-// The ▸ drawer: the account's full grant history with every issue per grant, the reasons in
-// words, and donations by year. Lazy-loads getDonations(aid), cached in window._dshCache.
+// The ▸ drawer of a GIFT-ONLY row (an individual, or an organisation with no grant record):
+// the donor's grants in this book, if any, and their donations by year. A grant row opens its
+// own drawer instead (_shDrawer, giving_sheet.js). Lazy-loads getDonations(aid), cached in
+// window._dshCache.
 function _dshExpand(rid,aid,ev){
   if(ev&&ev.stopPropagation)ev.stopPropagation();
   var b=document.getElementById('br_'+rid),a=document.getElementById('ar_'+rid),c=document.getElementById('bc_'+rid);

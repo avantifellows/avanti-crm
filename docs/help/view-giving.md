@@ -61,10 +61,12 @@ and it moves rightward on its own (see [the pipeline](page:pipeline)).
    collapsed section below the organisations, and people missed them; they are rows like any other
    now. An individual who holds a grant shows by that grant, not a second time.
 4. **Open a funder** — click the name to jump to its account, or the grant code to open the grant.
-   Click anywhere else on the row to open its **▸** drawer. The drawer shows the account's grants
-   **in the entity you're viewing** (on AF India, only its AF India grants; switch to AF USA for
-   the others), every status, with four year columns: the two years before the one you're
-   viewing, that year, and the year after. To move several grants to a stage at once, editors
+   Click anywhere else on the row to open its **▸** drawer. A grant's drawer is about that one
+   grant: its full name, each issue once with its reason, **every year** of its money (not only
+   the three on the sheet), its decision date, MoU, utilised % and POC, and one line about the
+   account (lifetime giving, the account's other grants on the sheet by code, how many have ended,
+   and **Open account →**). A gift-only row's drawer shows that donor's donations by year. To
+   move several grants to a stage at once, editors
    press **Select** in the toolbar: a checkbox appears on each grant row. Press **Done selecting**
    to hide them again.
 5. **Export to CSV** — the **⤓ CSV** button (next to Search / Filters) downloads the grants **in the
@@ -113,14 +115,21 @@ Every tile shows the same columns:
 | **Type** | The funder type: CSR, Corporate, Foundation, Individual, Award | — |
 | **FC** | FC or NFC: which FCRA account the money lands in, per grant | Yes |
 | **POC** | The account's FR POC | — |
-| **Stage** | The grant's status | Yes |
+| **Stage** | The grant's status, as a pill coloured by group: green Committed, teal Pipeline, blue Cultivation | Yes |
 | **FY26 · FY27 · FY28** | The year before the one you picked, that year (shaded), and the year after | Yes |
 | **Likely** | Likelihood the ask lands: High / Medium / Low (Pipeline and Cultivation only) | Yes |
 | **Decision** | When the donor decides (Pipeline and Cultivation only) | Yes |
 | *(last)* | A dot for the grant's health, and the account's open needs | — |
 
-**Changing a stage moves the row.** Pick *Signed* on a pipeline grant and it saves at once,
-moves to the Committed group, and a note says so: *EXF-ORG → Signed · moved to Committed*. Pick
+**Editing a cell.** Every value reads as plain text. Hover a row and the values you can change
+get a dotted underline; click one (or Tab to it and press Enter) and it becomes a dropdown, a
+date or a number box, just for that cell. Pick a value and it saves; press **Esc** or click away
+to leave it as it was. An empty Likely or Decision shows a faint **—** on hover, to click.
+
+**Changing a stage moves the row.** The stage list is grouped by where each stage lands
+(Committed, Pipeline, Cultivation, Off the sheet). Pick *Signed* on a pipeline grant and it saves
+at once, moves to the Committed group, and a note says so, with an **Undo** button for six
+seconds: *EXF-ORG → Signed · moved to Committed*. Pick
 *Rejected* or *Deprioritized* and the row leaves the sheet (*left the open stages*). The Pipeline
 tile's **weighted** figure is worked out by the server, so it catches up on the next load.
 

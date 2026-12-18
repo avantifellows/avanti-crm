@@ -1353,10 +1353,20 @@ The Giving page's table is one compact sheet, replacing the per-account organisa
   to each grant row (`yr_budgeted`, `yr_carry`, three each). The cell shows their sum (funds
   available) and edits the budgeted half (`fyNN_amount`). Row SCOPE is unchanged
   (`giving_export.in_view` on the viewed year), so tiles and totals did not move.
-- **Editing.** Stage, likelihood, FC / NFC, decision date and the year amounts save through
-  `setInlineField` (`_shSave`), patch the grant in `window._dashData`, and redraw from the cache
-  with the scroll held (`_shRedraw`), so a stage change moves the row to its lane without a fetch.
-  The server's weighted pipeline figure refreshes on the next load.
+- **Editing.** Cells render as text (`_shEd`: a `.she` span carrying `data-id`/`data-f`); a
+  click or Enter calls `_shOpen`, which swaps in ONE editor (a select, grouped by lane for the
+  stage; a date; or `_shAmtEdit`'s number box). No control exists at render time: the first
+  version drew ~480 live selects and date boxes on All stages. Stage, likelihood, FC / NFC,
+  decision date and the year amounts save through `setInlineField` (`_shSave`), patch the grant in
+  `window._dashData`, and redraw from the cache with the scroll held (`_shRedraw`), so a stage
+  change moves the row to its lane without a fetch. A stage change offers Undo for 6 s
+  (`_shUndoToast`, which saves the old status back). Stage reads as a pill coloured by lane
+  (`_shChip`). The server's weighted pipeline figure refreshes on the next load.
+- **Drawer.** A grant row's ▸ opens `_shDrawer` → `_shDrawerHtml`: the grant's full name, each
+  flag once with its detail (not `why` as well, which rewords the same flags), every year with
+  money from the full grant row, the dates and people the row leaves off, and one line about the
+  account naming its other grants on the sheet. The full row comes from `getDonations(aid)`,
+  cached in `_dshCache`, so no new RPC. Gift-only rows keep `_dshExpand` (donations by year).
 - **Flags.** `_shFlagCell` is the grant's health dot, a count when there is more than one issue,
   and the hover (flags worst first, `why`, Utilised %); the open-needs slot sits on the account's
   first row only. `_attnCell` and `_utilCell` were removed with the old table.
@@ -1365,7 +1375,8 @@ The Giving page's table is one compact sheet, replacing the per-account organisa
   would break the groups.
 
 Tests: `tests/test_giving_view_render.py` (cells line up on every tab and in select mode; three
-years; one row per grant; gift rows; All stages lanes; edit hooks; the lane rule),
+years; one row per grant; gift rows; All stages lanes; edit hooks; no controls at render time;
+the stage pill; which drawer a row opens; the grant drawer's content; the lane rule),
 `tests/test_giving_flags_render.py` (the dot and its hover), `tests/test_giving_sheet_years.py`.
 
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
