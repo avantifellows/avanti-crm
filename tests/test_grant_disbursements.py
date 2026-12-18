@@ -80,6 +80,30 @@ def test_status_from_linked_gifts_in_date_order(crm_full):
     assert s["received_linked"] == 500000 and s["linked_gifts"] == 2
 
 
+def test_a_gift_pays_the_payout_of_its_own_amount(crm_full):
+    """An undated "on signing" payout sorts last; its gift must not be laid against the dated
+    tranche before it. And of two equal tranches, the gift pays the one due nearest its date."""
+    import webdb
+    _seed(webdb)
+    gd.addGrantDisbursement(USER, "GR-EXF", "", "800000", "80% on signing")
+    gd.addGrantDisbursement(USER, "GR-EXF", "2026-12-15", "200000", "20%")
+    _gift(webdb, "DON-EXF-80", 800000, "2026-08-21")
+    s = gd.schedule("GR-EXF", today="2026-12-18")
+    by_note = {r["note"]: r["status"] for r in s["rows"]}
+    assert by_note == {"20%": "due", "80% on signing": "received"}
+
+    webdb.insert("grants", {"grant_id": "GR-EXF2", "grant_code": "EXF-TWO", "account": "Acme Trust",
+                            "grant_name": "Example Two", "status": "Signed", "entity": "AF India",
+                            "currency": "INR", "created_by": "t", "created_at": webdb.now_iso()})
+    for d in ("2025-10-01", "2026-04-01", "2026-07-01"):
+        gd.addGrantDisbursement(USER, "GR-EXF2", d, "500000")
+    webdb.insert("donations", {"donation_id": "DON-EXF-JUN", "account_id": "ACC-ACME", "entity": "AF India",
+                               "currency": "INR", "amount": 500000, "date": "2026-06-15",
+                               "tag_type": "Institution", "grant_id": "GR-EXF2"})
+    s = gd.schedule("GR-EXF2", today="2026-12-18")
+    assert [r["status"] for r in s["rows"]] == ["due", "due", "received"]
+
+
 def test_received_on_marks_a_row_by_hand(crm_full):
     import webdb
     _seed(webdb)

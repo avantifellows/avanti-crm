@@ -32,7 +32,7 @@ Hover a row to see where it came from (for example *MoU 2026-27, cl. 5*) and who
 | **Due** | The due date has passed and the money is not in. |
 | **Upcoming** | The due date is still ahead, or there is no date. |
 
-Linked gifts are counted against the payouts in date order, oldest first. A gift is *linked* to a
+Each linked gift first pays the payout of the same amount, the one due nearest the gift's date, so an 80% *on signing* payment lands on the *on signing* row even though that row has no date. A gift that matches no payout's amount is counted against the remaining payouts in order, oldest first. A gift is *linked* to a
 grant when it is tagged to it on Bank Recon (or through Claude). Most older gifts are not linked yet,
 so a payout can read **Due** when the money has in fact arrived: link the gift, or set *Received on*.
 A gift in another currency is converted at the CRM's fixed rate, and the line under the table says

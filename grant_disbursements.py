@@ -14,8 +14,12 @@ one row per expected payout, with its due date and amount.
 
 Status per row, worked out on read and never stored:
     received   received_on is set, or the gifts linked to this grant (donations.grant_id,
-               donation_grants.py) cover the schedule up to and including this row, paid in date
-               order. Gifts in another currency are converted with fx (approximate).
+               donation_grants.py) cover the row. A gift goes first to a payout of the same
+               amount (within 0.5%), the one due nearest the gift's date; what no payout matches
+               is then laid over the remaining rows in schedule order. Without the first step an
+               "on signing" payout, which has no date and so sorts last, was never matched to
+               the gift that paid it (found on the 80G-linked grants, 18 Dec 2026). Gifts in
+               another currency are converted with fx (approximate).
     part       linked gifts cover some of this row, not all of it
     due        the date has passed and the money is not in
     upcoming   the date is still ahead (or there is no date)
@@ -161,6 +165,14 @@ def _linked_gifts(grant_id) -> list[dict]:
     return sorted((d for d in rs if _num(d.get("amount")) > 0), key=lambda d: d.get("date") or "")
 
 
+def _days_apart(due: str | None, paid: str | None) -> int:
+    """Days between a payout's due date and a gift's date; an undated payout is far from all."""
+    try:
+        return abs((date.fromisoformat(str(due)) - date.fromisoformat(str(paid)[:10])).days)
+    except (TypeError, ValueError):
+        return 10 ** 6
+
+
 def schedule(grant_id, today: str | None = None) -> dict:
     """The schedule with each row's status; see the module docstring for the rule."""
     import fx
@@ -168,23 +180,30 @@ def schedule(grant_id, today: str | None = None) -> dict:
     cur = (g.get("currency") or "INR").upper()
     today = today or date.today().isoformat()
     gifts = _linked_gifts(g["grant_id"])
-    approx = False
-    received = 0.0
+    approx = any((d.get("currency") or cur).upper() != cur for d in gifts)
+    rows = _live_rows(g["grant_id"])
+    amts = [fx.convert(_num(r.get("amount")), (r.get("currency") or cur).upper(), cur) for r in rows]
+    got = [0.0] * len(rows)
+    pool = received = 0.0               # pool: gift money no payout matched by amount
     for d in gifts:
-        dc = (d.get("currency") or cur).upper()
-        approx = approx or dc != cur
-        received += fx.convert(_num(d.get("amount")), dc, cur)
-    pool = received                     # linked money still to be laid against the rows, in order
+        v = fx.convert(_num(d.get("amount")), (d.get("currency") or cur).upper(), cur)
+        received += v
+        same = [i for i, a in enumerate(amts) if not got[i] and a and abs(v - a) <= a * 0.005]
+        if same:
+            got[min(same, key=lambda i: (_days_apart(rows[i].get("due_date"), d.get("date")), i))] = v
+        else:
+            pool += v
+    for i, a in enumerate(amts):        # the rest, in schedule order
+        if pool <= 0:
+            break
+        take = min(pool, max(a - got[i], 0.0))
+        got[i] += take
+        pool -= take
     out = []
-    for r in _live_rows(g["grant_id"]):
-        rc = (r.get("currency") or cur).upper()
-        amt = _num(r.get("amount"))
-        amt_cur = fx.convert(amt, rc, cur)
-        got = min(pool, amt_cur) if pool > 0 else 0.0
-        pool -= got
-        if r.get("received_on") or (amt_cur and got >= amt_cur * 0.995):
+    for r, amt_cur, g_i in zip(rows, amts, got):
+        if r.get("received_on") or (amt_cur and g_i >= amt_cur * 0.995):
             status = "received"
-        elif got > 0:
+        elif g_i > 0:
             status = "part"
         elif r.get("due_date") and r["due_date"] <= today:
             status = "due"
@@ -192,7 +211,7 @@ def schedule(grant_id, today: str | None = None) -> dict:
             status = "upcoming"
         out.append({**{k: r.get(k) or "" for k in ("disb_id", "due_date", "amount", "currency", "note",
                                                     "received_on", "source", "updated_by", "updated_at")},
-                    "status": status, "covered": round(got, 2)})
+                    "status": status, "covered": round(min(g_i, amt_cur) if amt_cur else g_i, 2)})
     sched = sum(fx.convert(_num(r["amount"]), (r["currency"] or cur), cur) for r in out)
     return {"grant_id": g["grant_id"], "currency": cur, "rows": out,
             "scheduled_total": round(sched, 2), "received_linked": round(received, 2),

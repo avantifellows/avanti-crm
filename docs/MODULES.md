@@ -1469,8 +1469,9 @@ with a changelog row per field; through the connector (`CHANGE_SOURCE == 'agent'
 returns a preview with a `money_confirmation` phrase and goes through only with that exact
 phrase, the same rule as `agentPatchGrantMoney`; they sit in the `grant_money` permission group.
 Status is derived on read, never stored: the live gifts with `donations.grant_id` = the grant
-(converted with `fx` when in another currency) are laid against the payouts in date order;
-covered → received, partly → part, else due (date passed) or upcoming. `received_on` marks a
+(converted with `fx` when in another currency) each go first to an unpaid payout of the same
+amount (±0.5%), the one due nearest the gift's date; money no payout matches is laid over the
+remaining rows in schedule order (undated rows last); covered → received, partly → part, else due (date passed) or upcoming. `received_on` marks a
 row received by hand. The grant page mounts the card with `_gSec('disb', …, _gDisbSlot(id, cur))`
 under Budget by year; it loads its own rows, so `getGrantFull` is unchanged.
 
