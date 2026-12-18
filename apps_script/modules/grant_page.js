@@ -29,8 +29,7 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
   var _curY=_usaCal?26:27;                              // entity-correct current year column
   var fys=fysAll.map(function(y){return {y:y,v:gnum(g['fy'+y+'_amount'])};}).filter(function(x){return x.v>0;});
   var total=fys.reduce(function(s,x){return s+x.v;},0);
-  var startd=String(g.start_date||'').slice(0,10),endd=String(g.end_date||'').slice(0,10);
-  var term=(startd||endd)?((startd||'?')+' → '+(endd||'?')):'—';
+  var endd=String(g.end_date||'').slice(0,10);   // the header's "ends" date
   // header — name inline-editable, status/account/people in the meta line
   // The way to the account is a breadcrumb above the name and a button beside it (Akshay, 18 Dec
   // 2026: "an explicit clear way on grant to go to account"); ← Back still goes where you came from.

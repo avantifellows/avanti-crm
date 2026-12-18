@@ -91,7 +91,7 @@ function _needLines(items,gid){
 // The card: three issue counts (click to list), then the open needs. On the account Overview
 // it is a <details id="dTasks">, the id _taskDone redraws the account page for, so a ✓ Done
 // moves this card, the Tasks tab count and the Next-action tile together.
-function _needsFlagsHtml(grants,todos,key,gid){
+function _needsFlagsHtml(grants,todos,key,gid){   // the account Overview card; the grant page uses _grantIssuesHtml
   var b=_issueBuckets(grants),needs=_needItems(todos);
   return '<div class="flex items-center gap-2 flex-wrap"><span class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mr-1">Issues</span>'+_issueCounts(b,key,{showGrant:!gid})+'</div>'+
     '<div id="'+key+'_list"></div>'+
