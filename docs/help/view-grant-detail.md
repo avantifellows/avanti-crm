@@ -10,8 +10,8 @@ is worked through its life, and almost everything edits inline.
 - **Jump chips.** Under the header is a row of chips, one per card: Funds, Budget by year, Line
   items, Projection, Documents (with how many links are filled), MoU summary, Notes, AI read, Comms
   plan, Reporting and Meetings (with counts). Click one to jump to that card. The row stays at the
-  top as you scroll. On a narrow screen a **Details & people** chip jumps to the Stage / Term /
-  Classification / People cards, which sit below the others there.
+  top as you scroll. On a narrow screen a **Details & people** chip jumps to the People /
+  Pipeline status / Grant attributes cards, which sit below the others there.
 - **Collapsible cards.** Click a card's title to collapse it to one line; click the line to open it
   again. **Line items**, **Projection** and the **AI read** start collapsed because they are long
   and read-only here. Your choices are remembered on this computer and apply to every grant.
@@ -19,8 +19,16 @@ is worked through its life, and almost everything edits inline.
 - **Actions keep your place.** Marking a report done, reopening or deleting one, saving the
   reporting or meeting form, or marking a meeting held or missed refreshes the page without
   jumping back to the top.
-- **The right-hand column scrolls on its own.** Stage, Term, Key dates, Classification and People
-  stay beside you as you scroll; if they don't all fit on screen, scroll inside that column.
+- **The right-hand column has three boxes, and every field in them edits in place.**
+  - **People** — FR POC, Ops POC and meeting cadence.
+  - **Pipeline status** — Status, Likelihood (High / Medium / Low), Submission deadline and
+    Decision date. A Rejected or Deprioritized grant also shows the reason here.
+  - **Grant attributes** — Donor type (CSR, Corporate, Individual, Foundation, Award), FC / NFC,
+    Currency, Entity and the Term (start → end, on one line: click either date to change it). Under
+    **Classification** in the same box: grant code, cost centres, flexibility, line-item adherence,
+    utilisation rule, reserves & surplus, and the link to the Budget app.
+
+  The column stays beside you as you scroll; if it doesn't all fit on screen, scroll inside it.
 
 ## What a grant carries
 
@@ -36,7 +44,13 @@ is worked through its life, and almost everything edits inline.
   year MEANS depends on the entity:** AF India books on the fiscal year (`fy27` = FY 2026-27), AF
   USA on the **calendar** year (`fy26` = CY 2026). The column labels follow the grant's entity
   everywhere now — a table holding both entities says *FY/CY* rather than picking a side.
-- **Term dates**, **entity** (AF India / AF USA), **currency**, **FC/NFC**. An AF USA grant is always in **USD**: the CRM refuses INR on one, because AF USA totals are dollar totals and a rupee amount would be read as dollars.
+- **Term dates**, **entity** (AF India / AF USA), **currency**. An AF USA grant is always in **USD**: the CRM refuses INR on one, because AF USA totals are dollar totals and a rupee amount would be read as dollars.
+- **FC / NFC** — whether the money is foreign contribution under FCRA (**FC**) or Indian (**NFC**).
+  It is set **on each grant**, because one donor can fund different grants from different pockets
+  (an Indian CSR budget and an overseas parent, say). A new grant starts with its account's value,
+  and every grant was given its account's value once when this moved (Dec 2026); change it on the
+  grant where it differs. The account page shows its grants' values rolled up — **FC + NFC** when
+  they differ.
 - **Cost centres** — the budget line items this grant funds (drives
   [Cost Centres](page:view-cost-centres)).
 - **Line-item adherence** — does the donor hold us to **each line item** of the budget (**Yes**),
@@ -53,9 +67,9 @@ is worked through its life, and almost everything edits inline.
 - **MoU status** (Attached / Draft / WIP / No MoU) on the MoU summary card, and **Utilised** with
   its **as of** date on the Funds card, shown as a percentage of that year's funds available. See
   [MoU status and utilised amount](page:mou-status-and-utilised).
-- **Owners** — **Ops POC**, set here. The **FR POC** is shown but not editable on a grant:
-  a grant's fundraising owner is its **account's** owner, so there is one owner per donor
-  relationship and it cannot drift. Click it to open the account and change it there.
+- **Owners** — **Ops POC** and **FR POC**, both set here. The FR POC belongs to the **account**,
+  so there is one owner per donor relationship: changing it on a grant changes it on the account and
+  so on **all** of that donor's grants.
 - **Document links** — proposal, budget, MoU, KPI, reports — and the Drive folder.
 - **Reporting** — the obligations (cadence, deadlines) the funder expects.
 - **Meetings** — scheduled/held update meetings.

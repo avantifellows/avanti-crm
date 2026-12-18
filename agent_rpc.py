@@ -123,7 +123,7 @@ DENY_READS = {
 # gave "Can edit from Claude", the same as every other agentPatch field: a grant's fy*_amount and
 # fy*_carry (grant_guards.clean_amount, digits only), entity and currency (enums), grant_code (present,
 # human, the only live owner — apply_code, whose archived-duplicate parking runs on confirm only),
-# cost_centre (no flexibility conflict), which account a grant sits on, an account's type and fc_nfc,
+# cost_centre (no flexibility conflict), which account a grant sits on, a grant's or account's fc_nfc, an account's type,
 # and grant creates through saveRecord. agentPatchGrantMoney stays for the finance role, which has no
 # agent_write.
 #
@@ -151,7 +151,7 @@ FIELDS = {
                  "linkedin", "education", "work_history", "profile_summary", "talking_point", "geoname_id",
                  "location_note", "priority", "notes", "next_steps", "introduced_by", "travels_to", "avanti_alum",
                  "collaborator", "goes_by"},
-    "Grants": {"grant_name", "account", "grant_code", "entity", "currency", "cost_centre", *_GRANT_MONEY,
+    "Grants": {"grant_name", "account", "grant_code", "entity", "currency", "fc_nfc", "cost_centre", *_GRANT_MONEY,
                "grant_type", "status", "likelihood", "ops_poc", "comms_cadence",
                "reporting_frequency",   # free-text cadence label, e.g. "Quarterly Report, Annual Report"; dated rows untouched
                "grant_flexibility", "flexibility_description", "line_item_adherence", "utilisation", "surplus_use",
@@ -173,7 +173,7 @@ _TEAM_REFS = {"fr_poc", "board_poc", "owner", "ops_poc", "assignee"}
 # confirm call carries that phrase back. The phrase is what the chat must show the person and get a
 # yes to — a generic "go ahead" earlier in the conversation is not consent to move money — and,
 # being an argument, it is also what the person sees on the tool-approval card.
-MONEY = {"Grants": _GRANT_MONEY | {"entity", "currency", "account"},   # account: which funder it books to
+MONEY = {"Grants": _GRANT_MONEY | {"entity", "currency", "account", "fc_nfc"},   # account: which funder it books to; fc_nfc: FCRA class
          "Accounts": {"type", "fc_nfc"}}                                # receipt template, FCRA class
 MONEY_ASK = ("This changes MONEY. Show the person this exact change and ask them to confirm it "
              "specifically (not a general go-ahead), then call again with confirm=True, if_unchanged, "

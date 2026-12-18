@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**18 Dec 2026 · The grant page's right-hand column is three boxes, and FC / NFC is set per grant.** **People** is now at the top (FR POC, Ops POC, meeting cadence), then **Pipeline status** (Status, Likelihood, Submission deadline, Decision date), then **Grant attributes** (Donor type, FC / NFC, Currency, Entity, the Term on one line, and the Classification fields under it). Every field in the column edits in place, Likelihood and FR POC included; changing the FR POC on a grant changes it for the whole account. FC / NFC now belongs to each grant, because one donor can fund grants from both Indian and foreign money: every grant has been given its account's value, so change it only where a grant differs. The account page shows its grants' values together, as **FC + NFC** when they differ. See [The grant page](page:view-grant-detail).
+
 **16 Dec 2026 · Finance is a department on the Team page.** Finance and accounts people can now be put in their own department instead of Fundraising or Operations, so they stop showing up when you pick an FR POC or an Ops POC. It is separate from the *finance* role, which still decides what someone may do. See [Team](page:view-team).
 
 **16 Dec 2026 · Razorpay refunds work like Stripe's.** A ₹ gift refunded in Razorpay is now marked Reimbursement and its 80G receipt voided even when the gift is old, and whichever way Razorpay reports the payment. If the refund then fails, the gift goes back to the tag it had, its receipt stands again, and the donor's account log says the donor **has not been repaid**. See [Donor receipts](page:receipts).

@@ -483,6 +483,7 @@ def _run_schema_and_migrations():
     _migrate_grant_money_format()
     _migrate_freeze_budget_lines()
     _migrate_grant_type_from_account()
+    _once("grant_fc_nfc_from_account", __import__("grant_fcra").backfill)   # FC/NFC moved to the grant (Dec 2026)
     _migrate_wm_employer_account()
     _migrate_normalize_other_emails()
     _migrate_normalize_contact_phones()
@@ -1845,7 +1846,9 @@ _COLUMN_MIGRATIONS = {
                 # asked for in their own words, including hard restrictions ("no social
                 # media mentions per the MoU"). Deliverables are the PLAN; execution stays
                 # in comms_engagements.
-                "comms_q1", "comms_q2", "comms_q3", "comms_q4", "comms_ask"],
+                "comms_q1", "comms_q2", "comms_q3", "comms_q4", "comms_ask",
+                # FC / NFC per grant (grant_fcra.py); was account-only. Filled once from the account.
+                "fc_nfc"],
     # 'manual' = "1" when a human edited the amount/date via saveTargetGift, so the
     # nightly recompute leaves the row alone. (updated_by can't carry this — the
     # recompute itself stamps the caller.)

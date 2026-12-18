@@ -937,6 +937,18 @@ Pipeline tile counts its orgs. The grant's **term** is structured
 **`start_date` / `end_date`** (replacing the old free-text `period`); they drive the
 org-**Lapsed** signal and were backfilled from the FY span. The grant detail page edits
 **every field inline** (no big form — the Grants form is create-only); see [DESIGN.md](DESIGN.md).
+Its right rail is three cards (Dec 2026): **People** (FR POC — written to the *account*, Ops POC,
+meeting cadence), **Pipeline status** (status, likelihood, submission deadline, decision date, the
+rejection reason when it applies) and **Grant attributes** (donor type = `grant_type`, `fc_nfc`,
+currency, entity, the term as one start → end line, then the Classification fields).
+**FC / NFC per grant (Dec 2026).** `grants.fc_nfc` (FC / NFC) moved down from the account, because
+one donor can fund grants from both Indian and foreign money. [`grant_fcra.py`](../grant_fcra.py)
+owns the rules: `for_grant` (own value, else the account's) feeds the Giving list, its CSV and the
+Budget-app feed; `for_account` rolls live grants up for the account page and Accounts list
+(`FC + NFC` when they differ); `on_create` gives a new grant its account's value unless one is
+picked; `backfill` copied each account's value onto its blank grants once (`_once`, key
+`grant_fc_nfc_from_account`). `accounts.fc_nfc` stays, as that default. Through the connector it
+is a MONEY field on Grants, as it already was on Accounts.
 **Grant code (2026-07, guarded 2026-09).** `grants.grant_code` is the **human-readable, editable** key
 the budget tool joins on (e.g. `SMC-ALM`), distinct from the immutable `grant_id` (PK/URL). `grant_id`
 stays decoupled and unchangeable, so renaming a code never breaks URLs or FKs. `searchGrants` (universal
@@ -1215,8 +1227,8 @@ fields; `_DSH_LIST` fields (cost centre, reporting frequency) match on a token. 
 no-grant-organisation rows also carry, so those tables get sliced rather than emptied. Each ticked
 value gets its own chip, and `_dshClearAll()` resets the lot. The Filters popover is down to the
 "needs attention" toggle. `getPipeline` carries those
-fields onto each grant row (`_GIVING_GRANT_FIELDS`, plus `fr_poc` and `fc_nfc`, both of which
-are *account* fields — `accounts.fr_poc` / `accounts.fc_nfc`); dropdown
+fields onto each grant row (`_GIVING_GRANT_FIELDS`, plus `fr_poc`, an *account* field, and
+`fc_nfc`, the grant's own else its account's — `grant_fcra.for_grant`); dropdown
 options are derived from the grants actually in the viewed entity, so a field nobody fills
 never appears. Comma-joined fields (cost centre, reporting frequency) match on a **token**,
 not the whole cell. Individual / no-grant-institution rows carry no grant parameters except

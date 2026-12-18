@@ -2917,7 +2917,7 @@ function _dshSetQ(v){
 // an account whose grants genuinely differ (a foundation that also gives a personal gift)
 // splits into one row per type rather than collapsing into an unreadable "Mixed" cell.
 // `acct_key` is kept so the tab counts can still say "N organisations", not "N rows".
-function _grpByAcct(arr){var m={},order=[];(arr||[]).forEach(function(g){var ak=g.account_id||g.account||g.grant_id||'?';var k=ak+'\u0000'+(g.grant_type||'');if(!m[k]){m[k]={key:k,acct_key:ak,account:g.account||'',account_id:g.account_id||'',fc_nfc:g.fc_nfc||'',type:g.type||'',grant_type:g.grant_type||'',grants:[],amount:0,budgeted:0,carry:0,pocs:[]};order.push(k);}var e=m[k];e.grants.push(g);e.amount+=(g.amount||0);e.budgeted+=(g.budgeted||0);e.carry+=(g.carry_forward||0);if(!e.fc_nfc&&g.fc_nfc)e.fc_nfc=g.fc_nfc;if(g.fr_poc&&e.pocs.indexOf(g.fr_poc)<0)e.pocs.push(g.fr_poc);});var out=order.map(function(k){return m[k];});out.forEach(function(e){e.fr_poc=e.pocs.join(',');});out.sort(function(a,b){return (b.amount||0)-(a.amount||0);});return out;}
+function _grpByAcct(arr){var m={},order=[];(arr||[]).forEach(function(g){var ak=g.account_id||g.account||g.grant_id||'?';var k=ak+'\u0000'+(g.grant_type||'');if(!m[k]){m[k]={key:k,acct_key:ak,account:g.account||'',account_id:g.account_id||'',fc_nfc:g.fc_nfc||'',type:g.type||'',grant_type:g.grant_type||'',grants:[],amount:0,budgeted:0,carry:0,pocs:[]};order.push(k);}var e=m[k];e.grants.push(g);e.amount+=(g.amount||0);e.budgeted+=(g.budgeted||0);e.carry+=(g.carry_forward||0);if(g.fc_nfc&&e.fc_nfc!==g.fc_nfc)e.fc_nfc=e.fc_nfc?'FC + NFC':g.fc_nfc;if(g.fr_poc&&e.pocs.indexOf(g.fr_poc)<0)e.pocs.push(g.fr_poc);});var out=order.map(function(k){return m[k];});out.forEach(function(e){e.fr_poc=e.pocs.join(',');});out.sort(function(a,b){return (b.amount||0)-(a.amount||0);});return out;}
 // How many distinct ACCOUNTS a grouped list covers — the tab counts read "organisations",
 // and a split-by-type account must not be counted twice.
 function _nAccts(grps){var s={};(grps||[]).forEach(function(g){s[g.acct_key||g.key]=1;});return Object.keys(s).length;}
@@ -4033,7 +4033,7 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
   var GS=_lopt('grant_status',['Qualified lead','Outreach made','In conversation','Concept note','Renewal due','Sent','Final stages of approval','Approved','Signed','Grant Complete / Ended','Rejected','Deprioritized','On hold']);
   var GT=_lopt('grant_type',['CSR','Corporate','Individual','Foundation','Award']);
   var CD=_lopt('comms_cadence',['None','Monthly','Quarterly','Half-yearly']);
-  var ENT=_lopt('entity',['AF India','AF USA']);var CURO=_lopt('currency',['INR','USD']);if(g.entity==='AF USA'&&cur!=='INR')CURO=CURO.filter(function(o){return o.value==='USD';});/* AF USA grants are USD-only (grant_guards.currency_conflict) */var LIA=_lopt('line_item_adherence',['Yes','No']);var UTL=_lopt('utilisation',['Full utilisation','Carry forward allowed']);var MOS=_lopt('mou_status',['Attached','Draft','WIP','No MoU']);var SUR=_lopt('surplus_use',['Yes','No']);
+  var ENT=_lopt('entity',['AF India','AF USA']);var CURO=_lopt('currency',['INR','USD']);if(g.entity==='AF USA'&&cur!=='INR')CURO=CURO.filter(function(o){return o.value==='USD';});/* AF USA grants are USD-only (grant_guards.currency_conflict) */var LIA=_lopt('line_item_adherence',['Yes','No']);var UTL=_lopt('utilisation',['Full utilisation','Carry forward allowed']);var MOS=_lopt('mou_status',['Attached','Draft','WIP','No MoU']);var SUR=_lopt('surplus_use',['Yes','No']);var LKL=_lopt('likelihood',['High','Medium','Low']);var FCN=_lopt('fc_nfc',['FC','NFC']);
   var acct=p.account_id?('<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'donor\',\''+esc(p.account_id)+'\')">'+esc(p.account_name||g.account||'')+'</a>'):esc(g.account||'—');
   var fysAll=[21,22,23,24,25,26,27,28,29,30,31,32];
   // AF USA books grants on the CALENDAR year (fyNN_amount column = CY20NN, current = fy26);
@@ -4126,20 +4126,27 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
   function selRow(label,field,opts,val,noBlank){return dotChip(label,_inlineSelKV('grant',id,field,val||'',opts,noBlank));}
   function dateRow(label,field,val){return dotChip(label,_inlineDate('grant',id,field,val));}
   function txtRow(label,field,val,ph){return dotChip(label,_inlineText('grant',id,field,val||'',ph||'—'));}
-  h+=rail('Stage',selRow('Status','status',GS,g.status,true)+selRow('Type','grant_type',GT,g.grant_type)+((g.status==='Rejected'||g.status==='Deprioritized')?txtRow(g.status==='Deprioritized'?'Reason we passed':'Rejection reason','rejection_reason',g.rejection_reason,g.status==='Deprioritized'?'— why we deprioritised':'— why lost'):''));
-  h+=rail('Term',dateRow('Start','start_date',g.start_date)+dateRow('End','end_date',g.end_date));
-  h+=rail('Key dates',dateRow('Submission deadline','app_deadline',g.app_deadline)+dateRow('Decision date','decision_date',g.decision_date));
+  // Three boxes, every field editable in place: who owns it, where the ask stands, what kind of
+  // money it is. People is first because it is what someone opening a grant most often needs.
+  // FR POC belongs to the ACCOUNT (one owner per donor relationship), so editing it here
+  // reassigns the account and with it every grant on it — the tooltip says so.
+  var frPoc=p.account_id?'<span title="FR POC is set on the account: changing it here changes it for all of this donor\u2019s grants">'+_inlineSelKV('account',p.account_id,'fr_poc',p.fr_poc||'',(window.ME&&ME.all_people)||[])+'</span>':esc(_who(p.fr_poc)||'—');
+  h+=rail('People',dotChip('FR POC',frPoc)+dotChip('Ops POC',_inlineSelKV('grant',id,'ops_poc',g.ops_poc||'',p.ops_team||[]))+selRow('Meeting cadence','comms_cadence',CD,g.comms_cadence));
+  h+=rail('Pipeline status',selRow('Status','status',GS,g.status,true)+selRow('Likelihood','likelihood',LKL,g.likelihood)+
+    ((g.status==='Rejected'||g.status==='Deprioritized')?txtRow(g.status==='Deprioritized'?'Reason we passed':'Rejection reason','rejection_reason',g.rejection_reason,g.status==='Deprioritized'?'— why we deprioritised':'— why lost'):'')+
+    dateRow('Submission deadline','app_deadline',g.app_deadline)+dateRow('Decision date','decision_date',g.decision_date));
   window._gAllCentres=p.centres||[];window._gCC=g.cost_centre||'';  // for the cost-centre picker
-  var flexChip=g.grant_flexibility?dotChip('Flexibility',esc(g.grant_flexibility)+(g.flexibility_description?' <span class="text-zinc-400">— '+esc(g.flexibility_description)+'</span>':'')):'';
   // Budget editing lives in the dedicated budget app (budget.avantifellows.org) — the
   // single source of truth for line-item budgets/projections. Deep-link to its cost-centre
   // list (the grant's cost centre is shown above); the CRM's budgets view stays read-only.
   var budgetLink=dotChip('Budget','<a href="https://budget.avantifellows.org/cost-centres" target="_blank" rel="noopener" class="text-teal-700 hover:underline">Edit in Budget app ↗</a>');
-  h+=rail('Classification',txtRow('Grant code','grant_code',g.grant_code,'— set code')+dotChip('Cost centres',_ccDisplay(id,g.cost_centre))+flexChip+selRow('Line-item adherence','line_item_adherence',LIA,g.line_item_adherence)+selRow('Utilisation rule','utilisation',UTL,g.utilisation)+selRow('Reserves & surplus','surplus_use',SUR,g.surplus_use)+budgetLink+selRow('Entity','entity',ENT,g.entity,true)+selRow('Currency','currency',CURO,cur,true));
-  // FR POC belongs to the ACCOUNT — one owner per donor relationship — so it shows here as a
-  // read-only chip that jumps to the account to change it. Ops POC is still per-grant.
-  var frPoc=(p.fr_poc?'<a class="text-teal-700 hover:underline cursor-pointer" title="The FR POC is set on the account — click to open it" onclick="go(\'donor\',\''+esc(p.account_id||'')+'\')">'+esc(_who(p.fr_poc))+'</a>':'<a class="text-zinc-400 hover:underline cursor-pointer" title="No FR POC on this account — click to set one" onclick="go(\'donor\',\''+esc(p.account_id||'')+'\')">— set on the account</a>');
-  h+=rail('People',dotChip('FR POC',frPoc)+dotChip('Ops POC',_inlineSelKV('grant',id,'ops_poc',g.ops_poc||'',p.ops_team||[]))+selRow('Meeting cadence','comms_cadence',CD,g.comms_cadence));
+  // Term on one line: start → end, each date its own click-to-edit picker.
+  var termRow=dotChip('Term','<span class="whitespace-nowrap">'+_inlineDateCell('grant',id,'start_date',g.start_date)+' <span class="text-zinc-400">→</span> '+_inlineDateCell('grant',id,'end_date',g.end_date)+'</span>');
+  h+=rail('Grant attributes',selRow('Donor type','grant_type',GT,g.grant_type)+selRow('FC / NFC','fc_nfc',FCN,g.fc_nfc)+selRow('Currency','currency',CURO,cur,true)+selRow('Entity','entity',ENT,g.entity,true)+termRow+
+    '<div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400 mt-3 mb-0.5">Classification</div>'+
+    txtRow('Grant code','grant_code',g.grant_code,'— set code')+dotChip('Cost centres',_ccDisplay(id,g.cost_centre))+
+    txtRow('Flexibility','grant_flexibility',g.grant_flexibility,'— set')+((/^flexible/i.test(String(g.grant_flexibility||'').trim())||g.flexibility_description)?txtRow('If flexible — describe','flexibility_description',g.flexibility_description,'— describe'):'')+
+    selRow('Line-item adherence','line_item_adherence',LIA,g.line_item_adherence)+selRow('Utilisation rule','utilisation',UTL,g.utilisation)+selRow('Reserves & surplus','surplus_use',SUR,g.surplus_use)+budgetLink);
   h+='</div></div>';
   setView(h);
   _gSecInit();
@@ -4382,7 +4389,8 @@ function _drawDonor(){
     dotChip('Owner',_inlineSelKV('account',a.account_id,'fr_poc',a.fr_poc,(window.ME&&ME.all_people)||[]))+
     dotChip('Board POC',_inlineSelKV('account',a.account_id,'board_poc',a.board_poc,_boardOpts(a.board_poc)))+
     dotChip('Location',a.location?esc(a.location):'—')+
-    dotChip('Compliance',a.fc_nfc?('<span class="text-teal-700">'+esc(a.fc_nfc)+'</span>'):'—')+
+    // FC/NFC is set per grant now (grant_fcra.py): roll the live grants up, else the account's own.
+    (function(){var v={};(p.grants||[]).forEach(function(g){if(!_arch(g.archived)&&g.fc_nfc)v[g.fc_nfc]=1;});var k=Object.keys(v).sort(),fc=k.length>1?'FC + NFC':(k[0]||a.fc_nfc||'');return dotChip('FC / NFC',fc?('<span class="text-teal-700" title="Set on each grant">'+esc(fc)+'</span>'):'—');})()+
     dotChip('Last contact',esc(a.last_contact_on||'—'),true)+'</div></div>';
   var er=_engRows(a.engagement,a.engagement_tier,a.engagement_detail);
   if(er){h+='<details class="card ring-soft p-4"><summary class="cursor-pointer list-none flex items-center justify-between gap-2"><span class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Engagement</span><span class="flex items-center gap-1">'+engChip+' <span class="text-zinc-400 text-xs">▾</span></span></summary><div class="mt-3">'+er+'</div></details>';}

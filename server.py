@@ -34,7 +34,7 @@ import grant_funnel                   # grant-status funnel: buckets, probabilit
 import target_gifts as _target_gifts   # ask removal + status; its RPCs register by __name__
 import comms_plan as _comms_plan       # donor comms plan (core/engagement/handles + deliverables)
 import grant_period as _grant_period   # "FY 2025-26 to FY 2027-28 - <name>" (derived, never stored)
-import grant_guards as _gg, grant_mou_utilised as _gmu  # grant-code/budget gate; MoU status + utilised %
+import grant_guards as _gg, grant_mou_utilised as _gmu, grant_fcra  # grant-code/budget gate; MoU status + utilised %; FC/NFC per grant
 import apierrors as _apierrors, account_names, save_fields  # save_fields: what saveRecord writes, loud on the rest
 import reporting_inputs, org_config   # org_config: private per-org values (org_config.py)
 import task_states   # which task / reporting statuses are closed; Cancelled (5 Dec 2026)
@@ -147,10 +147,10 @@ SCHEMA = {
         {"name": "grant_name", "label": "Grant name", "type": "text", "required": True},
         # The key the budget MIS joins on: required on create, prefilled by suggestGrantCode.
         {"name": "grant_code", "label": "Grant code", "type": "text", "required": True},
-        {"name": "grant_type", "label": "Type", "type": "enum", "enum": "grant_type"},
+        {"name": "grant_type", "label": "Donor type", "type": "enum", "enum": "grant_type"},
         {"name": "status", "label": "Status", "type": "enum", "enum": "grant_status"},
         {"name": "entity", "label": "Entity", "type": "enum", "enum": "entity"},
-        {"name": "currency", "label": "Currency", "type": "enum", "enum": "currency"},
+        {"name": "currency", "label": "Currency", "type": "enum", "enum": "currency"}, {"name": "fc_nfc", "label": "FC / NFC", "type": "enum", "enum": "fc_nfc"},
         {"name": "fy26_amount", "label": "FY26 amount", "type": "number"},
         {"name": "fy27_amount", "label": "FY27 amount", "type": "number"},
         # Funds available for a year = that year's amount above (Budgeted) + its carry.
@@ -1090,9 +1090,7 @@ def getPipeline(user, back=0):
                "mou_link": g.get("mou_link", ""),
                "account": gacc_name or acct.get("account_name", ""),
                "account_id": aid,
-               # FC/NFC is an account-level field — surface it on the
-               # grant row so the Giving list can column + filter on it.
-               "fc_nfc": acct.get("fc_nfc", ""),
+               "fc_nfc": grant_fcra.for_grant(g, acct),   # the grant's own, else the account's
                # `type` is the ACCOUNT type (Corporate/Foundation/Individual — it decides
                # which Giving table the row lands on). `grant_type` is the FUNDER type the
                # Type column and its filter read: the grant's own, else inherited from the
@@ -1344,8 +1342,7 @@ def exportGivingView(user, entity="AF India", back=0, grant_ids=None, tab=""):
     cur = "USD" if ent == "AF USA" else "INR"
     funds_cols = [giving_export.funds_column(y) for y in giving_export.funds_years(ent, back)]
     allg = _rows("grants")
-    # FC/NFC and FR POC live on the account — resolve them per grant so the CSV carries
-    # them too (the Giving view's grant rows do the same via getPipeline).
+    # FR POC lives on the account (FC/NFC on the grant, else the account) — resolved per grant, as getPipeline does.
     accts = _rows("accounts")
     id2acct = {a["account_id"]: a for a in accts}
     name2acct = {a["account_name"]: a for a in accts}
@@ -1377,7 +1374,7 @@ def exportGivingView(user, entity="AF India", back=0, grant_ids=None, tab=""):
         phase = _grant_phase(g.get("status"))
         row = dict(g)
         acct = id2acct.get(g.get("account_id")) or name2acct.get((g.get("account") or "").strip()) or {}
-        row["fc_nfc"] = acct.get("fc_nfc", "")
+        row["fc_nfc"] = grant_fcra.for_grant(g, acct)
         row["fr_poc"] = acct.get("fr_poc", "")
         # Same effective funder type the Giving Type column shows, so the CSV and the
         # screen agree (own value, else inherited from the account).
@@ -2006,7 +2003,7 @@ def listDonors(user):
                     # the two pages can't disagree. 'Mixed' when its grants genuinely differ.
                     "funder_type": funder_type.for_account([g.get("grant_type") for g in _agrants],
                                                            a.get("type", "")),
-                    "board_poc": a.get("board_poc", ""), "fc_nfc": a.get("fc_nfc", ""),
+                    "board_poc": a.get("board_poc", ""), "fc_nfc": grant_fcra.for_account(_agrants, a.get("fc_nfc", "")),
                     "fr_poc": a.get("fr_poc", ""), "status": a.get("comm_status", ""), "giving_vehicle": a.get("giving_vehicle", ""),
                     "location": _lv["location"], "region": _lv["region"],
                     "geoname_id": _lv["geoname_id"], "location_note": _lv["location_note"],
@@ -6020,6 +6017,7 @@ def saveRecord(user, payload):
     if tbl == "grants":
         fields = {k: _gg.clean_amount(k, v) for k, v in fields.items()}
         _gg.assert_grant_rules(fields)
+        fields["fc_nfc"] = grant_fcra.on_create(fields, _rows("accounts"))   # the pick, else the account's
     nid = webdb.new_id(sch["idPrefix"])
     row = {key: nid, **fields, "created_by": user, "created_at": webdb.now_iso()}
     if tbl == "grants":   # no human code = invisible to every budget join (see grant_guards)
@@ -9007,7 +9005,7 @@ _INLINE_EDIT = {
     # fields (review_status, kb gating, created_*).
     "grant": ("grants", "grant_id", {
         "grant_code",
-        "grant_name", "status", "grant_type", "likelihood", "currency", "entity",
+        "grant_name", "status", "grant_type", "likelihood", "currency", "entity", "fc_nfc",
         "cost_centre", "ops_poc", "comms_cadence", "reporting_frequency",
         # Flexibility decides whether a committed grant owes a line-item budget
         # (grant_guards.is_flexible reads THIS, not the cost-centre tag), so the grant page

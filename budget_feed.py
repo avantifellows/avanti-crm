@@ -40,6 +40,7 @@ from datetime import datetime, timezone
 import hmac
 import os
 
+import grant_fcra
 import webdb
 
 # The FY this feed reports. Indian fiscal year: April FY_START_YEAR – March
@@ -152,7 +153,7 @@ def grants_feed() -> dict:
             "status": g.get("status", ""),
             "entity": g.get("entity", ""),
             "currency": g.get("currency") or "INR",
-            "fc_nfc": acct.get("fc_nfc", ""),
+            "fc_nfc": grant_fcra.for_grant(g, acct),   # the grant's own, else the account's
             "fr_poc": g.get("fr_poc", ""),
             # CSR / Corporate / Foundation / Individual / Award — the budget tool derives its
             # donor CSR flag from this instead of a hand-set field. Only "CSR" is CSR:

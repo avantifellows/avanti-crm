@@ -61,7 +61,7 @@
         return '<button type="button" data-gchip="'+s.key+'" onclick="_gSecJump(\''+s.key+'\')" class="gchip shrink-0 px-2.5 py-1 rounded-full border border-zinc-200 bg-white text-xs text-zinc-700 hover:border-teal-600 hover:text-teal-700">'+
           esc(s.title)+(s.count!=null&&s.count!==''?' <span class="opacity-60">'+esc(String(s.count))+'</span>':'')+'</button>';
       }).join('')+
-      // Below lg the rail (Stage, Term, Key dates, Classification, People) sits under the cards.
+      // Below lg the rail (People, Pipeline status, Grant attributes) sits under the cards.
       '<button type="button" onclick="_gSecJumpRail()" class="lg:hidden shrink-0 px-2.5 py-1 rounded-full border border-teal-600 bg-white text-xs text-teal-700">Details &amp; people</button>'+
       '<span class="ml-auto shrink-0 pl-2 text-xs text-zinc-400">'+
         '<a class="cursor-pointer hover:text-teal-700" onclick="_gSecAll(true)">Expand all</a> · '+
