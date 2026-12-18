@@ -67,9 +67,9 @@ TASK_COLS = ["task_id", "account_id", "account_name", "contact", "owner", "owner
 UPDATE_COLS = ["update_id", "account_id", "account_name", "contact", "owner",
                "text", "ts", "evidence", "source", "created_at"]
 
-SYSTEM_PROMPT = """You reconcile a donor's status from a chronological activity log (Discord, email, and web notes) for Avanti Fellows, an Indian education non-profit. The log is for ONE donor or prospect.
+SYSTEM_PROMPT = """You reconcile a donor's status from a chronological activity log (Discord, email, WhatsApp, and notes the team wrote after calls and meetings) for Avanti Fellows, an Indian education non-profit. The log is for ONE donor or prospect.
 
-You are given: (1) the current list of known OPEN tasks for this donor, and (2) the recent activity log, oldest first.
+You are given: (1) the current list of known OPEN tasks for this donor, (2) sometimes, tasks the team already tracks by hand, and (3) the recent activity log, oldest first. A note's next steps ("X will do Y", "the team will arrange Z") are action items like any other.
 
 Produce TWO lists.
 
@@ -211,18 +211,36 @@ def _for_account(account_id: str, df: pd.DataFrame) -> pd.DataFrame:
 _STUB_REPLY = json.dumps({"updates": [], "tasks": []})
 
 
+def team_open_tasks() -> dict:
+    """Open tasks the team made by hand (the `tasks` table), as titles by account name.
+    Reconcile only ever saw its own account_tasks, so once notes reached the timeline a call
+    write-up whose action someone had already turned into a task would be raised a second
+    time. Passing these in, and dropping a near-copy, stops that."""
+    import webdb
+    out: dict = {}
+    for t in webdb.rows("tasks"):
+        if task_states.is_open(t.get("status")) and str(t.get("title") or "").strip():
+            out.setdefault(str(t.get("account") or "").strip().lower(), []).append(
+                str(t["title"]).strip())
+    return out
+
+
 def _reconcile_account(aid: str, aname: str, owner: str, events: pd.DataFrame,
                        existing_tasks: pd.DataFrame,
-                       existing_updates: pd.DataFrame) -> tuple[list[dict], list[dict]]:
+                       existing_updates: pd.DataFrame,
+                       team_tasks: list[str] | None = None) -> tuple[list[dict], list[dict]]:
     lines = []                         # one line per email, not one per mailbox it reached
     for _, e in account_events.collapse(events).sort_values("ts").iterrows():
         lines.append(f"[{str(e['ts'])[:16]} · {e['source']} · {e.get('author','')}] {e.get('content','')}")
     log = "\n".join(lines)[-MAX_TIMELINE_CHARS:]
 
     cur = [{"text": r["text"], "status": r["status"]} for _, r in existing_tasks.iterrows()]
+    team_tasks = team_tasks or []
     user_msg = (f"Donor: {aname}\n\n"
                 f"Current known OPEN tasks:\n{json.dumps(cur, ensure_ascii=False) if cur else '(none)'}\n\n"
-                f"Activity log (oldest first):\n{log}")
+                + (f"Tasks the team already tracks by hand (do NOT add these again, in any wording; "
+                   f"never list them):\n{json.dumps(team_tasks, ensure_ascii=False)}\n\n" if team_tasks else "")
+                + f"Activity log (oldest first):\n{log}")
 
     # Goes through llm_utils rather than a directly-constructed Anthropic client:
     # llm_complete prefers Gemini via the GCE metadata SA (which the VM has) and
@@ -259,7 +277,13 @@ def _reconcile_account(aid: str, aname: str, owner: str, events: pd.DataFrame,
         return [], []
 
     now = datetime.now(timezone.utc).isoformat()
-    tasks = _process_tasks(aid, aname, owner, payload.get("tasks", []), existing_tasks, now)
+    items = payload.get("tasks", [])
+    if team_tasks and isinstance(items, list):
+        hand = [{"text": t} for t in team_tasks]
+        items = [it for it in items
+                 if not (isinstance(it, dict) and str(it.get("status", "")).lower() != "done"
+                         and _match_prior_done(str(it.get("text", "")), hand))]
+    tasks = _process_tasks(aid, aname, owner, items, existing_tasks, now)
     # Per-task inbox: match each fresh task to the email it came from and stamp the
     # mailbox slug (resolved to a team member at the web layer). Carried-forward tasks
     # keep their prior mailbox; Discord-only tasks (no email match) stay blank.
@@ -473,6 +497,7 @@ def run(dry_run: bool = False, limit: int = 0) -> None:
         state = {r["account_id"]: r for r in pd.read_parquet(datastore.path("reconcile_state")).to_dict("records")}
     except (FileNotFoundError, OSError):
         state = {}
+    team = team_open_tasks()
     now = datetime.now(timezone.utc)
     new_tasks, new_updates = [], []
     failed: list[str] = []
@@ -494,7 +519,8 @@ def run(dry_run: bool = False, limit: int = 0) -> None:
         try:
             tasks, updates = _reconcile_account(
                 aid, aname, owner, slice_,
-                _for_account(aid, existing_tasks), _for_account(aid, existing_updates))
+                _for_account(aid, existing_tasks), _for_account(aid, existing_updates),
+                team.get(str(aname).strip().lower(), []))
         except Exception as e:  # noqa: BLE001
             # Loud, and keep going. Everything computed so far is still written at the
             # end of the loop; before this, one exception on account N discarded

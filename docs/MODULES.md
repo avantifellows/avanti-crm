@@ -2186,6 +2186,19 @@ busy donor with real dated deliverables (e.g. Acme Trust' 8) keeps them all; onl
 piles get trimmed. Effect lands as the nightly re-reconciles each account; the one-time backlog
 sweep (#13) dismisses only genuine junk (trivial/duplicate/stale), never real dated work.
 
+**Notes and WhatsApp reach the task step (Dec 2026).** `account_events` was built from Discord
+and email only; the `web` slice its docstring promised was never written, so an action item that
+lived only in a note (a call write-up) showed as open in the AI summary and never became a task.
+It now has four rebuilt slices: `discord`, `email`, `web` (`donor_notes` + `contact_notes` mapped
+to the contact's account by `contacts.account`, person-written only, 180 days, 2,000 chars) and
+`whatsapp` (`whatsapp_events.py`: messages a Mac pushes to `whatsapp_exports/` beside the DB,
+re-resolved to tonight's account; `targets.json` is written on the same run). The Mac half is
+`scripts/whatsapp_export.py` (ChatStorage read-only; name-matched 1:1 chats and ≤10-member groups)
+wrapped by `scripts/whatsapp_push.sh`. Org config `whatsapp_exclude` (contact ids) is applied on
+both sides. Reconcile also gets the account's open hand-made `tasks` (`reconcile.team_open_tasks`)
+in its prompt and drops a near-copy of one in code, so notes don't duplicate tasks people already
+made.
+
 ## Cancelled status, and reporting rows in one call (`task_states.py`, `reporting_rows.py`, Dec 2026)
 The 5 Dec 2026 sheets-to-CRM write through the agent bridge exposed three gaps. **Cancelled** is a
 closed status that is not done, on all three stores: `tasks` (`ENUMS["task_status"]` Open / Doing /

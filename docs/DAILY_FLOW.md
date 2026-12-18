@@ -130,6 +130,21 @@ Everything that happened to a donor lives in different places (Discord messages,
   onto one donor (Sample Finance) and fed reconcile tasks built from other donors' conversations.
   The email side learned this earlier and matches names in subject lines only (Stage 2c rule 4).
 - **Emails** are attached using the matches from Stage 2c.
+- **Notes** (source `web`): what the team types on an account or contact page, including the
+  call write-ups and WhatsApp logs Claude records there. A contact's note goes on the contact's
+  account, prefixed `[note on <name>]`. Notes written by a job rather than a person (the
+  `email-scan` "Last email …" stubs) are left out, as are notes older than 180 days, and each
+  note is cut at 2,000 characters. Until 18 Dec 2026 notes never reached this timeline: a call's
+  next steps showed as open in the AI summary (which reads notes) and no task was ever made.
+- **WhatsApp** (source `whatsapp`): chats with CRM contacts, pushed from a team member's Mac.
+  WhatsApp has no API, so the Mac reads its own WhatsApp desktop database read-only
+  (`scripts/whatsapp_push.sh` → `scripts/whatsapp_export.py`) and keeps only the 1:1 chats and
+  small groups (≤10 members) that match a CRM contact on an account: the chat's saved name is
+  the contact's full name, or a group's title names them (`Asha <> Avanti`). Who counts comes
+  from `targets.json`, which this step writes beside the database each night
+  (`/data/whatsapp_exports/`); the Mac copies it down and copies `messages-<owner>.jsonl` back.
+  A contact id in org config `whatsapp_exclude` is never a target and is dropped here too.
+  Nothing from WhatsApp goes in git.
 
 *In our example*, Acme's timeline now reads (oldest first), each line tagged with its source:
 ```
@@ -143,7 +158,7 @@ This merged timeline is the raw material the next stage reasons over.
 
 ## Stage 4 — The core AI step: reconcile tasks & updates (L4)
 
-This is the heart of the system. For each donor with recent activity, Claude reads the **whole timeline above** plus the **list of tasks we already knew were open**, and returns two things in a single pass:
+This is the heart of the system. For each donor with recent activity, Claude reads the **whole timeline above** plus the **list of tasks we already knew were open** (its own, and since Dec 2026 the open tasks the team made by hand on that account, so a note's next step that someone already turned into a task is not raised twice), and returns two things in a single pass:
 
 A donor whose timeline has no new event since its last reconcile is **carried forward** rather
 than asked again (`reconcile_state.parquet`: the newest event seen + when); a quiet donor is

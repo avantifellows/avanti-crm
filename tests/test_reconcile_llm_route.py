@@ -153,7 +153,7 @@ def test_one_bad_account_does_not_discard_the_run(tmp_path, monkeypatch, capsys)
     monkeypatch.setattr(reconcile, "UPDATES_PATH", str(tmp_path / "account_updates.parquet"))
     monkeypatch.setattr(llm_utils, "gemini_available", lambda: True)
 
-    def boom_for_second(aid, aname, owner, events, et, eu):
+    def boom_for_second(aid, aname, owner, events, et, eu, team_tasks=None):
         if aid == "ACC-2":
             raise RuntimeError("503 UNAVAILABLE")
         return ([], [{"update_id": "u1", "account_id": aid, "account_name": aname,
