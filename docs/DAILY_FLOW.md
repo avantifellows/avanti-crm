@@ -168,10 +168,11 @@ nightly — 15 minutes of calls producing the same answer.
 - **Updates** — material developments worth recording (a proposal sent, an amount committed, a meeting held, a blocker).
 - **Tasks** — the current to-do list for that donor, each marked `open` or `done`.
 
-The clever part is the **auto-close**: if an update completes a known task, the model marks that task `done` *and records the exact update that closed it* (`closed_by_update`) — an auditable trail. Two safety rules protect the team's work:
+The clever part is the **auto-close**: if an update completes a known task, the model marks that task `done` *and records the exact update that closed it* (`closed_by_update`) — an auditable trail. Three safety rules protect the team's work:
 
 1. **A task a human already marked done is never reopened.** The model only fills gaps and adds new asks.
 2. **Tasks the model forgets to mention are kept, not dropped** — open work never silently vanishes.
+3. **A close needs a proof that says it was done.** The code checks the model's `closed_by` quote: a request, a promise ("will"), a question, work in progress, "not received yet", "still open", "pending", the model hedging ("doesn't confirm"), or an invitation offered as attendance keeps the task open (`_not_completion` in `reconcile.py`). Each hold is logged as `HELD auto-close`, and every run prints `completion guard: HELD N`. Added 18 Dec 2026, after a backfill in which about half of the closes of open tasks rested on such a quote.
 
 **Model:** **Gemini** `gemini-2.5-flash` via the GCE metadata service account
 (`llm_utils.llm_complete`), retried on a transient provider error and finally retried on
@@ -203,6 +204,8 @@ UPDATES — material developments worth recording: a meeting held, a proposal/Mo
 
 TASKS — the current action items (what Avanti must do next for this donor):
 - Mark a task "done" ONLY when the log shows it was completed (a reply sent, money received, document shared, an explicit resolved/closed/done). When you mark a task done, set "closed_by" to the short update/quote that proves completion.
+- These are NOT completion, so the task stays "open": a request or ask ("X requested the report", "asked for access"), a promise or plan ("will send", "going to share", "agreed to send"), a question ("is it done?"), work in progress ("working on the note", "drafting"), partial progress ("two points are still open"), anything not yet received, still pending or awaited, and an invitation sent when the task is to attend or join. A "closed_by" quote must itself say the thing was done; if you have to infer or guess that it was, it was not.
+- When unsure, keep the task "open". A wrongly closed task hides real work; a task left open costs one click to close.
 - Keep a task "open" if it is still pending.
 - Add any new action item the log reveals that is not already listed.
 - Do NOT invent tasks from pleasantries, scheduling noise, or FYIs.

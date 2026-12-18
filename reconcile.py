@@ -77,6 +77,8 @@ UPDATES — material developments worth recording: a meeting held, a proposal/Mo
 
 TASKS — the current action items (what Avanti must do next for this donor). Apply a HIGH BAR: a task is a specific, external, donor-facing next action with a clear deliverable — send/share a document, follow up on a named ask or amount, respond to a request they made, hold a specific meeting, send a thank-you for a gift.
 - Mark a task "done" ONLY when the log shows it was completed (a reply sent, money received, document shared, an explicit resolved/closed/done). When you mark a task done, set "closed_by" to the short update/quote that proves completion.
+- These are NOT completion, so the task stays "open": a request or ask ("X requested the report", "asked for access"), a promise or plan ("will send", "going to share", "agreed to send"), a question ("is it done?"), work in progress ("working on the note", "drafting"), partial progress ("two points are still open"), anything not yet received, still pending or awaited, and an invitation sent when the task is to attend or join. A "closed_by" quote must itself say the thing was done; if you have to infer or guess that it was, it was not.
+- When unsure, keep the task "open". A wrongly closed task hides real work; a task left open costs one click to close.
 - Keep a task "open" if it is still pending.
 - Add any new action item the log reveals that is not already listed.
 - Do NOT create a task for: pleasantries, scheduling noise, FYIs; INTERNAL admin or data-entry ("create/add/write notes", "update the CRM", "log/record the meeting", "capture minutes", "review the thread"); or vague relationship upkeep with no concrete next step ("stay in touch", "keep the relationship warm"). If the only "action" is recording what happened, that is an UPDATE, not a task.
@@ -135,6 +137,70 @@ _TRIVIAL_RE = re.compile(
 
 def _is_trivial(text: str) -> bool:
     return bool(_TRIVIAL_RE.search((text or "").strip()))
+
+
+# Belt-and-suspenders for the prompt's completion bar: the model's `closed_by` is
+# supposed to QUOTE the completion, but on the 18 Dec 2026 backfill about half of its
+# closes of open tasks quoted a request ("requested access to the shared link"), work in
+# progress ("are working on the note to send", "will put"), plain non-completion ("data
+# not received yet", "two points are still open", "is it done?") or its own doubt ("The
+# log doesn't explicitly confirm completion"). A proof that says any of these keeps the
+# task open. Errs toward open on purpose: a wrong close hides work nobody then does; a
+# task wrongly kept open costs one click to close. Applies only to the MODEL's closes —
+# a prior human/earlier close is authoritative and handled before this is consulted.
+_NOT_DONE_RE = re.compile(
+    # not received / not yet / no reply was received
+    r"\bnot (?:yet |been |even )*(?:received|sent|shared|done|completed?|confirmed|signed|paid"
+    r"|submitted|finali[sz]ed|attended|approved|available|ready|resolved|scheduled|started)\b"
+    r"|\bnot yet\b|\byet to\b"
+    r"|\bno\b[\w\s]{0,30}\b(?:was |were |has been |have been )?(?:received|sent|shared|response|reply|update)\b"
+    # still open / pending / awaited
+    r"|\bstill (?:open|pending|outstanding|awaited|awaiting|waiting|to\b|in progress|being|under|not|needs?)"
+    r"|\bpending\b|\bawait(?:ing|ed)?\b|\bwaiting\b|\bin progress\b|\boutstanding\b"
+    r"|\bunder (?:review|discussion|process|consideration)\b"
+    # a promise or plan: will / going to / plan to / to be sent
+    r"|\bwill\b|\bshall\b|\bgoing to\b|\bplan(?:s|ning|ned)? to\b|\bintend(?:s|ed)? to\b"
+    r"|\bpromis(?:e|es|ed) to\b"
+    r"|\bto be (?:sent|shared|done|completed|signed|submitted|scheduled|arranged|finali[sz]ed"
+    r"|confirmed|reviewed|paid|prepared|drafted)\b"
+    # work in progress
+    r"|\bworking on\b|\b(?:is|are|am|was|were) (?:working|preparing|drafting|finali[sz]ing"
+    r"|reviewing|compiling|putting|collating|checking)\b"
+    # a request or ask — the ask itself is not its answer. "as requested" / "sent what
+    # Asha asked for." are completions, so a trailing ask word does not count.
+    r"|(?<!\bas )\b(?:requested|requesting|asked|asking)\b(?!\s*(?:for\s*)?(?:[.,;:!)\]'\"]|$))"
+    r"|\brequests? (?:for|to)\b"
+    # a question is not an answer
+    r"|\?"
+    # the model admitting it does not know
+    r"|\b(?:doesn'?t|does not|didn'?t|did not|hasn'?t|has not|haven'?t|have not|isn'?t|is not"
+    r"|wasn'?t|was not|aren'?t|are not)\b"
+    r"|\b(?:unclear|unconfirmed|unknown|presumably|probably|likely|suggests?|assum(?:e|ed|ing)"
+    r"|appears? to|seems? to|may have|might have|implies|implied)\b",
+    re.I)
+# "Attend the Bay Area gathering" closed by "sent invitations for two gatherings": an
+# invite is the start of attending, not attendance. Only when the TASK is to be there
+# and the proof is an invitation with no word that someone actually was.
+_ATTEND_TASK_RE = re.compile(r"\b(attend|join|participate|be (?:at|on|there)|visit)\w*\b", re.I)
+_INVITE_RE = re.compile(r"\binvit(?:e|es|ed|ation|ations)\b", re.I)
+_WAS_THERE_RE = re.compile(r"\b(attended|joined|participated|visited|came|was there|were there"
+                           r"|confirmed attendance|held|took place)\b", re.I)
+
+
+def _not_completion(task_text: str, closed_by: str) -> str:
+    """Why `closed_by` does not prove `task_text` was completed, or "" if it may.
+    An empty proof is left alone here (the run already counts only closes that carry
+    one as auto-closed)."""
+    proof = (closed_by or "").strip()
+    if not proof:
+        return ""
+    m = _NOT_DONE_RE.search(proof)
+    if m:
+        return f"proof says {m.group(0).strip()!r}"
+    if (_ATTEND_TASK_RE.search(task_text or "") and _INVITE_RE.search(proof)
+            and not _WAS_THERE_RE.search(proof)):
+        return "an invitation is not attendance"
+    return ""
 
 
 TASK_OPEN_CAP = int(os.environ.get("AVANTI_TASK_OPEN_CAP", "5"))  # soft cap on open auto-tasks per donor
@@ -319,14 +385,25 @@ def _process_tasks(aid, aname, owner, items, existing, now) -> list[dict]:
         if not text:
             continue
         status = "done" if str(it.get("status", "")).lower() == "done" else "open"
+        closed_by = str(it.get("closed_by", "") or "")[:160] if status == "done" else ""
+        key = _norm(text)
+        p = prior.get(key)
+        # Completion bar: the model may close a task that is new or was OPEN only on a
+        # proof that says it was done. A request / promise / question / "not received
+        # yet" keeps it open. A prior human or earlier close (done/dismissed/cancelled)
+        # is untouched — it is applied below and stays authoritative.
+        held = ""
+        if status == "done" and (p is None or not task_states.is_closed(p.get("status", ""))):
+            held = _not_completion(text, closed_by)
+            if held:
+                print(f"[reconcile] {aname}: HELD auto-close, kept open ({held}): "
+                      f"{text[:90]!r} <- {closed_by[:120]!r}")
+                status, closed_by = "open", ""
         # High bar (#12): never emit a trivial / self-referential OPEN task even if the
         # model produced one anyway (that content is an UPDATE, not a task).
         if status == "open" and _is_trivial(text):
             continue
-        key = _norm(text)
         seen.add(key)
-        closed_by = str(it.get("closed_by", "") or "")[:160] if status == "done" else ""
-        p = prior.get(key)
         # No exact match: match a rephrase to a prior row so a reworded repeat isn't a new
         # dupe — a prior DONE (deadline slip → the close sticks) OR a prior OPEN (#12: a
         # reworded still-open task reuses its id/created_at). Mark its key seen so the
@@ -358,6 +435,8 @@ def _process_tasks(aid, aname, owner, items, existing, now) -> list[dict]:
             "mailbox": (str(p.get("mailbox", "") or "") if p is not None else ""),
             "created_at": (p["created_at"] if p is not None else now),
             "updated_at": now,
+            # Not a stored column (TASK_COLS drops it on write): lets run() count holds.
+            "_held_close": bool(held) and task_states.is_open(status),
         })
     # Keep prior tasks the model didn't mention (don't silently drop open work) — EXCEPT
     # a lingering trivial OPEN task, which we auto-retire (#12). Done rows stay as tombstones.
@@ -537,10 +616,15 @@ def run(dry_run: bool = False, limit: int = 0) -> None:
                       "reconciled_at": now.isoformat(timespec="seconds")}
         n_open = sum(1 for r in tasks if r["status"] == "open")
         n_closed = sum(1 for r in tasks if r["status"] == "done" and r.get("closed_by_update"))
+        n_held = sum(1 for r in tasks if r.get("_held_close"))
         print(f"[reconcile] {aname}: {len(tasks)} tasks ({n_open} open, "
-              f"{n_closed} auto-closed) · {len(updates)} updates")
+              f"{n_closed} auto-closed, {n_held} close(s) held) · {len(updates)} updates")
 
     print(f"[reconcile] {len(touched)} account(s) reconciled, {unchanged} unchanged since the last run")
+    # Always printed, 0 included, so the nightly log shows the completion guard ran.
+    n_held = sum(1 for r in new_tasks if r.get("_held_close"))
+    print(f"[reconcile] completion guard: HELD {n_held} model close(s) whose proof showed "
+          f"no completion — kept open (each listed above as 'HELD auto-close')")
     if dry_run:
         _report_dry_run(new_tasks, new_updates, name)
         return

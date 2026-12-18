@@ -27,7 +27,7 @@ The LLM surface was consolidated (2026-06): the unified L4 reconcile is now the 
 ## 1. Tasks + updates reconcile (L4) — `reconcile.py`
 The Needs list **and** the updates feed, from one pass. Reads an account's unified L3 timeline (Discord + email + web notes) plus the prior open-task list, and returns two structured lists: material **updates** and current **tasks** (open/done). Every item is tagged with the donor-side **contact** when identifiable; the account's **owner** is joined in from `accounts`.
 
-**Auditable auto-close:** when an update completes an open task (e.g. a "send proposal" task + a "proposal sent" update), the model marks the task `done` and sets `closed_by` to the proof — persisted as `closed_by_update`. **Explicit human closes win** — a task already `done` is never reopened; the model only fills gaps and opens new asks. The updates feed is bounded to 180 days (older facts still live in the L3 `account_events` timeline).
+**Auditable auto-close:** when an update completes an open task (e.g. a "send proposal" task + a "proposal sent" update), the model marks the task `done` and sets `closed_by` to the proof — persisted as `closed_by_update`. **Explicit human closes win** — a task already `done` is never reopened; the model only fills gaps and opens new asks. **A model close needs a proof of completion** — `_not_completion()` keeps a task open when `closed_by` quotes a request, a promise, a question, work in progress, non-receipt or the model's own doubt (logged as `HELD auto-close`). The updates feed is bounded to 180 days (older facts still live in the L3 `account_events` timeline).
 
 ```
 You reconcile a donor's status from a chronological activity log (Discord, email, and web notes) for Avanti Fellows, an Indian education non-profit. The log is for ONE donor or prospect.
@@ -40,6 +40,8 @@ UPDATES — material developments worth recording: a meeting held, a proposal/Mo
 
 TASKS — the current action items (what Avanti must do next for this donor):
 - Mark a task "done" ONLY when the log shows it was completed (a reply sent, money received, document shared, an explicit resolved/closed/done). When you mark a task done, set "closed_by" to the short update/quote that proves completion.
+- These are NOT completion, so the task stays "open": a request or ask ("X requested the report", "asked for access"), a promise or plan ("will send", "going to share", "agreed to send"), a question ("is it done?"), work in progress ("working on the note", "drafting"), partial progress ("two points are still open"), anything not yet received, still pending or awaited, and an invitation sent when the task is to attend or join. A "closed_by" quote must itself say the thing was done; if you have to infer or guess that it was, it was not.
+- When unsure, keep the task "open". A wrongly closed task hides real work; a task left open costs one click to close.
 - Keep a task "open" if it is still pending.
 - Add any new action item the log reveals that is not already listed.
 - Do NOT invent tasks from pleasantries, scheduling noise, or FYIs.
