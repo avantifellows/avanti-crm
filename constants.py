@@ -234,7 +234,7 @@ GIVING_GRANT_FIELDS = ("ops_poc", "cost_centre", "currency", "likelihood", "peri
                        # file, so the doc links come down with the row. `mou_link` is set
                        # explicitly on the row (getPipeline); this is the other half.
                        "budget_link",
-                       # MoU status filter + the Committed tab's Utilised column (grant_mou_utilised)
+                       # MoU status filter + the editable Utilised fields (grant_mou_utilised; the row's % is budget_utilisation.utilised)
                        "mou_status", "utilised_amount", "utilised_as_of")
 
 

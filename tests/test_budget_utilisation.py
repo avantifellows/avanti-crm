@@ -204,3 +204,68 @@ def test_the_check_reaches_the_grant_flags(db):
 def test_the_check_is_not_open_to_the_chat_connector():
     import agent_permissions
     assert "setGrantBudgetCheck" in agent_permissions.NEVER
+
+
+# --- Giving's Utilised reads the pull, as the grant page does (19 Dec 2026) -----------------
+
+def _fa(g, year):
+    return float(g.get(f"fy{year}_amount") or 0) + float(g.get(f"fy{year}_carry") or 0)
+
+
+def test_utilised_is_the_pulls_actuals_over_funds_available(db):
+    bu.load(_file())
+    ctx = bu.utilised_context()
+    g = {"grant_code": " exf-org ", "fy27_amount": "800000", "fy27_carry": "200000",
+         "utilised_amount": "900000", "utilised_as_of": "2026-11-30"}   # hand figure is ignored
+    assert bu.utilised(g, _fa, ctx) == {
+        "utilised_source": "budget_app", "utilised_spent": 400000, "utilised_through": "2026-10",
+        "utilised_year": 27, "utilised_base": 1000000.0, "utilised_pct": 40}
+    # Halves round up, like the grant page's Math.round (Python's round(62.5) would say 62).
+    assert bu._pct(625, 1000) == 63 and bu._pct(1, 0) == ""
+    assert bu.utilised({"grant_code": "EXF-ORG"}, _fa, ctx)["utilised_pct"] == ""   # no funds that year
+
+
+def test_a_grant_the_pull_does_not_carry_keeps_the_hand_figure(db):
+    bu.load(_file())
+    ctx = bu.utilised_context()
+    hand = {"grant_code": "AFU-EXAMPLE", "entity": "AF India", "fy27_amount": "600000",
+            "utilised_amount": "450000", "utilised_as_of": "2026-11-30"}
+    u = bu.utilised(hand, _fa, ctx)
+    assert (u["utilised_source"], u["utilised_spent"], u["utilised_through"], u["utilised_pct"]) == (
+        "hand", 450000.0, "2026-11-30", 75)
+    nocode = dict(hand, grant_code="")                 # no grant code: never matched to the pull
+    assert bu.utilised(nocode, _fa, ctx)["utilised_source"] == "hand"
+    blank = bu.utilised({"grant_code": "AFU-EXAMPLE"}, _fa, ctx)
+    assert blank["utilised_source"] == "" and blank["utilised_pct"] == "" and blank["utilised_spent"] == ""
+    # Before the first pull every grant falls back.
+    assert bu.utilised(dict(hand, grant_code="EXF-ORG"), _fa, {})["utilised_source"] == "hand"
+
+
+def test_giving_rows_carry_it_and_read_the_snapshot_once(db, monkeypatch):
+    import server
+    bu.load(_file())
+    webdb.insert("accounts", {"account_id": "ACC-EXF", "account_name": "Example Foundation", "archived": ""})
+    for gid, code in (("GR-EXF", "EXF-ORG"), ("GR-ACME", "ACM-ORG")):
+        webdb.insert("grants", {"grant_id": gid, "grant_code": code, "account": "Example Foundation",
+                                "grant_name": "Example grant", "status": "Signed",
+                                "entity": "AF India", "currency": "INR", "archived": "",
+                                "fy27_amount": "800000", "fy27_carry": "200000",
+                                "utilised_amount": "900000", "utilised_as_of": "2026-11-30"})
+    reads = []
+    real = bu.snapshot
+    monkeypatch.setattr(bu, "snapshot", lambda fy=bu.FY: reads.append(fy) or real(fy))
+    rows = {g["grant_id"]: g for g in server.getPipeline("u")["AF India"]["grants"]}
+    per_request = len(reads)
+    reads.clear()
+    _three = dict(webdb.one("grants", "grant_id", "GR-ACME"), grant_id="GR-THREE")
+    webdb.insert("grants", _three)
+    server.getPipeline("u")
+    assert len(reads) == per_request <= 2       # one more row, no more reads: built once, not per row
+    assert (rows["GR-EXF"]["utilised_source"], rows["GR-EXF"]["utilised_pct"]) == ("budget_app", 40)
+    assert (rows["GR-ACME"]["utilised_source"], rows["GR-ACME"]["utilised_pct"]) == ("hand", 90)
+    assert rows["GR-EXF"]["utilised_amount"] == "900000"            # the editable field rides as it was
+
+
+def test_get_grant_projection_is_gone():
+    import server
+    assert not hasattr(server, "getGrantProjection") and "getGrantProjection" not in server.RPC

@@ -1012,10 +1012,11 @@ dicts, so they are testable without a DB and cannot drift between the write path
    per year column (the CRM owner's call): a new year's figure overwrites the old, the change log keeps
    history. `grant_mou_utilised.view()` owns the percentage: utilised ÷ `server._funds_available`
    for the year the as-of date falls in, on the entity's calendar (AF USA CY, AF India Apr–Mar FY);
-   blank with no date or a zero base. It rides Giving rows (`utilised_pct` / `_base` / `_year`, the
-   Committed tab's Utilised column, a multi-grant row = Σ utilised ÷ Σ bases), `getGrantFull`
-   (`utilised`) and `getGrantUtilised` (the grant page's refresh after an inline edit). Since 18 Dec
-   2026 the grant page shows it only for a grant the Budget connector pull does not carry.
+   blank with no date or a zero base. It rides `getGrantFull` (`utilised`) and `getGrantUtilised`
+   (the grant page's refresh after an inline edit). Since 18 Dec 2026 the grant page shows it only
+   for a grant the Budget connector pull does not carry, and since 19 Dec Giving rows do the same:
+   `budget_utilisation.utilised()` gives the pull's actuals and falls back to this view (see *Grant
+   budget and utilisation* below).
    `utilised_amount` is a money field (`grant_guards._MONEY_FIELD_RE`: digits only, and the
    connector's money confirmation). Both are inline-editable, in the form, a Giving filter (MoU
    status) and patchable through `agentPatch`. Before these existed, seven grants got the Donor MoU
@@ -1043,7 +1044,8 @@ dicts, so they are testable without a DB and cannot drift between the write path
      `apierrors.UserError` remains the only exception type `/api/rpc` passes through verbatim —
      every other message is replaced by "Something went wrong (ref …)" so raw errors can't leak — so
      any refusal written for a human must raise it; never interpolate a DB error or a path into one.
-   - `getGrantProjection` carries `budget_gap`; the grant page's projection card shows a red banner.
+   - `grant_guards.grant_budget_gap` words the gap; its one caller, `getGrantProjection` (the old
+     grant page's projection card), was deleted on 19 Dec 2026.
    - `budget_codes()` returns **None** when `budget_lines` is unreadable (it is built by the nightly
      pipeline, not `HUMAN_DDL`), and None **disables** the flag with a printed warning, rather than
      marking every committed grant "No budget" on an environment fault.
@@ -1052,7 +1054,7 @@ dicts, so they are testable without a DB and cannot drift between the write path
 "Grant code" column lands in `budget_projection.grant_id`, and `budget_lines` joins on `grant_code`;
 the two were treated as interchangeable because every grant's code defaulted to its id. They are not —
 one grant holds a different code, and 15 more grants were decoupled on 2026-09-04 — so an id-keyed
-index silently lost them. `getGrantProjection(grantId)` resolves the grant to its code before lookup.
+index silently lost them.
 **Deduplication:** grants are merged like accounts/contacts — `merge_grant` folds a dup's blank
 fields + notes into the keeper and moves its meetings/reporting timelines (keeper amounts win, so
 the money never doubles). `getDuplicateGrants` flags two grants on the **same account with the same
@@ -3313,12 +3315,10 @@ They are persisted now (`webdb.MONTH_COLS`, shared with `grant_allocations` — 
 agree are one list; `ALLOC_MONTH_COLS` is kept as an alias). Added to `_COLUMN_MIGRATIONS` as well as
 the DDL, because `CREATE TABLE IF NOT EXISTS` does not ALTER the table already on prod.
 
-`server._proj_remaining(entry)` is the read: **what of a grant's projection is still ahead of us**,
-which is the only part that can still be re-tagged to another funder, shown on the grant page's
-projection card as "Sep–Mar still ahead". It returns **None** rather than 0 when the split cannot be
-trusted — rows ingested before the columns existed carry zeros, and a silent 0 reads as "nothing left
-to re-tag", the opposite of the truth. Usable means the months reconcile to `amount_inr`; the zeros
-fill in on the next wholesale pull, which the nightly does.
+`server._proj_remaining(entry)` read what of a grant's projection was still ahead (the grant page's
+old projection card, "Sep–Mar still ahead"). It went with `getGrantProjection` on 19 Dec 2026: the
+card was replaced by *Budget and utilisation* on 18 Dec and nothing else called either. The monthly
+columns stay, in `_projection_grant_index` (`months`).
 
 ### The Consolidated Budgets sheet is cut out (2026-09-16)
 
@@ -3404,8 +3404,7 @@ expense head** and **by cost centre**, plus **reconciliation flags** against the
 *forward mismatch* (projection funds a **physical** centre — `_cc_is_physical` via `_cc_geo` — the grant
 isn't tagged to), *inverse* (grant tagged to a physical centre with zero projection spend). Only
 physical/program centres are reconciled: the projection spreads shared-service cost (Finance/HR/Tech/…)
-across every grant, so checking those flags ~all of them (31/34) — noise. Consumed by `getGrantProjection` (an RPC; the grant page no longer shows it, since 18 Dec 2026) and by
-`listBudgetLines` (per-line flag fields → the **⚠** chip + **Reconciliation** filter in the Budgets view).
+across every grant, so checking those flags ~all of them (31/34) — noise. Consumed by `listBudgetLines` (per-line flag fields → the **⚠** chip + **Reconciliation** filter in the Budgets view).
 It is re-ingested by the nightly pull (`budget_api.nightly_refresh`); there is no button.
 Magnitude checks (allocation-vs-commitment) and %-of-line checks were **dropped** — the projection isn't
 a clean fraction of commitment (per-grant ratio 10–33×) and the % column already sums to 100 everywhere.
@@ -3437,6 +3436,17 @@ matches the CRM grant code to the connector's `crm_code` and returns `found`, ac
 expense heads; `getGrantFull.budget` carries it and `getGrantBudget(grant_id)` is the read RPC. A grant
 not in the pull (`found: false`) keeps the hand-entered `utilised_amount` / `utilised_as_of`
 (grant_mou_utilised.py). FY is a constant to bump each April with the Mac task.
+
+**Giving's Utilised (19 Dec 2026).** `getPipeline` builds `utilised_context()` ONCE per request (the
+pulled grants by CRM code, the pull's year `fy_year()`, the actuals cut-off) and puts
+`utilised(g, _funds_available, ctx)` on every grant row: `utilised_source` (`budget_app` / `hand` /
+''), `utilised_spent`, `utilised_through` (the pull's last closed month, else the hand as-of date) and
+`utilised_year` / `_base` / `_pct`. A grant the pull carries reads actuals ÷ funds available for the
+pull's year, rounded halves-up like `grant_budget.js` `_gbPct`; one it does not (the same match as
+`for_grant`'s `found`) falls back to `grant_mou_utilised.view`. Until then Giving read the hand-entered
+field for every grant, so Giving and the grant page could disagree. The Giving sheet shows it in a
+grant row's hover (`giving_sheet.js` `_shUtilTip`); the raw `utilised_amount` / `utilised_as_of` still
+ride the row as the editable fields.
 
 **Committed line budgets (18 Dec 2026).** The same load writes each donor line's funds into
 `grant_allocations` as the `Committed` measure (`committed_rows`, `source='connector'`, keyed on the CRM

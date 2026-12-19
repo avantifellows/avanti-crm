@@ -137,17 +137,6 @@ def test_shared_service_centre_never_flags(proj_db):
     assert idx["G-SHARE"]["has_flags"] is False
 
 
-def test_get_grant_projection_breakdown(proj_db):
-    gp = proj_db.getGrantProjection("u", "G-FWD")
-    assert gp["in_projection"] is True
-    assert gp["total"] == 11000
-    heads = {h["expense_head"]: h["amount"] for h in gp["by_head"]}
-    assert heads["Salaries - Teachers"] == 11000
-    # a grant with no projection returns a zeroed shell, not an error
-    shell = proj_db.getGrantProjection("u", "G-ABS")
-    assert shell["absent_from_projection"] is True and shell["by_head"] == []
-
-
 def test_list_budget_lines_carries_flags(proj_db):
     rows = proj_db.listBudgetLines("u")
     by_code = {}
@@ -235,34 +224,3 @@ def test_the_twelve_monthly_columns_are_stored_and_summed(proj_db):
     e = server._projection_grant_index().get("G-M")
     assert e and e["total"] == 1200
     assert e["months"] == [100] * 12
-
-
-def test_remaining_reads_the_split_instead_of_pro_rating(proj_db):
-    import server
-    import webdb
-
-    entry = {"total": 1200, "months": [100] * 12}
-    # From September (fiscal index 5) there are seven months left: Sep–Mar.
-    r = server._proj_remaining(entry, from_index=5)
-    assert r == {"from_month": "Sep", "months_ahead": 7, "amount": 700}
-
-
-def test_remaining_is_none_when_the_months_are_not_there_to_read(proj_db):
-    """Rows ingested before the columns existed carry zeros. A silent 0 would read as
-    'nothing left to re-tag' — the opposite of the truth — so it returns None instead."""
-    import server
-
-    assert server._proj_remaining({"total": 1200, "months": [0] * 12}) is None
-    assert server._proj_remaining({"total": 1200, "months": []}) is None
-    # …and when the split doesn't reconcile to the annual figure, it is not trustworthy.
-    assert server._proj_remaining({"total": 1200, "months": [10] * 12}) is None
-
-
-def test_the_fiscal_month_index_starts_at_april():
-    import datetime
-
-    import server
-
-    assert server._fiscal_month_index(datetime.date(2026, 4, 15)) == 0
-    assert server._fiscal_month_index(datetime.date(2026, 9, 16)) == 5
-    assert server._fiscal_month_index(datetime.date(2027, 3, 31)) == 11

@@ -1021,6 +1021,7 @@ def getPipeline(user, back=0):
     # grant_budget_flags.context) rather than one per grant.
     _bcodes, _bcommitted = grant_budget_flags.context(_CC_FY)
     _hctx = _compliance.health_context()   # grant health: ONE reporting read too
+    _uctx = _bu.utilised_context()   # Utilised = the grant page's actuals: ONE snapshot read
     accts = _rows("accounts")
     name2id = {a["account_name"]: a["account_id"] for a in accts}
     name2type = {a["account_name"]: a.get("type", "") for a in accts}
@@ -1104,7 +1105,7 @@ def getPipeline(user, back=0):
                "budgeted": budgeted, "carry_forward": carry,
                # FR POC is the account's; a grant no longer carries one (see _grant_fr_poc).
                "fr_poc": acct.get("fr_poc", "")}
-        row.update({k: (g.get(k) or "") for k in _GIVING_GRANT_FIELDS}, **_gmu.view(g, _funds_available), **giving_export.window(g, _gyear(ent)))
+        row.update({k: (g.get(k) or "") for k in _GIVING_GRANT_FIELDS}, **_bu.utilised(g, _funds_available, _uctx), **giving_export.window(g, _gyear(ent)))
         row["budget_flags"] = grant_budget_flags.flags(
             g, _grant_phase(g.get("status")), _funds_available(g, _CC_FY_YEAR),
             _bcodes, _bcommitted)
@@ -5170,56 +5171,6 @@ def listBudgetLines(user):
                                        (r.get("line_item_for_mis_reporting") or "").lower()))
 
 
-# Fiscal month index (0 = April) for a calendar date — the projection's months are stored
-# Apr→Mar, so "what is left of this year" is a slice from this index onward.
-def _fiscal_month_index(d=None):
-    from datetime import date as _d
-    m = (d or _d.today()).month
-    return (m - 4) % 12
-
-
-def _proj_remaining(entry, from_index=None):
-    """{months_ahead, amount} — the part of a grant's projection that has not been reached
-    yet, READ from the monthly split rather than pro-rated. Returns None when the months
-    are unusable: rows ingested before the columns existed carry zeros, and a silent 0
-    would read as "nothing left to re-tag", which is the opposite of the truth. Usable
-    means they sum to the annual total (within a rupee of rounding per row)."""
-    months = entry.get("months") or []
-    if len(months) != len(webdb.MONTH_COLS) or not any(months):
-        return None
-    if abs(sum(months) - (entry.get("total") or 0)) > max(12, 0.005 * (entry.get("total") or 0)):
-        return None
-    i = _fiscal_month_index() if from_index is None else from_index
-    return {"from_month": webdb.MONTH_COLS[i][2:].title(), "months_ahead": len(months) - i,
-            "amount": round(sum(months[i:]))}
-
-
-def getGrantProjection(user, grantId):
-    """Budget-Dashboard projection for one grant — the cost-centre × expense-head allocation
-    the dashboard exports, reconciliation flags against the grant's cost_centre tag, and its
-    committed-budget gap. Resolved by grant_code; absent grants get a zeroed shell."""
-    idx = _projection_grant_index()
-    g = webdb.one("grants", "grant_id", (grantId or "").strip()) or {}
-    # The projection and the donor budget both key on grant_code, not the grant id.
-    code = _gg.key(g.get("grant_code")) or _gg.key(grantId)
-    gap = _gg.grant_budget_gap(g, _grant_phase(g.get("status")))
-    e = idx.get(code) or {"grant_id": grantId, "total": 0, "by_cost_centre": [], "by_head": [],
-                          "absent_from_projection": False, "cc_forward_mismatch": [],
-                          "cc_inverse_unallocated": [], "has_flags": False}
-    # Provenance of the numbers in this card (live pull vs the manual dump, and how old),
-    # from the already-cached projection rows — a stale dump on a grant page misleads
-    # exactly as much as one in the Budgets view.
-    st = _budget_api.projection_status(_CC_FY, _budget_projection())
-    return dict(e, grant_code=g.get("grant_code", ""), budget_gap=gap,
-                has_flags=bool(e["has_flags"] or gap),
-                proj_source=st["source"], proj_updated_at=st["updated_at"],
-                # What of this grant's projection is still ahead of us — the only part that
-                # can still be re-tagged to another funder. None when the monthly split
-                # isn't there to read (see _proj_remaining).
-                remaining=_proj_remaining(e),
-                in_projection=bool(idx.get(code)) and not e["absent_from_projection"])
-
-
 def getExpenseHeads(user):
     """The 24 canonical expense heads (with expense type) for the inline tag dropdown."""
     return [{"head": h, "type": _HEAD_TYPE.get(h, "")} for h in _CANONICAL_EXPENSE_HEADS]
@@ -8150,8 +8101,7 @@ def _proj_cc_matches_tag(proj_cc: str, tag: str) -> bool:
 def _projection_grant_index():
     """Per-grant view of the projection, plus reconciliation flags against the CRM
     (the source of truth for grant→cost-centre). Returns {grant_id: {...}} and is the
-    single engine behind both the per-grant breakdown (getGrantProjection) and the
-    budget-line flags. Rebuilt on each call from the cached projection rows + LIVE
+    engine behind the budget-line flags (listBudgetLines). Rebuilt on each call from the cached projection rows + LIVE
     grants/budget_lines — deliberately uncached so a fixed grant cost_centre tag clears
     its flag immediately (the ~800-row build is cheap; the SQLite read is cached)."""
     proj = _budget_projection()
@@ -9484,7 +9434,7 @@ RPC = {f.__name__: f for f in [
     importRazorpayAPI, stripeFcStart, stripeFcSave, importStripeFC, stripeFcStatus, money_refresh.refreshMoneyFeeds, receipt_queue.listReceiptQueue, receipt_queue.skipReceipt, receipt_recipient.setReceiptRecipients, rpc_profile.profileRpc, receipt_queue.startReceiptEmailCheck, receipt_queue.getReceiptEmailCheck, donor_hints.getDonorHintNever, donor_hints.setDonorHintNever,
     generateReceipt, sendReceipt, setReceiptMethod, setReceiptType, mintDonorToken, getDonorPageUrl, setAccountType, enrichChecks,
     importStripeAPI, searchAccounts, searchContacts, searchGrants, getHelp, searchHelp, helpChat, searchDonorTargets, startEmailSearch, getEmailSearch, accountForInstitution, getChannels, resolveTagging, resolveQuestion, bulkIgnoreTagging, bulkTaskAction, addDepositAdjustment, getDonationHistory,
-    getCostCentreFunding, getGrantProjection, _budget_api.getProjectionStatus, _bu.getGrantBudget, _bu.setGrantBudgetCheck, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
+    getCostCentreFunding, _budget_api.getProjectionStatus, _bu.getGrantBudget, _bu.setGrantBudgetCheck, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
     setInlineField, setInlineFields, task_grid.setInlineCells, _gg.suggestGrantCode, gazetteer.searchLocations, searchPrivateContacts, contact_phones.getContactPhone, contact_phones.setContactPhone, contact_phones.agentWhatsappLinks, agent_permissions.getAgentPermissions, agent_permissions.setAgentPermission, donation_pan.getDonationPan, donation_pan.listDonationPans, fundraisers.listFundraisers, fundraisers.getFundraiser, fundraisers.saveFundraiser, fundraisers.setFundraiserStatus, fundraisers.setFundraiserPhoto, fundraiser_page.getFundraiserPitch, fundraiser_page.saveFundraiserPitch, fundraiser_page.setFundraiserPitchPhoto, fundraiser_page.setFundraiserDeck, deploy_button.getDeployStatus, deploy_button.startDeploy, contact_phones.backfillPhonesFromMyContacts, google_contacts.declineContacts, google_contacts.bookPhonesPlan, google_contacts.contactsSyncStatus, google_contacts.contactsPushReport, google_contacts.contactsPushDryRun, google_contacts.setContactsSyncLive, google_tasks_sync.googleTasksStatus, google_tasks_sync.syncMyGoogleTasks, email_sync.emailSyncStatus,
     student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, giving_history.getGivingHistory, cultivation.setAccountCultivation, cultivation.setDecisionMaker, cultivation.getAccountContactsBrief, grant_renewals.setRenews, grant_renewals.setNoRenewal, grant_renewals.startRenewal, grant_renewals.suggestRenewalLinks, donation_grants.setDonationGrant, grant_disbursements.getGrantDisbursements, grant_disbursements.addGrantDisbursement, grant_disbursements.addGrantDisbursements, grant_disbursements.editGrantDisbursement, grant_disbursements.removeGrantDisbursement, ea_links.setContactEA, ea_links.agentSetEA, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto,
  getArchived, listDonorFiles, seedDonorFiles,
@@ -9520,7 +9470,7 @@ _READ_OK = {
     "suggestGrantCode",
     "getDonations", "getContactDonations", "getReconciliation", "getBankRecon",
     "searchAccounts", "searchContacts", "searchGrants", "getHelp", "searchHelp", "helpChat", "searchDonorTargets", "getEmailSearch", "accountForInstitution",
-    "getChannels", "getDonationHistory", "getCostCentreFunding", "getGrantProjection", "getGrantBudget", "getExpenseHeads", "listBudgetLines", "getCommsStream", "getFieldPhoto",
+    "getChannels", "getDonationHistory", "getCostCentreFunding", "getGrantBudget", "getExpenseHeads", "listBudgetLines", "getCommsStream", "getFieldPhoto",
     "getUnresolvedLocations", "previewLocationMigration",
     "getCommsEngagements", "getCommsPlan", "getCommsGrid", "getAgreements", "getComplianceTracker", "assistantChat",
     "getArchived", "getHostOptions", "getDriveTree", "morningPreview", "getGrantMeetings",

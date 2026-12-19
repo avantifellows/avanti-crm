@@ -394,3 +394,16 @@ def test_a_tile_and_its_lane_total_agree(tab, tile):
     else:
         raw = re.search(r"raw (₹\d+)", html).group(1)
         assert raw == re.findall(r'<td class="text-right num gcur">([^<]*)</td>', lane)[0]
+
+
+def test_a_grant_rows_hover_says_what_it_has_utilised():
+    """Giving's Utilised is the grant page's (budget_utilisation.utilised): the pull's actuals,
+    or the hand-entered figure for a grant the pull does not carry. It rides the grant's hover."""
+    data = json.loads(json.dumps(DATA))
+    gs = data["pipeline"]["AF India"]["grants"]
+    gs[0].update(utilised_source="budget_app", utilised_pct=40, utilised_year=27, utilised_through="2026-10")
+    gs[6].update(utilised_source="hand", utilised_pct=75, utilised_year=27, utilised_through="2026-11-30")
+    html = _render_src("committed", data, pre=EXPAND)
+    assert "Utilised 40% of FY27 funds available (actuals through Oct 2026, Budget app)" in _kid(html, "G1")
+    assert "Utilised 75% of FY27 funds available (as of 2026-11-30, entered by hand)" in _kid(html, "G7")
+    assert "Utilised" not in _render("committed", pre=EXPAND)        # no figure, no line

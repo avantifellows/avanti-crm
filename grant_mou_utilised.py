@@ -39,7 +39,8 @@ def as_of_year(entity: str, as_of: str) -> int | None:
 
 
 def view(g: dict, funds_available) -> dict:
-    """What Giving and the grant page show: the year the utilised figure is measured against,
+    """The hand-entered figure, for a grant the daily Budget pull does not carry (the grant page's
+    fallback, and Giving's through budget_utilisation.utilised): the year it is measured against,
     that year's funds available, and the percentage. Blank strings when there is no figure,
     no date, or nothing available that year (a % of zero is not a number anyone can use)."""
     out = {"utilised_year": "", "utilised_base": "", "utilised_pct": ""}

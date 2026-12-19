@@ -43,9 +43,10 @@ ones; the change log keeps the history.
 
 No percentage shows when the date is missing, or when nothing is budgeted for that year.
 
-On [Giving](page:view-giving)'s **Committed** tab, the **Utilised** column shows the percentage per
-row; hover it for the amount, year and date. A row holding several grants adds up the grants that
-have a figure (Σ utilised ÷ Σ their funds available) and shows how many of them do, e.g. *62% 2/3*.
+On [Giving](page:view-giving), hover a grant's name for its utilised percentage. Since 19 Dec 2026
+it is the grant page's figure: the Budget app's actuals for a grant the daily pull carries, and the
+hand-entered amount above only for a grant it does not, marked *entered by hand*. So Giving and the
+grant page always show the same spend for a grant.
 
 ## Not the same as "Utilisation rule"
 

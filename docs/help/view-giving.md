@@ -119,6 +119,14 @@ A grant that renews an earlier one is marked **↻** (hover it for which). An ac
 grant and nothing earlier has nothing to open: its row is that grant, edited in place, and a click
 opens the grant page.
 
+Hover a grant's name for its full name, code and term, and how much of it is **utilised**: *Utilised
+40% of FY27 funds available (actuals through Oct 2026, Budget app)*. That is the same figure the grant
+page's **Budget and utilisation** section shows: what Tally has booked to the grant up to the last
+closed month, from the daily Budget app pull, against the grant's funds available (budgeted + carry
+forward) for the year. A grant the Budget app does not carry (an AF USA grant, or one with no grant
+code) shows the **Utilised** amount and date typed on its grant page instead, marked *entered by
+hand*. A grant with neither shows no line. See [MoU status and utilised amount](page:mou-status-and-utilised).
+
 The tiles share their first columns and then each shows what matters at its stage:
 
 | Column | What it holds | Edit in place |

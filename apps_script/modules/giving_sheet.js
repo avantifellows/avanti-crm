@@ -189,6 +189,12 @@ function _shAccounts(rows,X,ent,yrs,lane){
     return a;}).sort(function(p,q){return q.v[1]-p.v[1]||q.v[2]-p.v[2]||q.v[0]-p.v[0];});}
 
 // Money cell, read-only: grey for history, teal for an ask.
+// Utilised, in a grant row's hover: the grant page's figure (budget_utilisation.utilised): actuals
+// from the daily Budget pull, or the hand-entered amount for a grant the pull does not carry.
+function _shUtilTip(g){if(!g||g.utilised_pct===''||g.utilised_pct==null)return '';
+  var m=/^(\d{4})-(\d{2})$/.exec(g.utilised_through||''),mon=m?['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+m[1]:'';
+  return '\nUtilised '+g.utilised_pct+'% of '+_yLabel(window.CUR_ENT,g.utilised_year)+' funds available ('+
+    (g.utilised_source==='budget_app'?'actuals through '+mon+', Budget app':'as of '+(g.utilised_through||'—')+', entered by hand')+')';}
 function _shMoney(v,cur,cls,tip){return v?'<span class="'+(cls||'')+'"'+(tip?' title="'+esc(tip)+'"':'')+'>'+esc(money(v,cur))+'</span>':'<span class="text-zinc-300">—</span>';}
 
 // The three issue counts of a set of grants (issues.js owns the rule).
@@ -361,7 +367,7 @@ function _givingSheet(ctx){
         var nm=_issGrantName(g),term=[g.start_date,g.end_date].filter(Boolean).map(function(d){return String(d).slice(0,7);}).join(' → ');
         h+='<tr class="gkid click'+(R.k==='hist'&&!R.live?' ghist':'')+(R.k==='ghost'?' gghost':'')+'" onclick="go(\'grant\',\''+esc(R.id)+'\')">'+
           (ctx.sel?'<td onclick="event.stopPropagation()">'+(R.k==='grant'?'<input type="checkbox" title="Select grant" onchange="_gtoggleMany(\''+esc(R.id)+'\',this.checked)">':'')+'</td>':'')+
-          '<td class="gname" title="'+esc((g.grant_name||'')+(g.grant_code?' ('+g.grant_code+')':'')+(term?'\n'+term:'')+(ren?'\nRenews '+(ren.grant_name||ren.grant_code):''))+'">'+
+          '<td class="gname" title="'+esc((g.grant_name||'')+(g.grant_code?' ('+g.grant_code+')':'')+(term?'\n'+term:'')+(ren?'\nRenews '+(ren.grant_name||ren.grant_code):'')+_shUtilTip(g))+'">'+
             '<span class="text-zinc-600">'+esc(nm)+'</span>'+(ren?' <span class="text-[11px] text-teal-700" title="Renews '+esc(ren.grant_name||'')+'">↻</span>':'')+
             (term?'<span class="gterm">'+esc(term)+'</span>':'')+'</td>'+
           cols.map(function(k){return '<td class="'+(k.num?'text-right':'')+(k.cur?' gcur':'')+(k.cls?' '+k.cls:'')+'">'+k.g(R)+'</td>';}).join('')+'</tr>';});

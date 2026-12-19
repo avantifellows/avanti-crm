@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -278,6 +279,64 @@ def check_for(g: dict, ctx: dict) -> dict | None:
     lines for it (nothing to check)."""
     lines = (ctx or {}).get("lines", {}).get((g.get("grant_code") or "").strip().upper())
     return check_state(lines, ctx["checks"].get(g.get("grant_id") or "")) if lines else None
+
+
+# --- Utilised, for list views (Giving) ----------------------------------------------------
+#
+# Giving's per-grant Utilised figure (19 Dec 2026) is the grant page's: actuals from the pull
+# against the grant's funds available for the pull's year, and the hand-entered
+# utilised_amount / utilised_as_of (grant_mou_utilised.view) only for a grant the pull does not
+# carry, on exactly for_grant()'s `found` rule. Until then Giving read the hand-entered field for
+# every grant, so the two pages could show different spend for the same grant.
+
+def fy_year(fy: str = FY) -> int:
+    """'2026-27' -> 27: the fyNN column the pull's year is (AF India's fiscal year)."""
+    return int(fy[-2:])
+
+
+def utilised_context(fy: str = FY) -> dict:
+    """Built ONCE per list request (server.getPipeline): every pulled grant by CRM code, the
+    pull's year and its actuals cut-off. Empty `by_code` before the first pull."""
+    snap = snapshot(fy)
+    by_code = {(g.get("crm_code") or "").strip().upper(): g
+               for g in snap.get("grants", []) if (g.get("crm_code") or "").strip()}
+    return {"by_code": by_code, "year": fy_year(fy), "through": snap.get("actuals_through", "")}
+
+
+def _pct(part, whole):
+    """The grant page's rounding (grant_budget.js _gbPct: Math.round, halves up), so Giving and
+    the grant page never differ by one on a half. '' when there is nothing to divide by."""
+    return int(math.floor(100 * part / whole + 0.5)) if whole and whole > 0 else ""
+
+
+def utilised(g: dict, funds_available, ctx: dict) -> dict:
+    """One grant's Utilised for a Giving row, from a utilised_context():
+
+      utilised_source   budget_app | hand | '' (no figure)
+      utilised_spent    the amount spent: the pull's actuals, else the hand-entered amount
+      utilised_through  the pull's last closed month ('2026-10'), else the hand as-of date
+      utilised_year / utilised_base / utilised_pct   the year it is measured against, that
+                        year's funds available (server._funds_available) and the percentage
+
+    Blank strings where there is no figure, as grant_mou_utilised.view."""
+    import grant_mou_utilised as gmu
+    code = (g.get("grant_code") or "").strip().upper()
+    row = (ctx or {}).get("by_code", {}).get(code) if code else None
+    if row is None:   # not in the pull: the hand-entered figure, as the grant page's !found branch
+        out = gmu.view(g, funds_available)
+        hand = out["utilised_year"] != ""
+        try:
+            spent = float(str(g.get("utilised_amount") or "").strip()) if hand else ""
+        except ValueError:
+            spent, hand = "", False
+        out.update(utilised_source="hand" if hand else "", utilised_spent=spent,
+                   utilised_through=str(g.get("utilised_as_of") or "").strip() if hand else "")
+        return out
+    year = ctx["year"]
+    base = funds_available(g, year)
+    return {"utilised_source": "budget_app", "utilised_spent": row["actuals"],
+            "utilised_through": ctx.get("through", ""), "utilised_year": year,
+            "utilised_base": base, "utilised_pct": _pct(row["actuals"], base)}
 
 
 # --- RPCs (registered in server.RPC; getGrantBudget is a read, in server._READ_OK) ---------
