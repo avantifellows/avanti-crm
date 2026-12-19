@@ -468,8 +468,3 @@ def suggestGrantCode(user, account, grantName="", entity=""):
     forms prefill this; the human may overwrite it, but not blank it."""
     return {"code": suggest_code(webdb.rows("grants"), account, grantName, entity,
                                  webdb.rows("budget_lines"))}
-
-
-def grant_budget_gap(grant, phase) -> str:
-    """`budget_gap` for one grant, reading the MIS codes itself."""
-    return budget_gap(grant, budget_codes(), phase) if grant else ""

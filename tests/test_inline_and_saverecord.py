@@ -246,15 +246,15 @@ def test_a_grant_can_be_approved_before_its_budget_and_is_flagged_until_then(db)
     row = webdb.one("grants", "grant_id", "GR-nb")
     assert row["status"] == "Approved"
     # …and is flagged from that moment, until the Budget app holds its line items
-    assert "no line items" in gg.grant_budget_gap(row, server._grant_phase("Approved"))
+    assert "no line items" in gg.budget_gap(row, gg.budget_codes(), server._grant_phase("Approved"))
     # a flexible, unbudgeted grant too — the flag says how cheap the fix is
     assert server.setInlineField("u", "grant", "GR-flex", "status", "Signed")["ok"]
-    assert "General Funds" in gg.grant_budget_gap(webdb.one("grants", "grant_id", "GR-flex"),
-                                                  server._grant_phase("Signed"))
+    assert "General Funds" in gg.budget_gap(webdb.one("grants", "grant_id", "GR-flex"), gg.budget_codes(),
+                                             server._grant_phase("Signed"))
     # a budgeted grant carries no flag
     assert server.setInlineField("u", "grant", "GR-ok", "status", "Signed")["ok"]
-    assert gg.grant_budget_gap(webdb.one("grants", "grant_id", "GR-ok"),
-                               server._grant_phase("Signed")) == ""
+    assert gg.budget_gap(webdb.one("grants", "grant_id", "GR-ok"), gg.budget_codes(),
+                         server._grant_phase("Signed")) == ""
 
 
 def test_bulk_approval_of_unbudgeted_grants_goes_through(db):
@@ -271,7 +271,7 @@ def test_bulk_approval_of_unbudgeted_grants_goes_through(db):
     for gid in ("GR-b1", "GR-b2"):
         row = webdb.one("grants", "grant_id", gid)
         assert row["status"] == "Approved"
-        assert gg.grant_budget_gap(row, server._grant_phase("Approved"))
+        assert gg.budget_gap(row, gg.budget_codes(), server._grant_phase("Approved"))
 
 
 def test_bulk_gate_ignores_an_id_with_no_grant(db):

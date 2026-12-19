@@ -1044,8 +1044,8 @@ dicts, so they are testable without a DB and cannot drift between the write path
      `apierrors.UserError` remains the only exception type `/api/rpc` passes through verbatim —
      every other message is replaced by "Something went wrong (ref …)" so raw errors can't leak — so
      any refusal written for a human must raise it; never interpolate a DB error or a path into one.
-   - `grant_guards.grant_budget_gap` words the gap; its one caller, `getGrantProjection` (the old
-     grant page's projection card), was deleted on 19 Dec 2026.
+   - The old grant page's projection card (`getGrantProjection`) showed it as a red banner; that
+     RPC and its wrapper `grant_guards.grant_budget_gap` were deleted on 19 Dec 2026.
    - `budget_codes()` returns **None** when `budget_lines` is unreadable (it is built by the nightly
      pipeline, not `HUMAN_DDL`), and None **disables** the flag with a printed warning, rather than
      marking every committed grant "No budget" on an environment fault.
