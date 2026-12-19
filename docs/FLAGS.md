@@ -16,7 +16,7 @@ Written 19 Dec 2026 from `main` at 30f7255, with counts from the live CRM on the
 | Ended | Grant Complete / Ended | out | 62 |
 | Lost or paused | Rejected, Deprioritized, On hold | out | 82 |
 
-358 unarchived grants in all. Ended and Lost share the bucket `out`; the two are told apart only by the status name.
+358 unarchived grants in all. Ended and Lost share the bucket `out`; the two are told apart only by the status name. These five names are the ones the grant page header's status dropdown is coloured by, one colour per stage.
 
 **Colours.** Every flag carries a severity: red (rank 3), amber (rank 2) or info (rank 1), set in `compliance.py:179` (`SEV_RANK`). The Issues counts on Giving, the account page and the grant page keep red and amber only: `apps_script/modules/issues.js:26` drops anything below rank 2. So an info flag is computed and then thrown away. That is what "hidden" means below.
 
@@ -43,7 +43,78 @@ These are the calls the build needs before it starts. The detail behind each is 
 5. **No comms plan and missing documents: needed or not, by default.** No comms plan fires on 57 of 82 won grants (18 of 21 AF USA). No MoU fires on 37 (15 AF USA). Both are only useful with the proposed "Not needed" switch, and with admin defaults by kind of grant (AF USA transfers in particular) set before launch, or they bury the rest.
 6. **No contact for 30+ days: one threshold, not two.** Giving already turns "Days since last interaction" amber past 90 days. The proposal adds a flag at 30 days (18 of 82 won grants). Keep one number for both places.
 
+7. **Which clears close a linked task.** A flag can vanish without anything being fixed: the grant moves to Ended, the Budget app can't be read, or a date window passes. Recommend closing a linked task only when the rule ran and found the problem fixed, with a note naming the edit that fixed it. Clears with no edit behind them (a projection moving, the AI dropping a concern) only mark the task "flag cleared: check". See "Two rules for every flag".
+
 Smaller calls are listed under "Problems found" at the end.
+
+## Two rules for every flag (decided 19 Dec)
+
+### Every switch-off carries a note
+
+Every "Not needed" and every "Don't flag" needs a note, and the switch can't be saved without one. The note stays visible on the row with who set it and when. Turning the switch back on keeps the old note in the history. A switched-off flag leaves both the Issues counts and the row rating (Problem 7), and the row shows a grey line: "Switched off by ‹who›, ‹date›: ‹note›".
+
+Three switches exist today, and two of them break the rule:
+
+- **Not renewing** (`grants.no_renewal`, `grant_renewals.py:131`) stores only "1". There is no note, and who set it is recorded only in the change log.
+- **Dismissing an AI concern** until a date stores the date and no note (`summaries.py:756`). Resolving a concern stores the AI's own headline and reason (`concern_resolutions`), not the person's note.
+- **Cancelling a report** already needs a reason (`proof_note`, `compliance.py:593`), so it meets the rule as it stands.
+
+### What has to be stored
+
+Nothing today stores a per-grant, per-flag switch-off, or a per-document "Not needed" with a note. The build needs:
+
+| Store | Fields (all TEXT, upgrade-only) | What it holds |
+| --- | --- | --- |
+| `flag_suppressions`, a new table | suppression_id, grant_id, account_id, flag_code, item, kind, note, until, set_by, set_at, lifted_by, lifted_at, lift_note | Every Don't flag and every Not needed. `item` names the document, field or payout row it covers, or is blank for the whole flag. `kind` is "dont_flag" or "not_needed". `note` is required. `until` is optional. A row is never deleted: lifting a switch fills the `lifted_*` fields, so the history of who switched what off stays. Not renewing moves in here too (flag REN-NOTSTARTED, kind not_needed) instead of growing its own note columns. |
+| `flag_defaults`, admin settings by kind of grant (a table, or `org:` config) | entity, donor_type, flag_code, item, note, set_by, set_at | For example "AF USA transfers: MoU not needed, signed in the US". On the row it reads "Not needed (default for ‹kind›): ‹note›". One grant can override a default, again with a note. |
+| `tasks` (existing table), new columns | flag_code, flag_item, close_note, closed_by, closed_at | The link from a task to the flag that spawned it, and the note it closed with. Today `tasks` has `grant` but no link to a flag and no close note (`webdb.py:80`). |
+
+### Flags and tasks are separate
+
+A flag is the CRM noticing something. A task is a person's to-do. Any flag can spawn a linked task (+ Task). When the flag clears, or is switched off, the linked task closes itself with the same note.
+
+This works under four conditions. Without them it closes tasks nobody finished.
+
+1. **Close a task only when the rule ran and found the problem fixed, not when the flag stopped being worked out.** Flags are computed each time a page is read, and nothing stores them. A flag can disappear for reasons that are not a fix:
+   - The grant leaves the won statuses (`compliance.py:220`). Moving a grant to Ended drops every flag on it, so every linked task would close (Problem 2).
+   - The Budget app can't be read. The budget rules then switch off for every grant (`grant_guards.py:363`), and every BUD-NONE task would close at once.
+   - A date window passes. SUBMIT-SOON stops firing once the deadline is past, with no proposal ever sent.
+   - A flag turns into another one. REP-SOON becomes REP-OVERDUE, and FR-UNCHECKED becomes FR-CHANGED. The task should carry over to the new flag, not close.
+
+   So each rule must report "checked, clear" separately from "not checked". `flags()` cannot do that today: it returns only what fires.
+2. **The auto-close note says what fixed it**, taken from the change log, for example "MoU link added by ‹who› on ‹date›". This is the reconcile rule from PR #55 (an auto-close needs proof that the thing was done) applied to flags. A flag clearing is a fact in the CRM's own data, not a model's reading of a message, so it meets that bar, provided condition 1 holds. Some flags clear with no edit behind them: a projection moves, or the AI stops raising a concern. Decide whether those close the task, or only mark it "flag cleared: check".
+3. **Flapping reopens, it does not multiply.** Some flags cross their line back and forth: BUD-UNDER near its ₹1,000 tolerance, line projections that move with every daily pull, and CONTACT-30, which a meeting clears and which comes back 30 days later. When a cleared flag fires again, the same task reopens, with its history visible. There is one open task per grant, flag and item.
+4. **Closing the task does not clear the flag.** If someone marks the task done while the flag still fires, the work was not enough, and the flag stays. That person should be asked to choose: mark it done anyway, or Don't flag with a note.
+
+Three things already have a task, so their flags should link to it rather than make a second one:
+
+- **Reporting flags.** Each reporting row already shows on Tasks from two weeks before its date (`webdb.py:110`, `server.getTodos`), and it is marked done with proof. On REP-OVERDUE, REP-OVERDUE-ACCT and REP-SOON, + Task should open that row.
+- **CONCERN.** Tasks has a Concern tab, and a concern is resolved there with `resolveConcern` (`concern_tasks.py:97`). Link to it as well.
+- **Reconcile's nightly tasks** are a separate list: a parquet file written by `reconcile.py`, not the `tasks` table. A flag-spawned task is a `tasks` row, so reconcile never closes it, and its completion guard from PR #55 does not apply to it. The flag's own close (condition 2) is that task's guard.
+
+### How each flag clears
+
+| Flag | Clears by itself when | Switch-off (note required) | + Task |
+| --- | --- | --- | --- |
+| REP-OVERDUE, REP-OVERDUE-ACCT | the report is marked done with a proof link, or its date moves | Cancel the report, with a reason (stored today) | opens the reporting row, which is the task |
+| REP-SOON | the report is done; once its date passes it becomes REP-OVERDUE | none | the reporting row; it carries over |
+| REP-NODATES | a reporting row or series is added | Don't flag ("donor asks for no reports") | new task |
+| DOC-NEEDED (today DOC-MOU, DOC-BUDGET) | the link is added | Not needed, per document; or an admin default by kind | new task |
+| REN-NOTSTARTED | a renewal is started or linked | Not renewing (today stores no note) | new task |
+| BUD-NONE | the grant is budgeted in the Budget app | Don't flag | new task; not closed while the Budget app can't be read |
+| BUD-OVER, BUD-UNDER | the two figures agree within ₹1,000 | Don't flag | new task; reopens if they drift apart again |
+| FR-UNCHECKED, FR-CHANGED | FR records a verdict | none: recording the verdict is the action | new task for FR; carries over from unchecked to changed |
+| FR-DIFFERS | the verdict changes to matches | Don't flag | new task |
+| CONCERN | resolved on Tasks or on the account page | Dismiss until a date (today stores no note) | the Concern tab entry is the task |
+| PAY-OVERDUE | a gift is linked, or `received_on` is set | Don't flag ("paid into the AF USA account") | new task |
+| BUD-LINE-OVER | money moved between lines, or the projection cut | Don't flag ("donor approved the reallocation") | new task; reopens |
+| BUD-UNSPENT | the projection reaches the funds, or the rule changes | Don't flag ("carry-over agreed in writing") | new task; reopens |
+| CONTACT-30 | an email from them, or a meeting held | Don't flag; or an AF USA default | new task; reopens 30 days later |
+| COMMS-NOPLAN | a deliverable, ask or engagement is added | Not needed; or an AF USA default | new task |
+| FIELDS-STAGE | every listed field is filled | Not needed, per field | one task for the grant; stays open until every field is filled or marked Not needed |
+| DECISION-PASSED | the status moves on, or the date moves | Don't flag | new task |
+| RENEWAL-ASK-LATE | the ask moves past Renewal due | Don't flag | new task |
+| SUBMIT-SOON | the proposal link is added | Don't flag | new task; must not close just because the deadline passed |
 
 ## The catalogue at a glance
 
@@ -133,7 +204,7 @@ All of these come out of one function, `compliance.flags()` at `compliance.py:21
 - **Colour.** Amber. Family `renewal`, which never counts toward a red row.
 - **Box.** Details › Renewal. Giving also shows it as amber text in the Pipeline's faint rows (`apps_script/modules/giving_sheet.js:230`).
 - **Clears when** Start renewal (creates the linked renewal), a renewal is linked by hand, or Not renewing is marked.
-- **Don't flag.** Not needed: "Not renewing" already is the switch, and it asks for nothing. Consider requiring a reason, as the proposal does for every other switch.
+- **Don't flag.** Not needed: "Not renewing" already is the switch. Under the 19 Dec rule it must carry a note, which it cannot store today (see "Two rules for every flag").
 - **Fires on** 42 grants: 26 AF India, 16 AF USA (R). 10 of them have already passed their end date but are still Approved or Signed (3 AF India, 7 AF USA).
 
 ### BUD-NONE: no budget
@@ -170,7 +241,7 @@ All of these come out of one function, `compliance.flags()` at `compliance.py:21
 - **Colour.** Whatever the AI set, red or amber. Only a red concern can make a row red.
 - **Box.** AI read. Counted once per account in Issues.
 - **Clears when** marked done on Tasks (Concern tab), resolved on the account page, or dismissed until a date.
-- **Don't flag.** It already has its own dismiss-until.
+- **Don't flag.** It already has its own dismiss-until. Under the 19 Dec rule a dismissal must carry a note, which it cannot store today.
 - **Fires on** up to 22 won grants: 4 red, 18 amber (E). The estimate reads the latest summary's concern and dismissal; it does not apply concerns the team closed on the Tasks page, so it errs high.
 
 ## Warnings that are not flags today
@@ -323,7 +394,7 @@ Plain statements; each is a question for the build, not a change made here.
 4. **Grant-level overspend has no flag.** "Projected to overspend" (19 grants) is a red box with no flag behind it. The proposal covers lines but not the grant as a whole.
 5. **The account page counts more than Giving.** Its Issues count adds the "Missing on the grant" rows for every grant of the account, leads and lost ones included (326 of 358 live grants are incomplete). The comment in `issues.js` says the numbers agree everywhere; they do not on that page.
 6. **AF USA is exempt from the budget rules but not from the others.** No MoU, no budget doc, no comms plan, no reporting dates, renewal not started: each fires on most AF USA grants. The proposed admin default by kind is the right tool; set it before launch.
-7. **"Don't flag" needs to say what it does to the row rating.** A switched-off flag should leave the Issues counts and the health rating together, or the colour and the count will disagree.
+7. **"Don't flag" needs to say what it does to the row rating.** A switched-off flag should leave the Issues counts and the health rating together, or the colour and the count will disagree. "Two rules for every flag" proposes that it leaves both.
 
 ## How the counts were made
 
