@@ -46,6 +46,8 @@ These are the calls the build needs before it starts. The detail behind each is 
 
 7. **Which clears close a linked task.** A flag can vanish without anything being fixed: the grant moves to Ended, the Budget app can't be read, or a date window passes. Recommend closing a linked task only when the rule ran and found the problem fixed, with a note naming the edit that fixed it. Clears with no edit behind them (a projection moving, the AI dropping a concern) only mark the task "flag cleared: check". See "Two rules for every flag".
 
+8. **One severity scale, or two.** Flags carry red, amber or info today. The field-and-flag register scores every flag 1 to 5 by what it blocks: 5 money or a donor obligation already lost or breached (REP-OVERDUE), 4 money at risk (BUD-NONE), 3 a compliance gap with no breach yet (DOC-MOU), 2 a process gap (FR-UNCHECKED), 1 data hygiene (FIELDS-STAGE). Decide whether the 1–5 score replaces the colours, sets them (5 and 4 red, 3 and 2 amber, 1 info), or stays a sorting aid in the register only.
+
 Smaller calls are listed under "Problems found" at the end.
 
 ## Two rules for every flag (decided 19 Dec)
@@ -66,7 +68,7 @@ Nothing today stores a per-grant, per-flag switch-off, or a per-document "Not ne
 
 | Store | Fields (all TEXT, upgrade-only) | What it holds |
 | --- | --- | --- |
-| `flag_suppressions`, a new table | suppression_id, grant_id, account_id, flag_code, item, kind, note, until, set_by, set_at, lifted_by, lifted_at, lift_note | Every Don't flag and every Not needed. `item` names the document, field or payout row it covers, or is blank for the whole flag. `kind` is "dont_flag" or "not_needed". `note` is required. `until` is optional. A row is never deleted: lifting a switch fills the `lifted_*` fields, so the history of who switched what off stays. Not renewing moves in here too (flag REN-NOTSTARTED, kind not_needed) instead of growing its own note columns. |
+| `flag_suppressions`, a new table | suppression_id, grant_id, account_id, flag_code, item, kind, note, until, set_by, set_at, lifted_by, lifted_at, lift_note | Every Don't flag and every Not needed. `item` names the document, field or payout row it covers, or is blank for the whole flag. `kind` is "dont_flag" or "not_needed". `note` is required. `until` is optional. A row is never deleted: lifting a switch fills the `lifted_*` fields, so the history of who switched what off stays. Not renewing moves in here too (flag REN-NOTSTARTED, kind not_needed) instead of growing its own note columns. Nothing to migrate: no_renewal is "1" on 0 live grants (R). |
 | `flag_defaults`, admin settings by kind of grant (a table, or `org:` config) | entity, donor_type, flag_code, item, note, set_by, set_at | For example "AF USA transfers: MoU not needed, signed in the US". On the row it reads "Not needed (default for ‹kind›): ‹note›". One grant can override a default, again with a note. |
 | `tasks` (existing table), new columns | flag_code, flag_item, close_note, closed_by, closed_at | The link from a task to the flag that spawned it, and the note it closed with. Today `tasks` has `grant` but no link to a flag and no close note (`webdb.py:80`). |
 
@@ -186,6 +188,7 @@ All of these come out of one function, `compliance.flags()` at `compliance.py:21
 - **Rule.** No open reporting rows for the grant or its account, AND the grant names a reporting cadence (`reporting_frequency`, or one of the four per-cadence date fields). `compliance.py:247`, cadence from `_cadence` at `compliance.py:74`.
 - **Colour.** Info. Dropped from Issues by `issues.js:26`.
 - **Fires on** 5 grants today (R).
+- **Dead cadence fields.** Four of the cadence fields `_cadence` reads (`monthly_report_date`, `quarterly_report_date`, `half_yearly_report_date`, `annual_report_date`) have had no writer since the cash-flow sheet sync was retired; only `reporting_frequency` can still be edited. A rebuilt rule should read `reporting_frequency` and the reporting rows, not the four dead columns.
 - **Proposed.** Surface as amber on signed grants. **But the rule matters more than the colour:** 38 of 82 Committed grants have no open reporting rows at all (21 AF India, 17 AF USA), and 33 of those also name no cadence, so today's rule never sees them. Decide whether the new flag is "cadence named but nothing scheduled" (5) or "signed and nothing scheduled" (38). The second needs AF USA exempt by default, since most AF USA grants report nothing on a schedule.
 - **Clears when** a reporting row or series is added. "Don't flag" with a reason fits here ("donor asks for no reports").
 
@@ -247,23 +250,37 @@ All of these come out of one function, `compliance.flags()` at `compliance.py:21
 
 ## Warnings that are not flags today
 
-These paint amber or red on a page but never enter the flag list, so they never count in Issues and never colour a Giving row.
+These paint amber or red on a page but never enter the flag list, so they never count in Issues and never colour a Giving row. A warning that a proposed flag would replace carries that flag's id; the rest carry a W- id, shared with the field-and-flag register.
 
-| Where | What it shows | Rule and owner | Fires on, 19 Dec |
-|---|---|---|---|
-| Grant page, Committed and received | "Due" pill (rose) on a payout; "Part received" (amber) | `grant_disbursements.schedule` at `grant_disbursements.py:182`: due date passed, not received, linked gifts do not cover it. Payouts due before 1 Apr 2026 carry no status (`grant_disbursements.py:52`). | about 8 grants, 10 payouts (E) |
-| Grant page, Committed and received | "Scheduled ₹X of ₹Y committed" in amber | `apps_script/modules/grant_disbursements.js:49`: the schedule's total differs from the grant's budgeted amounts by more than 0.5% | not counted |
-| Grant page, Budget and utilisation | "₹X projected unspent at year end … Full utilisation, so unspent money is lost" (amber box) | `grant_budget.js:47`: year-end (actuals + projection) below 100% of funds and the rule says Full utilisation | 13 (R) |
-| Grant page, Budget and utilisation | "Projected to overspend by ₹X" (red box) | `grant_budget.js:50`: year-end above 100% of funds | 19 (R) |
-| Grant page, Budget and utilisation | Red % on a line item | `grant_budget.js:57`: a line's year-end above 100% of its line budget | 33 grants (R) |
-| Account page, Issues list | "Missing on the grant: …" (amber dot) | `server.py:4542`, from `_grant_completeness` at `server.py:2954`: any of amount, currency, term, cost centre, the four document links, MoU summary blank | 326 of 358 live grants; 54 of 82 Committed |
-| Account page, Asks and grants | "This account has received gifts but has no grant record" (amber banner) | `server.py:4558`: a non-individual account with gifts and no live grant | not counted |
-| Account and grant pages, Tasks | An overdue open task's date in red | getTodos, `issues.js:79` | 190 overdue open tasks across 57 accounts |
-| Giving sheet | "Days since" last interaction, amber past 90 | `giving_sheet.js:274`; last interaction = later of the last email from them and the last meeting held, `giving_history.py:157` | 0 Committed grants past 90 (8 show "never") |
-| Giving sheet | "In stage since", amber past 90 days | `giving_sheet.js:280`; days since the status last changed, `giving_history.py:145` | 53 Cultivation, 6 Pipeline |
-| Giving sheet | "Next step: none" (amber) | `apps_script/modules/cultivation.js:24`: no open task on the account | not counted |
+| Id | Where | What it shows | Rule and owner | Fires on, 19 Dec |
+|---|---|---|---|---|
+| PAY-OVERDUE (proposed) | Grant page, Committed and received | "Due" pill (rose) on a payout; "Part received" (amber) | `grant_disbursements.schedule` at `grant_disbursements.py:182`: due date passed, not received, linked gifts do not cover it. Payouts due before 1 Apr 2026 carry no status (`grant_disbursements.py:52`). | about 8 grants, 10 payouts (E) |
+| W-SCHEDULE-MISMATCH | Grant page, Committed and received | "Scheduled ₹X of ₹Y committed" in amber | `apps_script/modules/grant_disbursements.js:49`: the schedule's total differs from the grant's budgeted amounts by more than 0.5% | not counted |
+| BUD-UNSPENT (proposed) | Grant page, Budget and utilisation | "₹X projected unspent at year end … Full utilisation, so unspent money is lost" (amber box) | `grant_budget.js:47`: year-end (actuals + projection) below 100% of funds and the rule says Full utilisation | 13 (R) |
+| BUD-OVERSPEND | Grant page, Budget and utilisation | "Projected to overspend by ₹X" (red box) | `grant_budget.js:50`: year-end above 100% of funds | 19 (R) |
+| BUD-LINE-OVER (proposed) | Grant page, Budget and utilisation | Red % on a line item | `grant_budget.js:57`: a line's year-end above 100% of its line budget | 33 grants (R) |
+| W-GRANT-INCOMPLETE | Account page, Issues list | "Missing on the grant: …" (amber dot) | `server.py:4542`, from `_grant_completeness` at `server.py:2954`: any of amount, currency, term, cost centre, the four document links, MoU summary blank | 326 of 358 live grants; 54 of 82 Committed |
+| W-NO-GRANT-RECORD | Account page, Asks and grants | "This account has received gifts but has no grant record" (amber banner) | `server.py:4558`: a non-individual account with gifts and no live grant | not counted |
+| W-TASK-OVERDUE | Account and grant pages, Tasks | An overdue open task's date in red | getTodos, `issues.js:79` | 190 overdue open tasks across 57 accounts |
+| W-DAYS-SINCE-90 | Giving sheet | "Days since" last interaction, amber past 90 | `giving_sheet.js:274`; last interaction = later of the last email from them and the last meeting held, `giving_history.py:157` | 0 Committed grants past 90 (8 show "never") |
+| W-IN-STAGE-90 | Giving sheet | "In stage since", amber past 90 days | `giving_sheet.js:280`; days since the status last changed, `giving_history.py:145` | 53 Cultivation, 6 Pipeline |
+| W-NEXT-STEP-NONE | Giving sheet | "Next step: none" (amber) | `apps_script/modules/cultivation.js:24`: no open task on the account | not counted |
 
 The account page's own Issues count includes the "Missing on the grant" rows (`account_page.js:90`), so it does not equal the Giving count for the same account, against the comment that says they agree.
+
+### Account and contact warnings (outside this catalogue)
+
+This catalogue covers grants. These warnings sit on accounts, contacts or settings pages. They are listed so the ids stay shared with the field-and-flag register; no rules or counts for them were checked here.
+
+| Id | Where | Owner |
+|---|---|---|
+| W-DUPLICATE | Settings › Duplicates | `server._find_duplicates` |
+| W-LOC-REVIEW | Accounts and contacts whose location needs review | `loc_review` = "1" |
+| W-KB-CLEANUP | Accounts with an incomplete knowledge base, and their "KB cleanup" tasks | `accounts.kb_status` = kb_incomplete; `flagKbGaps` |
+| W-REPORT-NO-OWNER | Compliance tracker, "No owner" tile | a blank account FR POC |
+| W-RECEIPT-NO-EMAIL | Bank reconciliation, receipt queue | `bank_recon.js:_rqToCell` |
+| W-MAIL-STATUS | Contacts unsubscribed or cleaned from mail | the contact's mail status |
+| W-NEEDS-BADGE | The needs badge counts | `getNeedsCounts` |
 
 ## Proposed flags
 
@@ -306,6 +323,7 @@ The account page's own Issues count includes the "Missing on the grant" rows (`a
 - **Rule.** Replaces DOC-MOU and DOC-BUDGET. Each of the four documents (MoU, Proposal, Budget, Reports) is Needed or Not needed (with a reason). A blank link on a Needed one is a flag.
 - **Fires on** with all four Needed: 45 Committed grants (27 AF India, 18 AF USA). With today's two: 39. MoU alone: 37 (R).
 - **Admin defaults matter.** Without "Not needed" set by kind (AF USA transfers have no Indian MoU or budget doc), launch is noisier than today, not quieter.
+- **A seed for MoU "Not needed".** `mou_status` = "No MoU" on 14 live grants, 9 of them Committed, and all 9 have no MoU link (R). Those 9 can start as MoU Not needed, with the note "MoU status says No MoU" and the import named as the setter, for FR to confirm.
 
 ### COMMS-NOPLAN: no comms plan
 
