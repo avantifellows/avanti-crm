@@ -1471,7 +1471,7 @@ phrase, the same rule as `agentPatchGrantMoney`; they sit in the `grant_money` p
 Status is derived on read, never stored: the live gifts with `donations.grant_id` = the grant
 (converted with `fx` when in another currency) each go first to an unpaid payout of the same
 amount (±0.5%), the one due nearest the gift's date; money no payout matches is laid over the
-remaining rows in schedule order (undated rows last); covered → received, partly → part, else due (date passed) or upcoming. `received_on` marks a
+remaining rows in schedule order (undated rows last). Rows due before `TRACKED_FROM` (2026-04-01, AF India's FY27; no backwards reconciliation) take no gift and have no status unless `received_on` is set; covered → received, partly → part, else due (date passed) or upcoming. `received_on` marks a
 row received by hand. The grant page mounts the card with `_gSec('disb', …, _gDisbSlot(id, cur))`
 under Budget by year; it loads its own rows, so `getGrantFull` is unchanged.
 

@@ -31,6 +31,7 @@ Hover a row to see where it came from (for example *MoU 2026-27, cl. 5*) and who
 | **Part received** | The linked gifts cover some of this payout, not all of it. |
 | **Due** | The due date has passed and the money is not in. |
 | **Upcoming** | The due date is still ahead, or there is no date. |
+| — | Due before 1 April 2026 (FY27). Older payouts are not reconciled, so they carry no status and no gift is counted against them. Set *Received on* if you want one marked. |
 
 Each linked gift first pays the payout of the same amount, the one due nearest the gift's date, so an 80% *on signing* payment lands on the *on signing* row even though that row has no date. A gift that matches no payout's amount is counted against the remaining payouts in order, oldest first. A gift is *linked* to a
 grant when it is tagged to it on Bank Recon (or through Claude). Most older gifts are not linked yet,

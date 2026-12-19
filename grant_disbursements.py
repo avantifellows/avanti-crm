@@ -23,6 +23,8 @@ Status per row, worked out on read and never stored:
     part       linked gifts cover some of this row, not all of it
     due        the date has passed and the money is not in
     upcoming   the date is still ahead (or there is no date)
+    ""         (no status) due before TRACKED_FROM and not marked received: older payouts are not
+               reconciled, so they carry no flag and take no linked gift
 This is a pointer, not reconciliation: most gifts are not linked to a grant yet, so a row reads
 "due" until someone links the gift or sets received_on.
 
@@ -44,6 +46,10 @@ DDL = ("CREATE TABLE IF NOT EXISTS grant_disbursements ("
        "note TEXT, received_on TEXT, source TEXT, archived TEXT, "
        "created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT)")
 INDEX = "CREATE INDEX IF NOT EXISTS ix_grant_disb_grant ON grant_disbursements(grant_id)"
+
+# Payouts are tracked against linked gifts from AF India's FY27 on. Akshay, 19 Dec 2026: "for
+# anything before FY27 - just remove the flags - since we wont backwards reconcile."
+TRACKED_FROM = "2026-04-01"
 
 FIELDS = ("due_date", "amount", "currency", "note", "received_on", "source")
 CURRENCIES = ("INR", "USD", "GBP")
@@ -184,11 +190,14 @@ def schedule(grant_id, today: str | None = None) -> dict:
     rows = _live_rows(g["grant_id"])
     amts = [fx.convert(_num(r.get("amount")), (r.get("currency") or cur).upper(), cur) for r in rows]
     got = [0.0] * len(rows)
+    old = [bool(r.get("due_date")) and r["due_date"] < TRACKED_FROM
+           for r in rows]               # before tracking: no gift is laid on it, no flag
     pool = received = 0.0               # pool: gift money no payout matched by amount
     for d in gifts:
         v = fx.convert(_num(d.get("amount")), (d.get("currency") or cur).upper(), cur)
         received += v
-        same = [i for i, a in enumerate(amts) if not got[i] and a and abs(v - a) <= a * 0.005]
+        same = [i for i, a in enumerate(amts)
+                if not old[i] and not got[i] and a and abs(v - a) <= a * 0.005]
         if same:
             got[min(same, key=lambda i: (_days_apart(rows[i].get("due_date"), d.get("date")), i))] = v
         else:
@@ -196,12 +205,18 @@ def schedule(grant_id, today: str | None = None) -> dict:
     for i, a in enumerate(amts):        # the rest, in schedule order
         if pool <= 0:
             break
+        if old[i]:
+            continue
         take = min(pool, max(a - got[i], 0.0))
         got[i] += take
         pool -= take
     out = []
-    for r, amt_cur, g_i in zip(rows, amts, got):
-        if r.get("received_on") or (amt_cur and g_i >= amt_cur * 0.995):
+    for r, amt_cur, g_i, before in zip(rows, amts, got, old):
+        if r.get("received_on"):
+            status = "received"
+        elif before:
+            status = ""
+        elif amt_cur and g_i >= amt_cur * 0.995:
             status = "received"
         elif g_i > 0:
             status = "part"

@@ -101,7 +101,23 @@ def test_a_gift_pays_the_payout_of_its_own_amount(crm_full):
                                "currency": "INR", "amount": 500000, "date": "2026-06-15",
                                "tag_type": "Institution", "grant_id": "GR-EXF2"})
     s = gd.schedule("GR-EXF2", today="2026-12-18")
-    assert [r["status"] for r in s["rows"]] == ["due", "due", "received"]
+    assert [r["status"] for r in s["rows"]] == ["", "due", "received"], "2025 is before tracking"
+
+
+def test_payouts_before_fy27_carry_no_flag_and_take_no_gift(crm_full):
+    """Akshay, 19 Dec 2026: no backwards reconciliation. A payout due before FY27 has no status
+    and no linked gift is laid on it; one marked received by hand still reads received."""
+    import webdb
+    _seed(webdb)
+    old = gd.addGrantDisbursement(USER, "GR-EXF", "2025-07-01", "300000", "FY26")["disb_id"]
+    gd.addGrantDisbursement(USER, "GR-EXF", "2026-06-01", "300000", "FY27")
+    _gift(webdb, "DON-EXF-P", 200000, "2026-06-10")
+    rows = {r["note"]: r for r in gd.schedule("GR-EXF", today="2026-12-19")["rows"]}
+    assert rows["FY26"]["status"] == "" and rows["FY26"]["covered"] == 0
+    assert rows["FY27"]["status"] == "part" and rows["FY27"]["covered"] == 200000
+    gd.editGrantDisbursement(USER, old, {"received_on": "2025-07-10"})
+    rows = {r["note"]: r for r in gd.schedule("GR-EXF", today="2026-12-19")["rows"]}
+    assert rows["FY26"]["status"] == "received" and rows["FY27"]["covered"] == 200000
 
 
 def test_received_on_marks_a_row_by_hand(crm_full):

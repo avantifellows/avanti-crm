@@ -39,7 +39,8 @@ function _gdDraw(gid,s){
     if(f==='amount'&&v)v=_gdFmt(v,r.currency||cur);
     return '<input type="'+type+'" value="'+aesc(v)+'" placeholder="'+aesc(ph)+'" data-old="'+aesc(v)+'" class="'+inp+' '+(cls||'')+'"'+
       ' onkeydown="_gdKey(event,this)" onchange="_gdSave(\''+esc(gid)+'\',\''+esc(r.disb_id)+'\',\''+f+'\',this)">';}
-  function pill(st){var p=_GD_PILL[st]||_GD_PILL.upcoming;return '<span class="inline-block px-2 py-0.5 rounded-full border text-xs whitespace-nowrap '+p[1]+'">'+p[0]+'</span>';}
+  function pill(st){if(!st)return '<span class="text-xs text-zinc-400" title="Due before FY27: not reconciled">—</span>';
+    var p=_GD_PILL[st]||_GD_PILL.upcoming;return '<span class="inline-block px-2 py-0.5 rounded-full border text-xs whitespace-nowrap '+p[1]+'">'+p[0]+'</span>';}
   var h='<div class="flex items-center justify-between gap-3 mb-3"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Disbursement schedule'+
     ' <span class="text-zinc-400 normal-case font-normal">· '+esc(cur)+'</span></div>';
   var com=_gdCommitted(),sch=+s.scheduled_total||0;
