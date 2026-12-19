@@ -247,6 +247,47 @@ Activity log (oldest first):
 ```
 Read what happened: the "send budget" task we already had is now **auto-closed** (the model saw "sent the revised budget" and recorded it as the proof), and a **new open task** — follow up after the June 14 board meeting — was created with the right deadline. Both updates and both tasks are tagged to contact Jane Doe and inherit Acme's owner "SK". These land in `account_tasks` and `account_updates`, which power the Needs list and the activity feed in the web app and the nightly digest.
 
+Every row this step writes has `source = discord-reconcile`, whichever channel the task came
+from (a note, an email, WhatsApp or Discord). The column says the nightly step made it, not
+where the conversation happened; the `evidence` quote is the only trace of the channel.
+
+### Stage 4a — Catching up after a new source is added (a one-off backfill)
+
+A nightly run only reads accounts with an event in the last `RECONCILE_DAYS` (14), and skips
+any account whose timeline has not moved since its last read (`REFRESH_DAYS`). So when a new
+source joins the timeline (notes and WhatsApp did on 18 Dec 2026), whatever it says about an
+account that has since gone quiet is never read. Catching up takes one wider run by hand.
+This is how it was done on 18 Dec 2026; follow the same order.
+
+1. **Build the timeline into a scratch file, not the live one.** Call the pieces of
+   `account_events.run_build()` and write the result under `/tmp`, then point
+   `datastore.path("account_events")` at it for the run. The live parquet stays as the
+   nightly run left it.
+2. **Widen the window, and turn the skip off.** `AVANTI_RECONCILE_DAYS=90` and
+   `reconcile.REFRESH_DAYS = 0`. Going past 90 days buys nothing: each account's history is
+   cut at `TIMELINE_DAYS` (90), so an account with no event in 90 days has nothing to read.
+3. **Dry run, recording every answer.** `AVANTI_FAKE_LLM=record` with `AVANTI_LLM_CACHE` set
+   to a file under `/tmp`, and `reconcile.run(dry_run=True)`. Expect about 4 accounts a minute.
+4. **Read more than the dry-run report.** `_report_dry_run` lists the tasks a run would
+   *make*. A run also changes tasks that were **already open**: it closes some (the model's
+   auto-close) and the per-account cap sheds old undated ones. On 18 Dec 2026 the report
+   showed 59 new tasks and nothing of the 24 closes and 6 sheds the same run made, about half
+   of those closes on weak proof (which led to the completion guard above). Before asking for
+   a go, compare the run's output with the current `account_tasks` for previously open rows
+   too, not only new `task_id`s.
+5. **Real run by replay.** Same scratch timeline, `AVANTI_FAKE_LLM=replay` and the same
+   cache, so the run writes exactly what was approved. If an account's inputs changed in
+   between, its cache lookup misses and it gets no new tasks (the stub is empty); nothing is
+   invented. Back up `account_tasks`, `account_updates` and `reconcile_state` first. If only
+   part of the output was approved (for example the new tasks but not the closes), build the
+   file to publish from the backup plus the approved rows.
+6. **Publish straight away, or not at all.** A web edit to a task pulls `account_tasks` from
+   GCS, changes it and pushes it back (`webdb._account_tasks_writeback`), so a local file
+   left unpushed is overwritten by the next edit anyone makes. Push the three files to GCS,
+   check each upload's MD5, and call `/admin/refresh`, as pipeline steps 9 and 9b do. Then
+   check the rows on prod (`account_tasks` by `created_at`), not the file you wrote.
+7. Delete the scratch timeline and the answer cache afterwards: they hold donors' messages.
+
 ---
 
 ### Stage 4b — The AI summaries (`summaries.py`, nightly chain step `summaries`)
