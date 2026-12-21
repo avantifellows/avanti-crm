@@ -1706,7 +1706,7 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
 - **Narrow screens**: key/value grids one column under 900px, tables as cards under 700px.
 - **Left as it was**: Giving keeps `issues.js`. (The account page moved to boxes and the rail in
   PR 8, and `grant_sections.js` was deleted.) The AI concern stays account-wide (undecided). Details
-  and Documents are drawn by their own modules since PR 7 (below); the Tasks box waits for PR 5.
+  and Documents are drawn by their own modules since PR 7 (below), and Tasks by `task_list.js` since PR 5.
 
 ### Details by stage, Documents and the proposed flags (`field_stages.py`, `grant_documents.py`, `flag_decisions.py`, December 2026)
 PR 7 of `docs/PLAN-grant-page-redesign.md`.
