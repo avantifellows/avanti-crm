@@ -14,6 +14,8 @@ with a note, is in [Flags on the grant page](page:grant-flags).
 - **Getting to the account.** Above the grant's name is *← Back | Account: <name> › this grant*,
   and beside the name an **Open account: <name> →** button. Either opens the donor's account page.
   **← Back** goes to wherever you came from.
+- **Edit grant**, beside **Open account**, opens the full grant form with every field (shown to
+  anyone who can edit). **Merge…**, **📁 Drive** and **Archive** follow it.
 - **The line under the name** gives the status (a menu in its stage's colour, and the only place
   the status shows), account, entity, grant code, the money committed (and over which years) and
   the end date. The line below gives the **FR POC**, **Ops POC** and **Board POC**; the Board POC

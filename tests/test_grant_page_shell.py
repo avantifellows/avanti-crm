@@ -173,10 +173,10 @@ function _taskIsOpen(r){var s=String((r&&r.status)||'').toLowerCase();return s!=
 """
 
 
-def _render(payload: dict) -> str:
+def _render(payload: dict, can: bool = True) -> str:
     js = (_DOM + _SRC + _PAGE_STUBS + "".join((MODS / f).read_text() + "\n" for f in
                                               ("issues.js", "grant_details.js", "grant_documents.js", "grant_page.js")) +
-          f"\nPAYLOAD={json.dumps(payload)};renderGrant('GR-EXF');process.stdout.write(JSON.stringify(VIEW));")
+          f"\nCAN={json.dumps(can)};PAYLOAD={json.dumps(payload)};renderGrant('GR-EXF');process.stdout.write(JSON.stringify(VIEW));")
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
@@ -226,6 +226,18 @@ def test_status_is_shown_once_and_board_poc_is_in_the_header():
     head = h[:h.index('class="pg-wrap"')]
     assert 'aria-label="Grant status"' in head and "st-committed" in head
     assert "Board POC" in head and "Test Board" in head and "Asha Example" in head
+
+
+@needs_node
+def test_the_header_has_an_edit_grant_button_for_an_editor():
+    # It was bare "Edit" text between bordered buttons and read as gone (Akshay, 21 Dec 2026).
+    h = _render(_payload())
+    head = h[:h.index('class="pg-wrap"')]
+    assert "data-edit-grant" in head and ">Edit grant</button>" in head
+    btn = head[head.index("data-edit-grant"):]
+    assert btn.index("openForm('Grants','GR-EXF'") < btn.index("</button>")
+    assert head.index("data-edit-grant") < head.index("mergeGrantInto(")
+    assert "data-edit-grant" not in _render(_payload(), can=False), "a read-only user cannot save the form"
 
 
 _HOLD_DOM = r"""

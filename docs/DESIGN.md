@@ -256,8 +256,9 @@ into a `<details>` with their notes. The counts are the server's, equal to Givin
 
 - **Inline edit on the view, not a form.** Both pages edit their fields in place
   (`setInlineField`, whitelisted in `_INLINE_EDIT`; the account's type, giving vehicle and
-  cultivation fields through their own RPCs). The Grants form is create-only; the account's
-  **All fields…** link opens its full form for the name and the rarer fields.
+  cultivation fields through their own RPCs). Each header still has a bordered **Edit account** /
+  **Edit grant** button that opens the full form for the name and the rarer fields (the account's
+  **All fields…** link in Details opens the same form).
 - **A fact lives in one place.** The engagement score is in Details, not repeated in a section.
 
 ### The client-side engine (no refetch on redraw)
