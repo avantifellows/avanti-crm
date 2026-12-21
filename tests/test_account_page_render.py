@@ -43,7 +43,7 @@ function money(v,c){return (c||'')+' '+Math.round(+v||0);}
 function gnum(v){return +v||0;}
 function _who(x){return x||'';}
 function _arch(v){return v==='1';}
-function _canEdit(){return true;}
+function _canEdit(){return !globalThis.READONLY;}
 function _taskIsOpen(t){return t.status!=='done';}
 function _gfBucket(s){return /sent|conversation|concept|final/i.test(s||'')?'pipeline':'';}
 function _yLabel(e,y){return 'FY'+y;}
@@ -65,8 +65,9 @@ def _stubs() -> str:
     return "".join(f"function {n}(){{CALLS.push('{n}');return '[{n}]';}}\n" for n in _STUB_NAMES)
 
 
-def _render(payload: dict, tab: str | None = None) -> dict:
-    js = (_PRELUDE + _stubs() + (MODS / "issues.js").read_text() + "\n" + PAGE +
+def _render(payload: dict, tab: str | None = None, readonly: bool = False) -> dict:
+    js = (_PRELUDE + f"globalThis.READONLY={json.dumps(readonly)};\n" + _stubs() +
+          (MODS / "issues.js").read_text() + "\n" + PAGE +
           f"\nwindow._dP={json.dumps(payload)};window._dTab={json.dumps(tab)};_drawDonor();"
           "process.stdout.write(JSON.stringify({view:VIEW,secs:_SECS,calls:CALLS,jumped:JUMPED}));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
@@ -162,12 +163,23 @@ def test_details_holds_the_old_rail_fields():
 
 
 def test_individual_giving_before_asks_and_empty_sections_dropped():
-    r = _render(IND)
+    r = _render(IND, readonly=True)
     s = r["secs"]
     assert s.index("agiving") < s.index("agrants"), s
     for k in ("apeople", "areporting", "acomms"):
         assert k not in s, k
     assert "Giving vehicle" not in r["view"]
+
+
+def test_individual_people_section_shows_for_an_editor_so_a_contact_can_be_added():
+    # People holds "+ Contact" and "Assign existing". Hidden on an individual with no contacts, it
+    # left an editor no way to add the first contact from the account page.
+    for contacts in ([], IND["contacts"]):
+        r = _render(dict(IND, contacts=contacts))
+        assert "apeople" in r["secs"], contacts
+        people = r["view"][r["view"].index('id="gsec-apeople"'):]
+        assert "_addContactFor(_curAcct)" in people and "_openAssignContact(_curAcct)" in people
+    assert "apeople" not in _render(dict(IND, contacts=[]), readonly=True)["secs"]
 
 
 def test_old_tab_names_jump_to_their_section():
