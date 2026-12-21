@@ -25,8 +25,8 @@ to their folder.
 ## Watch out
 
 - The CRM reflects what's in Drive — if a document's missing here, it's missing (or misfiled)
-  there. Filing it correctly also clears the doc-link items in a grant's
-  [cleanup to-dos](page:view-account-detail).
+  there. Filing it correctly also clears the document flags on the grant and in the account
+  page's [Needs attention](page:view-account-detail).
 
 ## Related
 

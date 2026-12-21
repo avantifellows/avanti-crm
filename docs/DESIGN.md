@@ -228,26 +228,31 @@ renewing in Renewal), not in a bar at the top.
 
 **The account page is one column too (18 Dec 2026)** (`renderDonor` / `_drawDonor`,
 `apps_script/modules/account_page.js`): header (name, stage and engagement chips, a meta line
-with type · funder type · FR POC · location · last contact, and **one summary line of links**,
-*Given · live grants and FY27 available · open ask · next task*, that replaced the five KPI tiles;
-Drive / Merge / Unarchive beside the name) → jump chips → **Issues and tasks** (each issue on one
-line with its grant linked and *Fix on the grant →*, cleanup to-dos as issues, then the task card
-`id="dTasks"`) → **Details** (Status · Ownership · Profile · Cultivation; this was the rail) →
-**People** (the contacts table with the Role dropdown, + Contact and Assign existing, then the
-*Who to talk to* card) → **Asks and grants** (+ Add ask; every row links to its grant and has an
-**Open grant →** button) → **Giving** (Giving page ↗, donations, workplace matches) → Fundraisers ·
-Reporting · Meetings and events · Comms · Notes → **Summary** and **Activity**, collapsed. An
-individual's page puts Giving before Asks and drops People, Reporting and Comms when empty.
+with type · funder type · FR POC · Board POC · location · last contact, and **one summary line of
+links**, *Given · live grants and FY27 available · open ask · next task*, that replaced the five KPI
+tiles; Drive / Merge / Unarchive beside the name) → **Needs attention** (grouped by grant, below) →
+**Tasks** (the task card `id="dTasks"`) → **Details** (Status · Ownership · Profile · Cultivation;
+this was the rail) → **People** (the contacts table with the Role dropdown, + Contact and Assign
+existing, then the *Who to talk to* card) → **Asks and grants** (+ Add ask; a `ui_table.js` table
+whose rows link to their grant, with a Flags column and an **Open grant →** button) → **Giving**
+(Giving page ↗, donations, workplace matches) → Fundraisers · Reporting · Meetings and events ·
+Comms · Notes → **Summary** and **Activity**. An individual's page puts Giving before Asks and drops
+People, Reporting and Comms when empty.
 
-Neither has tabs, so both navigate with `apps_script/modules/grant_sections.js`: each section is
-wrapped in `_gSec(key, title, html, {count, closed, hint})`, a sticky strip of **jump chips**
-(`_gSecStrip`) sits under the header, and clicking a section's title collapses it to a one-line
-bar. The page's sections sit in `<div id="gMain">`, which `_gSecInit()` (called after `setView`)
-watches for title clicks. Collapse state is per person, per section key, in `localStorage`
-(`crm.gsec.<key>`); long read-only sections (line items, projection, AI read, the account's
-Summary and Activity) default to collapsed. The account page's keys start with `a` (`atasks`,
-`anotes`…) so folding Notes on a grant does not fold it on an account. `_gSec` registers a chip
-when it is called, so call the sections in page order.
+Both pages are built from the same parts (grant page redesign PR 4, account page PR 8, Dec 2026):
+every section is an open `box(key, title, html, opts)` (`box.js`; no folding, nothing kept in
+`localStorage`), and `page_rail.js` draws **On this page** beside them (a **Jump to** select under
+1100px). `go(where, id, '#box')` opens a page at a box. `grant_sections.js` (the chip strip and
+folding sections) is gone.
+
+**Needs attention on the account page is grouped by grant** (`account_issues.js`, data from
+`getAccountIssues`). One group per grant with something open, worst first: a header with the
+grant's link, status, total · term and an "N red · N amber" tally, then a `ui_table.js` table of
+its flags, each with a link to the grant **box** that fixes it (`go('grant', gid, '#reporting')`),
+so the reader lands on the red box, not the top of the grant. What belongs to the whole funder (the
+AI concern, an account-level overdue report) is one last group, **Whole account**, whose links jump
+within the page. The foot names the live grants with nothing open and folds the switched-off flags
+into a `<details>` with their notes. The counts are the server's, equal to Giving's.
 
 - **Inline edit on the view, not a form.** Both pages edit their fields in place
   (`setInlineField`, whitelisted in `_INLINE_EDIT`; the account's type, giving vehicle and

@@ -5,14 +5,16 @@ account in a list, from the top search, or from a grant or deposit that links to
 
 Since 18 December 2026 the page is a single column, like the [grant page](page:view-grant-detail).
 What is wrong and what is owed comes first, then the account's details, then everything else.
-There are no tabs and no right-hand column. Each button sits in the section it acts on.
+There are no tabs and no right-hand column. Each button sits in the section it acts on. Since 21
+December every section is an open box, with an **On this page** list beside them, the same as on
+the grant page.
 
 ## The header
 
 - **The name** with its **derived stage chip** (Committed / Pipeline / Cultivation / Lapsed /
   Contact, worked out from the asks, not set by hand) and its engagement score.
-- **One line about the account**: its type, the funder type, the FR POC, the location and the
-  last contact.
+- **One line about the account**: its type, the funder type, the **FR POC** and the **Board POC**,
+  the location and the last contact.
 - **One line of numbers**, each a link to its section: what the funder has **given** (see
   *What counts as given* below), its **live
   grants** and what they have available in FY27, the biggest **open ask** (or **+ Add an ask** if
@@ -20,25 +22,37 @@ There are no tabs and no right-hand column. Each button sits in the section it a
 - **📁 Drive**, **Merge…** (irreversible, so it is quiet) and, on an archived account,
   **Unarchive**.
 
-Under the header, a row of **section links** stays at the top of the screen as you scroll. Click
-one to jump to that section. Click a section's title to fold it to one line, and click the bar to
-open it again. The page remembers what you folded, on this computer. **Expand all** and
-**Collapse all** are at the end of the row.
+**On this page**, a list on the left, holds every box under Money, Delivery and Relationship and
+stays in view as you scroll. Click a name to jump to its box. **Needs attention** and **Tasks**
+carry their counts. On a phone the list is a **Jump to** menu above the boxes.
 
-## Issues and tasks
+## Needs attention
 
-The first section is what needs doing.
+What is wrong on the account, **grouped by grant**: the grant with the most red first. Each group
+starts with the grant's name (click it to open the grant), its status, its total and term, and
+how many of its flags are red and amber. Under it, one line per flag: documents missing, reports
+overdue, a Budget-app problem, a report due soon, a renewal not started, a grant missing detail it
+needs. Each line ends with the box it is fixed in, such as **Documents →** or **Reporting →**:
+click it and the grant opens **at that box**, outlined in red, with the flag listed at its top.
 
-- **Issues**: one line each, red first. They come from the account's grants: documents missing,
-  reports overdue, a Budget-app problem, a report due soon, and a grant missing detail it needs
-  (a code, its dates, a cost centre). Each line names its grant: click the name, or **Fix on the
-  grant →**, to open the grant where it is fixed. A concern read from the donor's email or
-  Discord belongs to the whole account, and says so. These are the same issues the three counts
-  on [Giving](page:view-giving) add up, so the totals agree.
-- **Tasks**: the account's open tasks and follow-ups, with **+ Task**. **✓ Done** clears one
-  and updates the task count in the section link and the *Next* line in the header.
+- **Whole account**, the last group, holds what belongs to the funder rather than to one grant: a
+  concern read from the donor's email or Discord, and an overdue account-level report. Its links
+  jump down this page, to **Summary** or **Reporting**.
+- These are exactly the flags the three counts on [Giving](page:view-giving) add up for the
+  account, so the totals agree. A grant that is not live yet (Cultivation, a concept note,
+  Rejected, Paused) has no flags here, as on Giving.
+- A flag someone switched off on its grant with **Don't flag** or **Not needed** is not counted.
+  The foot of the box says how many, and opens a list of them with the note, who and when. To
+  turn one back on, open its grant: see [Flags on the grant page](page:grant-flags).
+- The foot of the box also says how many live grants have nothing open.
 
-The *N needs* count on [Giving](page:view-giving) opens this page.
+The *N needs* count on [Giving](page:view-giving) opens this page. The box is left out when the
+account has no live grants and nothing open.
+
+## Tasks
+
+The account's open tasks and follow-ups, with **+ Task**. **✓ Done** clears one and updates the
+count in **On this page** and the *Next* line in the header.
 
 ## Details
 
@@ -110,8 +124,9 @@ first and makes it when you confirm. Every change is in the account's history.
 ## Asks and grants
 
 Every grant and target gift on the account, with **+ Add ask** (a grant, or an individual gift
-to AF India or AF USA). Each grant row shows its code, entity and issue counts, its status, term,
-total and what it has available in FY27 (budgeted plus carry forward). **Click the grant's name,
+to AF India or AF USA). Each grant row shows its code and entity, its status, term, total, what it
+has available in FY27 (budgeted plus carry forward), and its **Flags**: a red or teal dot with how
+many are open, which jumps up to Needs attention. **Click the grant's name,
 or Open grant →, to open its [grant page](page:view-grant-detail)**: that is where its stage,
 money, documents and reporting are edited.
 
@@ -151,11 +166,11 @@ with their AF USA and AF India gifts and receipt downloads.
 - **Comms**: the comms plan for this funder and its deliverables (visits, fireside chats, student
   stories), with suggested posts. See [Comms engagement](page:view-comms-engagement).
 - **Notes**: the team's notes. A **pinned note** steers what the KB emphasises.
-- **Summary** (folded): the account's AI summary, **Where things stand**: the relationship, the
+- **Summary**: the account's AI summary, **Where things stand**: the relationship, the
   open items carried from night to night, next moves, dates, sensitivities. Each line cites the
   messages, notes or gifts behind it, and **✓ resolved** on an item beats the AI. Under it, the KB
   summary and **Open KB**. See [AI summaries](page:ai-summaries) and [the KB](page:view-kb).
-- **Activity** (folded): the email and Discord feed the nightly job builds.
+- **Activity**: the email and Discord feed the nightly job builds.
 
 On an individual donor's page, **Giving** comes before **Asks**, and sections that are empty for
 one person (People, Reporting, Comms) are left out.

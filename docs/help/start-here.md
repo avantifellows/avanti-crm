@@ -34,7 +34,8 @@ follows.
 ## A typical first session
 
 1. Open **Accounts**, find a funder you own (filter by owner).
-2. Open it — read the **Overview** (the KB summary + any cleanup to-dos), check **Asks & Giving**.
+2. Open it — read **Needs attention** (what is wrong on its grants) and the **Summary**, check
+   **Asks and grants** and **Giving**.
 3. If you're starting a new chase, click **Mark for outreach** (see
    [how](page:how-mark-outreach)).
 4. [Connect your Google account](page:how-link-email) so your email and meetings flow in.

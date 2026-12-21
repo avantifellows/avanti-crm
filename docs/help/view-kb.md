@@ -26,8 +26,8 @@ also shows on the account's **Overview**; **Open KB →** gives the full page wi
 
 The KB used to be gated behind clean grant records. It isn't any more — **Refresh and chat always
 work.** If a funder's grants are thin, you'll see a non-blocking **🧹 Grant cleanup suggested**
-hint here, and **Cleanup to-dos** on the account [Overview](page:view-account-detail) listing
-what's missing (amount in budget MIS, docs, reporting). Filling those in makes the KB sharper —
+hint here, and **Needs attention** on the [account page](page:view-account-detail) lists what is
+missing on each live grant (documents, reporting, budget). Filling those in makes the KB sharper —
 but it never blocks you.
 
 ## When to use it
@@ -38,5 +38,5 @@ but it never blocks you.
 ## Related
 
 - [The nightly routine](page:nightly-routine) — what builds the KB.
-- [The account page](page:view-account-detail) — where the summary + cleanup to-dos show.
+- [The account page](page:view-account-detail) — where the summary and Needs attention show.
 - [The assistant](page:assistant) — the floating chat that reads this KB.

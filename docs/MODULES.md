@@ -23,15 +23,29 @@ them. This is the map.
   the Asks and grants section) and **`archived_grants`** (archived grants, hidden behind a "Show archived grants"
   toggle so a dead dup / squatted code is findable).
 - **The account page** (`apps_script/modules/account_page.js`, one column since 18 Dec 2026):
-  `renderDonor` fetches `getDonorFull` once, `_drawDonor` draws from the cache. Sections, each a
-  collapsible `_gSec` (`grant_sections.js`) with a jump chip: Issues and tasks (the issues from
-  `_issueBuckets` over `donations.grants` plus `cleanup`, each with its grant; the task card
-  `id="dTasks"`) · Details (the old right rail) · People · Asks and grants (every grant links to
-  its grant page) · Giving · Fundraisers · Reporting · Meetings and events · Comms · Notes ·
-  Summary · Activity. An individual's page puts Giving before Asks. Nothing new is stored: every
-  field saves through the RPC it used before. Old tab names in `window._dTab` jump to their
-  section. Learn: `view-account-detail`. Tests: `tests/test_account_page_render.py` (rendered under
-  node).
+  `renderDonor` fetches `getDonorFull` once, `_drawDonor` draws from the cache. Since PR 8 of the
+  grant page redesign (21 Dec 2026) every section is a `box()` with the `page_rail.js` rail, as on
+  the grant page: Needs attention (`p.issues`, below) · Tasks (the task card `id="dTasks"`) ·
+  Details (the old right rail) · People · Asks and grants (every grant links to its grant page;
+  a Flags column from `_acctGrantFlags`) · Giving · Fundraisers · Reporting · Meetings and events ·
+  Comms · Notes · Summary · Activity. An individual's page puts Giving before Asks. The header
+  carries the Board POC beside the FR POC. Nothing new is stored: every field saves through the RPC
+  it used before. Old tab and section names in `window._dTab` map to box keys (`_A_TAB`).
+  Learn: `view-account-detail`. Tests: `tests/test_account_page_render.py` (rendered under node).
+- **Needs attention, grouped by grant** (`grant_view.getAccountIssues(account_id)`, a read RPC,
+  also returned by `getDonorFull` as `p.issues`; drawn by `account_issues.js`). It runs
+  `flag_engine.evaluate` over the account's unarchived grants with the switch-offs applied
+  (`flag_engine.context()` plus `suppress`), and keeps what `flag_engine.buckets()` keeps: open red
+  and amber flags on committed grants, so its `counts` and `total` equal what Giving's three columns
+  add up for the account (FLAGS.md problem 5: Cultivation, Rejected and Paused grants no longer
+  add "missing on grant" lines; the old `cleanup` list is gone). Each line carries its
+  `page_box` (`grant_view.page_box`), and the page links it with `go('grant', id, '#box')`.
+  Account-wide flags (`flag_engine.is_account_wide`: the AI concern and an account-level overdue
+  report) are listed once, in `account`, not on each grant; whether the concern should also show on
+  a grant it names is undecided. `groups` are sorted by red, then amber, then name; `clear` lists
+  committed grants with nothing open; `switched_off` lists the flags taken out on purpose, with the
+  note, `by_name` and date. Tests: `tests/test_account_issues.py` (counts checked against
+  `getDonations`).
 - **No comma in an account name** (`account_names.py`). Contacts link to accounts through a
   comma-separated list of names, so "A, B" reads as two accounts and the account can never show a
   contact (Sample Consumer, 10 Nov 2026). `saveRecord` (create and rename) and `assignContact` refuse it with
@@ -1547,12 +1561,11 @@ red and amber flags (`compliance.flags`) into **docs** (family `docs`), **overdu
 flag labelled overdue) and **other** (budget, reports due soon, concerns). Info flags are left out.
 A concern and an account-level overdue report ride on every committed grant of the account, so
 they are counted once per account. Readers: the Giving summary line (`_issueCounts`, click a count
-to list it under the line via `_issToggle`), the sheet's three columns (`_shIss`), the
-account Overview card (`_needsFlagsCard(p)`, flags from `p.donations.grants`, which `getDonations`
-decorates, needs from `p.todos`). The grant page left it in PR 4 (Dec 2026): its Needs attention
-box reads `getGrantPage` (below). Needs are `getTodos` items that are open and near-term, concerns left out
-(they are an issue already), the focus lane first. The Overview card is `<details id="dTasks">` so
-`_taskDone` redraws the account page from its cache. No server change.
+to list it under the line via `_issToggle`) and the sheet's three columns (`_shIss`). The grant
+page and the account page left it in PRs 4 and 8 (Dec 2026): their Needs attention boxes read
+`getGrantPage` and `getAccountIssues` (below), which use `flag_engine.buckets()`, the server copy
+of this rule. Needs (`_needItems` / `_needLines`, the grant page's Tasks box) are `getTodos` items
+that are open and near-term, concerns left out (they are an issue already), the focus lane first.
 
 ### The flag engine (`flag_engine.py`, `flag_rules_*.py`, December 2026)
 Every grant flag is one `Rule` in one registry, `flag_engine.registry()`: its code (the ids in
@@ -1645,7 +1658,9 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
 - **The rail** (`page_rail.js`): `_pgShell(boxesHtml)` after the boxes are built, `setView`, then
   `_pgInit()`. Groups top / Money / Delivery / Relationship, red / amber / hollow dots, counts for
   Needs attention and Tasks, a scroll spy, and a **Jump to** `<select>` under 1100px.
-  `go('grant', id, '#box')` leaves the box in `window._goBox`, and `_pgInit` scrolls there.
+  `go('grant', id, '#box')` leaves the box in `window._goBox`, and `_pgInit` scrolls there, then
+  `_pgHold` keeps the box at the top while cards above it finish loading (a `ResizeObserver` on
+  `#gMain`, until the reader scrolls, types or clicks, or 4 seconds pass).
 - **`flag_ui.js`**: `_attentionHtml(p, titles)` (the Needs attention table with **Go ↓**; "+ Task"
   waits for PR 5) and `_flagDialog(boxKey, pre)` / `_flagUndo(id)`, which refuse an empty note before
   calling `dontFlag` / `setNotNeeded` / `setFlagDefault` / `liftSuppression`, show server errors in
@@ -1653,8 +1668,8 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
 - **Header**: the status once, as `statusMenu` (Details lost its Status select; its first group is now
   "Pipeline"); FR POC, Ops POC and Board POC on a key-facts line.
 - **Narrow screens**: key/value grids one column under 900px, tables as cards under 700px.
-- **Left as it was**: the account page keeps `grant_sections.js` (the chip strip) until PR 8; Giving
-  and the account Overview keep `issues.js`. The AI concern stays account-wide (undecided). The boxes'
+- **Left as it was**: Giving keeps `issues.js`. (The account page moved to boxes and the rail in
+  PR 8, and `grant_sections.js` was deleted.) The AI concern stays account-wide (undecided). The boxes'
   contents are unchanged until PRs 5-7.
 
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
