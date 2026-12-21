@@ -242,7 +242,8 @@ def addFlagTask(user, grant_id, code, item="", title="", due=""):
                user, "flag-reopen", t)
         return {"ok": True, "kind": "task", "task_id": t["task_id"], "reopened": True}
     import server
-    owner = server._grant_fr_poc(g) or server._my_initials(user)
+    import task_owner
+    owner = task_owner.resolve(server._grant_fr_poc(g))   # the account's FR POC, else the org default
     if not owner:
         raise UserError("Nobody to own this task: set the account's FR POC first.")
     values = {"title": _s(title)[:300] or r.title or r.code, "account": _s(g.get("account")),

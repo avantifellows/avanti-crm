@@ -99,6 +99,23 @@ def test_plus_task_twice_gives_one_task(crm_full):
     assert len([t for t in webdb.rows("tasks") if t["flag_code"] == "DOC-MOU"]) == 1
 
 
+def test_a_flag_task_on_an_account_with_no_fr_poc_goes_to_the_org_default(crm_full):
+    """The owner comes from task_owner (the house rule): the account's FR POC, else org config
+    default_fr_poc. Never whoever pressed + Task."""
+    import org_config
+    import webdb
+    _seed(webdb)
+    webdb._migrate_team_ids()
+    ids = {t["initials"]: t["team_id"] for t in webdb.rows("team") if t.get("team_id")}
+    webdb.update_fields("accounts", "account_id", "ACC-EXAMPLE", {"fr_poc": ""})
+    with org_config.override(default_fr_poc=ids["RV"]):
+        tid = ft.addFlagTask(USER, "GR-EXF", "DOC-MOU", "mou_link")["task_id"]
+    assert _task(webdb, tid)["assignee"] == ids["RV"], "no FR POC: the org default, not the presser"
+    with org_config.override(default_fr_poc=""):
+        with pytest.raises(UserError, match="set the account's FR POC"):
+            ft.addFlagTask(USER, "GR-EXF", "DOC-BUDGET", "budget_link")
+
+
 def test_reporting_and_concern_flags_open_their_own_task(crm_full):
     import webdb
     _seed(webdb)

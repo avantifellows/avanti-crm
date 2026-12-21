@@ -50,7 +50,8 @@ when, and **Reopen**.
 ## Tasks from flags
 
 Each line in **Needs attention**, and each flag in a red box's banner, has **+ Task**. It makes a
-task for that flag on this grant, owned by the grant's FR POC. There is only ever one open task per
+task for that flag on this grant, owned by the grant's FR POC (or, when the account has none, the team's
+default FR owner). There is only ever one open task per
 flag: press **+ Task** again and you get the same task, and if it was closed it is reopened. Once a
 flag has its task, the link reads **Task ↓** and takes you to it.
 

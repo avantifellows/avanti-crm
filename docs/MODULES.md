@@ -1717,7 +1717,7 @@ from the grant page. Learn page: `docs/help/grant-tasks.md`.
   `close_note`, `closed_by`, `closed_at`.
 - **`addFlagTask(grant_id, code, item, title, due)`**: one open task per grant, flag and item. An open
   one is returned (`existing`), a closed one reopened (`reopened`, logged `flag-reopen`), else a new
-  task is made through `saveRecord` (owner `_grant_fr_poc`, grant stored by name as the Tasks form
+  task is made through `saveRecord` (owner `task_owner.resolve(_grant_fr_poc)`: the account's FR POC, else the org default; grant stored by name as the Tasks form
   does). REP-OVERDUE / REP-OVERDUE-ACCT / REP-SOON return `{kind:'reporting'}` (the reporting row is
   the task); CONCERN returns `{kind:'concern'}` (the account's concern task). Editors only.
 - **`closeTask(task_id, reason, note)`**: reason `cancelled` / `not_needed` (status Cancelled) or
