@@ -37,7 +37,8 @@ totals.
   way** lists gifts that aren't in the bank yet (a cheque not deposited, a bank transfer
   clearing). They are in no total until they land.
 - **Lapsed**: what did not renew. A grant we won that **ended in the last three years with no
-  renewal**, when the donor has nothing else live this year (no grant in any stage, no open ask),
+  renewal**, when the donor has nothing else live this year with AF India or AF USA (no grant in
+  any stage, no open ask),
   shown as **Did not renew**, or **Not renewing** when someone decided so. A donor who **missed a
   year or more** (last gave two or three years ago) is here too, or one marked Not renewing.
   After three years with no gift they drop off the page.

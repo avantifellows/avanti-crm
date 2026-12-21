@@ -20,7 +20,8 @@ THE RULES (the code decides; the page only draws):
       in Y-1 and not yet in Y, unless the account is marked Not renewing.
   Lapsed, viewed year Y
     * a grant we won that ended in one of the three years before Y with no renewal, when its
-      account has nothing live in Y (no grant in any lane of the year, no live ask). The
+      account has nothing live in Y in either entity (no grant in any lane of the year, no live
+      ask). The
       account test matters: renewals made before Dec 2026 are not linked, so a grant can look
       unrenewed while the donor gave again under a new grant.
     * a gift-only donor whose last gift was two or three years before Y (one cycle or more
@@ -103,19 +104,24 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) ->
     renewals = grant_renewals.renewals_by_id(live)
     name2id = {a.get("account_name"): a.get("account_id") for a in accts}
     id2acct = {a.get("account_id"): a for a in accts}
+    # Accounts with something live in the year, in EITHER entity: a grant in any lane of the view,
+    # or an open or won grant that runs into the year. A donor who moved from giving to AF India to
+    # giving through AF USA (or back) has not lapsed.
+    def _start(ent, y):
+        return _dt.date(2000 + y, 1, 1) if ent == "AF USA" else _dt.date(1999 + y, 4, 1)
+    active: set = set()
     for ent, E in out.items():
         y = giving_export.year_of(ent, back)
-        y_start = _dt.date(2000 + y, 1, 1) if ent == "AF USA" else _dt.date(1999 + y, 4, 1)
-        # Accounts with something live in the year: a grant in any lane of the view, or an
-        # open or won grant that runs into the year.
-        active = {r.get("account_id") for r in E.get("grants", [])
-                  if grant_funnel.bucket(r.get("status"), f) or grant_renewals.won(r.get("status"), f)}
+        active |= {r.get("account_id") for r in E.get("grants", [])
+                   if grant_funnel.bucket(r.get("status"), f) or grant_renewals.won(r.get("status"), f)}
         for g in live:
             if (g.get("entity") or "AF India") != ent or not grant_funnel.bucket(g.get("status"), f):
                 continue
             end = _date(g.get("end_date"))
-            if not end or end >= y_start:
+            if not end or end >= _start(ent, y):
                 active.add(g.get("account_id") or name2id.get(g.get("account") or ""))
+    for ent, E in out.items():
+        y = giving_export.year_of(ent, back)
         E["renewals"], E["lapsed"] = [], []
         for g in live:
             if (g.get("entity") or "AF India") != ent or not grant_renewals.won(g.get("status"), f):
@@ -136,10 +142,12 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) ->
             r["w"] = weight(r, back, f)
 
 
-def people_years(out: dict, donations: list, accts: list) -> None:
+def people_years(out: dict, donations: list, accts: list, back: int = 0) -> None:
     """Adds `by_year` ({two-digit year: amount given}) and `no_renewal` to every individual and
     gift-only institution row, so the page can place a donor in Committed (gave in Y), Renewals
-    (gave in Y-1, not yet in Y) or Lapsed (last gave in Y-2 or Y-3)."""
+    (gave in Y-1, not yet in Y) or Lapsed (last gave in Y-2 or Y-3). `elsewhere` = "1" when the
+    donor gave the OTHER entity in its viewed year or the one before: they have not lapsed, they
+    moved (an AF India donor now giving through AF USA, or back)."""
     id2acct = {a.get("account_id"): a for a in accts}
     by: dict = {}
     for d in donations:
@@ -152,16 +160,20 @@ def people_years(out: dict, donations: list, accts: list) -> None:
         yy = str(grant_renewals.year_of(dt, ent))
         b = by.setdefault((ent, aid), {})
         b[yy] = b.get(yy, 0.0) + fx.convert(d.get("amount"), d.get("currency"), cur)
+    recent = {(e, aid) for (e, aid), b in by.items()
+              if any(b.get(str(giving_export.year_of(e, back) - k)) for k in (0, 1))}
     for ent, E in out.items():
         for r in E.get("individuals", []) + E.get("institutions", []):
-            r["by_year"] = by.get((ent, r.get("account_id")), {})
-            r["no_renewal"] = (id2acct.get(r.get("account_id")) or {}).get("no_renewal") or ""
+            aid = r.get("account_id")
+            r["by_year"] = by.get((ent, aid), {})
+            r["no_renewal"] = (id2acct.get(aid) or {}).get("no_renewal") or ""
+            r["elsewhere"] = "1" if any((e, aid) in recent for e in out if e != ent) else ""
 
 
 def attach(out: dict, grants: list, accts: list, donations: list, back: int) -> dict:
     """getPipeline's one call: everything above, in place. Returns `out`."""
     grant_stages(out, grants, accts, back)
-    people_years(out, donations, accts)
+    people_years(out, donations, accts, back)
     return out
 
 

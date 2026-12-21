@@ -54,6 +54,16 @@ def test_lapsed_is_a_won_grant_that_ended_in_the_last_three_years_with_nothing_l
     assert by["G1"]["state"] == "not_renewing"
 
 
+def test_a_donor_now_giving_through_the_other_entity_has_not_lapsed():
+    grants = [_g("L1", "Lima", "Grant Complete / Ended", "2025-03-31"),
+              _g("L2", "Lima", "Signed", "2027-10-31", entity="AF USA", fy26_amount="50")]
+    out = {"AF India": {"currency": "INR", "grants": [], "individuals": [], "institutions": []},
+           "AF USA": {"currency": "USD", "grants": [{"account_id": "ACC-LIMA", "status": "Signed"}],
+                      "individuals": [], "institutions": []}}
+    giving_stages.grant_stages(out, grants, ACCTS, 0, today=TODAY)
+    assert out["AF India"]["lapsed"] == []
+
+
 def test_an_ask_is_weighted_by_its_stage_and_nothing_won_or_ended_is():
     rows = [{"status": "Sent", "budgeted": 100}, {"status": "Signed", "budgeted": 100},
             {"status": "Grant Complete / Ended", "budgeted": 100}, {"status": "In conversation", "budgeted": 100}]
@@ -73,7 +83,17 @@ def test_a_gift_only_donor_carries_giving_by_year_and_the_not_renewing_mark():
     giving_stages.people_years(out, dons, accts)
     p, f = out["AF India"]["individuals"][0], out["AF India"]["institutions"][0]
     assert p["by_year"] == {"26": 10.0, "27": 5.0} and p["no_renewal"] == "1"
-    assert f["by_year"] == {"25": 7.0} and f["no_renewal"] == ""
+    assert f["by_year"] == {"25": 7.0} and f["no_renewal"] == "" and f["elsewhere"] == ""
+
+
+def test_a_donor_giving_the_other_entity_is_marked_elsewhere():
+    out = {"AF India": {"currency": "INR", "grants": [], "individuals": [{"account_id": "ACC-P"}], "institutions": []},
+           "AF USA": {"currency": "USD", "grants": [], "individuals": [{"account_id": "ACC-P"}], "institutions": []}}
+    dons = [{"account_id": "ACC-P", "entity": "AF India", "date": "2024-06-01", "amount": "9", "currency": "INR"},
+            {"account_id": "ACC-P", "entity": "AF USA", "date": "2026-02-01", "amount": "3", "currency": "USD"}]
+    giving_stages.people_years(out, dons, [{"account_id": "ACC-P", "type": "Individual"}])
+    assert out["AF India"]["individuals"][0]["elsewhere"] == "1", "gave AF USA this calendar year"
+    assert out["AF USA"]["individuals"][0]["elsewhere"] == ""
 
 
 def test_not_renewing_on_a_donor_is_an_editors_logged_change(crm_full):

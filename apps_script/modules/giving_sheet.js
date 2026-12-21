@@ -81,14 +81,15 @@ function _shGrantRow(g,lane){
 function _shBy(i,yy){var b=i&&i.by_year;return (b&&+b[String(yy)])||0;}
 // Where a gift-only donor stands in the viewed year yy: 'committed' (gave in yy), 'renewals'
 // (gave the year before, not yet this year), 'lapsed' (last gave two or three years before, or
-// marked Not renewing), '' (none of these: never gave, or longer ago). Without by_year (an older
+// marked Not renewing), '' (none of these: never gave, longer ago, or now giving through the other
+// entity: `elsewhere`). Without by_year (an older
 // server) only Committed is known.
 function _shPersonLane(i,yy){
   if((i.cur_fy||0)>0||_shBy(i,yy)>0)return 'committed';
   if(!i.by_year)return '';
   var last=_shBy(i,yy-1)>0,before=_shBy(i,yy-2)>0||_shBy(i,yy-3)>0;
   if(last)return i.no_renewal==='1'?'lapsed':'renewals';
-  return before?'lapsed':'';}
+  return before&&i.elsewhere!=='1'?'lapsed':'';}
 // The year a lapsed donor last gave in, and how much.
 function _shLastGave(i,yy){for(var k=1;k<=3;k++){var v=_shBy(i,yy-k);if(v)return {yy:yy-k,v:v};}return {yy:0,v:0};}
 // A renewal or lapsed grant from the server (giving_stages._brief) as a row. Its three years are

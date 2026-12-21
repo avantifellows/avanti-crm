@@ -85,6 +85,7 @@ def test_a_gift_only_donor_stands_in_one_stage_a_year():
     assert lane({"26": 5}, no_renewal="1") == "lapsed", "marked Not renewing"
     assert lane({"25": 5}) == "lapsed" and lane({"24": 5}) == "lapsed", "missed one or two years"
     assert lane({"23": 5}) == "", "three years with no gift: off the page"
+    assert lane({"25": 5}, elsewhere="1") == "", "now giving through the other entity"
     assert _run("_shPersonLane({cur_fy:0},27)") == "", "an older server sends no by_year"
 
 

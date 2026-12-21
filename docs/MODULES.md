@@ -1413,8 +1413,10 @@ which adds per entity:
   grant's three years, `days_left` and `soon` (inside `RENEW_WINDOW_DAYS`, which now only sets the
   colour).
 - `lapsed`: won grants that ended in the three years before the viewed year, not started (or
-  marked Not renewing), whose account has nothing live in the year: no grant row of the view in a
-  funnel bucket, no open or won grant running into the year. The account test is there because
+  marked Not renewing), whose account has nothing live in the year in EITHER entity: no grant row
+  of the view in a funnel bucket, no open or won grant running into the year. (A funder that
+  moved from AF India to giving through AF USA has not lapsed.) A gift-only donor carries
+  `elsewhere` = "1" when they gave the other entity this year or last, and is not lapsed either. The account test is there because
   renewals made before Dec 2026 are not linked.
 - `w` on each grant row: Budgeted × stage probability for open asks (pipeline or cultivation
   bucket), 0 otherwise and for past years. Each tile sums its own lane's `w`. The old `weighted`
