@@ -64,7 +64,7 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
   function grp(title,rows){return '<div><div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400 mb-0.5">'+title+'</div>'+rows+'</div>';}
   window._gAllCentres=p.centres||[];window._gCC=g.cost_centre||'';   // the cost-centre picker reads these
   var det='<div class="card ring-soft p-5 mb-4"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-3">Details</div><div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-5">'+
-    grp('Status',selRow('Status','status',GS,g.status,true)+selRow('Likelihood','likelihood',LKL,g.likelihood)+
+    grp('Status',dotChip('Status',statusMenu(g,GS))+selRow('Likelihood','likelihood',LKL,g.likelihood)+
       ((g.status==='Rejected'||g.status==='Deprioritized')?txtRow(g.status==='Deprioritized'?'Reason we passed':'Rejection reason','rejection_reason',g.rejection_reason,g.status==='Deprioritized'?'— why we deprioritised':'— why lost'):'')+
       dateRow('Submission deadline','app_deadline',g.app_deadline)+dateRow('Decision date','decision_date',g.decision_date))+
     grp('Term and people',termRow+dotChip('FR POC',frPoc)+dotChip('Ops POC',_inlineSelKV('grant',id,'ops_poc',g.ops_poc||'',p.ops_team||[]))+selRow('Meeting cadence','comms_cadence',CD,g.comms_cadence))+
@@ -83,20 +83,21 @@ function renderGrant(gid){busy();run('getGrantFull',[gid],function(p){
   // links (modules/issues.js _ISS_WHERE) still land here.
   h+=_gSec('funds','Budget and utilisation',_grantBudgetHtml(p.budget,{g:g,id:id,cur:cur,curY:_curY,yl:_yl,utilised:p.utilised}));
   h+=_gSec('years','Budget by year','<div class="card ring-soft p-5 mb-4"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-3">Approved Grant Budget by Year'+(cur?' <span class="text-zinc-400 normal-case font-normal">· '+esc(cur)+'</span>':'')+'</div>'+
-    '<div class="flex flex-wrap gap-x-6 gap-y-3">'+(fys.length?fys:[{y:_curY,v:0}]).map(function(x){return '<div><div class="text-xs text-zinc-400">'+_yl(x.y)+'</div><div class="num font-medium">'+_inlineText('grant',id,'fy'+x.y+'_amount',x.v||'','set')+'</div></div>';}).join('')+'</div>'+
+    '<div class="flex flex-wrap gap-x-6 gap-y-3">'+(fys.length?fys:[{y:_curY,v:0}]).map(function(x){return '<div><div class="text-xs text-zinc-400">'+_yl(x.y)+'</div><div class="num font-medium">'+_inlineText('grant',id,'fy'+x.y+'_amount',x.v||'','set','',cur)+'</div></div>';}).join('')+'</div>'+
     '<details class="mt-3"><summary class="cursor-pointer text-xs text-teal-700">Edit all years…</summary>'+
     // Budget AND carry per year, so next year's carry can be entered before that year is the
     // current one — the carry columns run to FY32, same horizon as the amounts.
     '<div class="overflow-x-auto scroll-thin mt-3"><table class="modern" style="margin:0"><thead><tr><th></th>'+fysAll.map(function(y){return '<th class="text-right">'+_yl(y)+'</th>';}).join('')+'</tr></thead><tbody>'+
-      '<tr><td class="text-zinc-500">Budgeted</td>'+fysAll.map(function(y){return '<td class="text-right num">'+_inlineText('grant',id,'fy'+y+'_amount',gnum(g['fy'+y+'_amount'])||'','set')+'</td>';}).join('')+'</tr>'+
-      '<tr><td class="text-zinc-500">Carry forward</td>'+fysAll.map(function(y){return '<td class="text-right num">'+(y>=26?_inlineText('grant',id,'fy'+y+'_carry',gnum(g['fy'+y+'_carry'])||'','set'):'<span class="text-zinc-300">—</span>')+'</td>';}).join('')+'</tr>'+
+      '<tr><td class="text-zinc-500">Budgeted</td>'+fysAll.map(function(y){return '<td class="text-right num">'+_inlineText('grant',id,'fy'+y+'_amount',gnum(g['fy'+y+'_amount'])||'','set','',cur)+'</td>';}).join('')+'</tr>'+
+      '<tr><td class="text-zinc-500">Carry forward</td>'+fysAll.map(function(y){return '<td class="text-right num">'+(y>=26?_inlineText('grant',id,'fy'+y+'_carry',gnum(g['fy'+y+'_carry'])||'','set','',cur):'<span class="text-zinc-300">—</span>')+'</td>';}).join('')+'</tr>'+
       '</tbody></table></div></details></div>');
   h+=_gSec('disb','Disbursement schedule',_gDisbSlot(id,cur));   // payouts the funder agreed to (modules/grant_disbursements.js)
   // Documents (inline urls)
-  function docRow(label,field){var v=g[field]||'';return '<div class="flex items-center justify-between gap-3 py-1.5 border-b border-zinc-50 last:border-0"><span class="text-sm text-zinc-600 whitespace-nowrap">'+label+(v?' <a href="'+esc(v)+'" target="_blank" class="text-teal-600">↗</a>':'')+'</span><span class="text-sm text-right truncate" style="max-width:60%">'+_inlineText('grant',id,field,v,'— add link')+'</span></div>';}
-  var _docF=['proposal_link','budget_link','mou_link','reports_link','kpi_link','folder_link'];
+  // Documents: one row each (ui_table.js), the name and its ↗ on the left, the link to edit on the right.
+  var _docs=[['Proposal','proposal_link'],['Budget','budget_link'],['MoU / grant letter','mou_link'],['Reports','reports_link'],['KPIs','kpi_link'],['Drive folder','folder_link']],_docF=_docs.map(function(d){return d[1];});
   h+=_gSec('docs','Documents','<div class="card ring-soft p-5 mb-4"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">Documents</div>'+
-    docRow('Proposal','proposal_link')+docRow('Budget','budget_link')+docRow('MoU / grant letter','mou_link')+docRow('Reports','reports_link')+docRow('KPIs','kpi_link')+docRow('Drive folder','folder_link')+'</div>',
+    table([{label:'Document',kind:'lead',cls:'whitespace-nowrap',cell:function(d){var v=g[d[1]]||'';return esc(d[0])+(v?' <a href="'+esc(v)+'" target="_blank" class="text-teal-600">↗</a>':'');}},
+      {label:'Link',cls:'text-right',cell:function(d){return '<span class="inline-block truncate align-bottom" style="max-width:32rem">'+_inlineText('grant',id,d[1],g[d[1]]||'','— add link')+'</span>';}}],_docs)+'</div>',
     {count:_docF.filter(function(f){return g[f];}).length+'/'+_docF.length});
   h+=_gSec('reporting','Reporting',_reportingCard('grant',id,p.reporting||[],g.reporting_frequency||''),{count:(p.reporting||[]).length||''});
   h+=_gSec('meetings','Meetings',_meetingsCard(id,p.meetings||[],{ops_poc:g.ops_poc||'',fr_poc:p.fr_poc||'',grant_name:g.grant_name||'',account_name:g.account||''}),{count:(p.meetings||[]).length||''});

@@ -24,13 +24,13 @@ function _grantBudgetHtml(b,o){
   var bud=gnum(g['fy'+y+'_amount']),cf=gnum(g['fy'+y+'_carry']),funds=bud+cf;
   var head='<div class="flex flex-wrap items-baseline justify-between gap-2 mb-3"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Budget and utilisation · '+esc(o.yl(y))+(o.cur?' <span class="text-zinc-400 normal-case font-normal">· '+esc(o.cur)+'</span>':'')+'</div>';
   var lbl='class="py-1 pr-4 text-zinc-500"',num='class="py-1 text-right num"';
-  var rows='<tr><td '+lbl+'>Budget</td><td '+num+'>'+_inlineText('grant',id,'fy'+y+'_amount',bud||'','set')+'</td></tr>'+
-    '<tr><td '+lbl+' title="Unspent money this grant brought into the year. It belongs on the grant still spending the money, never on a newer grant that replaced it.">Carry forward</td><td '+num+'>'+_inlineText('grant',id,'fy'+y+'_carry',cf||'','set')+'</td></tr>'+
+  var rows='<tr><td '+lbl+'>Budget</td><td '+num+'>'+_inlineText('grant',id,'fy'+y+'_amount',bud||'','set','',o.cur)+'</td></tr>'+
+    '<tr><td '+lbl+' title="Unspent money this grant brought into the year. It belongs on the grant still spending the money, never on a newer grant that replaced it.">Carry forward</td><td '+num+'>'+_inlineText('grant',id,'fy'+y+'_carry',cf||'','set','',o.cur)+'</td></tr>'+
     '<tr class="border-t border-zinc-200"><td class="py-1 pr-4 font-semibold">Funds available</td><td class="py-1 text-right num font-semibold">'+esc(money(funds,o.cur))+'</td></tr>';
   if(!b.found){
     // Not in the pull: the hand-entered figure, as before (grant_mou_utilised.py owns its % rule).
     return '<div class="card ring-soft p-5 mb-4">'+head+'</div><table class="w-full text-sm" style="max-width:26rem"><tbody>'+rows+
-      '<tr class="border-t border-zinc-200"><td '+lbl+' title="How much of the grant has been spent, as of the date beside it. Entered by hand: this grant is not in the daily Budget app pull.">Utilised</td><td '+num+'>'+_inlineText('grant',id,'utilised_amount',gnum(g.utilised_amount)||'','set')+'</td></tr>'+
+      '<tr class="border-t border-zinc-200"><td '+lbl+' title="How much of the grant has been spent, as of the date beside it. Entered by hand: this grant is not in the daily Budget app pull.">Utilised</td><td '+num+'>'+_inlineText('grant',id,'utilised_amount',gnum(g.utilised_amount)||'','set','',o.cur)+'</td></tr>'+
       '<tr><td '+lbl+'>as of</td><td class="py-1 text-right">'+_inlineDate('grant',id,'utilised_as_of',g.utilised_as_of)+'</td></tr>'+
       '<tr><td></td><td class="py-1 text-right text-xs text-zinc-500" id="gUtilPct">'+_gUtilPct(o.utilised,g.entity)+'</td></tr>'+
       '</tbody></table><div class="text-xs text-zinc-400 mt-2">'+(g.grant_code?'Not in the daily Budget app pull, so actuals are entered by hand.':'No grant code, so the Budget app\u2019s actuals cannot be matched to this grant.')+'</div></div>';
@@ -52,10 +52,15 @@ function _grantBudgetHtml(b,o){
   // Donor line items: the line budget is the Budget app's (the donor's), not editable here.
   var lines=(b.lines||[]).filter(function(l){return l.funds||l.actuals||l.projection;});
   if(lines.length){
-    h+='<div class="mt-5 text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Line items</div><div class="overflow-x-auto scroll-thin"><table class="modern" style="margin:0"><thead><tr><th>Line item</th><th class="text-right">Budget</th><th class="text-right">Actuals</th><th class="text-right">% utilised</th><th class="text-right">Year-end</th><th class="text-right">% of budget</th></tr></thead><tbody>'+
-      lines.map(function(l){var e=l.actuals+l.projection,ep=_gbPct(e,l.funds),over=_gbOver(e,l.funds);
-        return '<tr><td>'+esc(l.line||'(grant level)')+'</td><td class="text-right num">'+esc(money(l.funds,'INR'))+'</td><td class="text-right num">'+esc(money(l.actuals,'INR'))+'</td><td class="text-right">'+_gbPctCell(_gbPct(l.actuals,l.funds))+'</td><td class="text-right num'+(over?' text-red-700 font-semibold':'')+'">'+esc(money(e,'INR'))+'</td><td class="text-right">'+_gbPctCell(ep,over)+'</td></tr>';}).join('')+
-      '</tbody></table></div>';
+    // One unit for the whole table (pageUnit), so a ₹1.2Cr line does not sit over a ₹45.0L one. ui_table.js stacks it on a phone.
+    var u={unit:pageUnit(lines.map(function(l){return Math.max(l.funds,l.actuals+l.projection);}))},M=function(v){return esc(fmtMoney(v,'INR',u));};
+    h+='<div class="mt-5 text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Line items</div>'+table([
+      {label:'Line item',kind:'lead',cell:function(l){return esc(l.line||'(grant level)');}},
+      {label:'Budget',kind:'num',cell:function(l){return M(l.funds);}},
+      {label:'Actuals',kind:'num',cell:function(l){return M(l.actuals);}},
+      {label:'% utilised',kind:'num',cell:function(l){return _gbPctCell(_gbPct(l.actuals,l.funds));}},
+      {label:'Year-end',kind:'num',cell:function(l){var e=l.actuals+l.projection;return _gbOver(e,l.funds)?'<span class="text-red-700 font-semibold">'+M(e)+'</span>':M(e);}},
+      {label:'% of budget',kind:'num',cell:function(l){var e=l.actuals+l.projection;return _gbPctCell(_gbPct(e,l.funds),_gbOver(e,l.funds));}}],lines);
   }
   h+=_gbCheckHtml(b.check,id,g);
   var heads=b.heads||[];

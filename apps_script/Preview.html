@@ -43,6 +43,10 @@
   .pillerr{background:#fef2f2;color:#b91c1c;}   /* rose */
   .pillmut{background:#f4f4f5;color:#52525b;}   /* zinc */
   .pillbrand{background:#ccfbf1;color:#0f766e;} /* teal */
+  /* One colour per grant stage (modules/status_ui.js). Paused shares amber with the flags: unconfirmed, change it here. */
+  :root{--st-cultivation:#52525b;--st-pipeline:#1d4ed8;--st-committed:#047857;--st-ended:#6d28d9;--st-rejected:#b91c1c;--st-paused:#b45309;}
+  .st-cultivation{--st:var(--st-cultivation)} .st-pipeline{--st:var(--st-pipeline)} .st-committed{--st:var(--st-committed)} .st-ended{--st:var(--st-ended)} .st-rejected{--st:var(--st-rejected)} .st-paused{--st:var(--st-paused)}
+  .st{color:var(--st);background:color-mix(in srgb,var(--st) 11%,#fff);} select.st-menu{border:1px solid color-mix(in srgb,var(--st,#a1a1aa) 30%,#fff)!important;max-width:16rem;}
   .nav-active{background:#f0fdfa;color:#0f766e;border-left-color:#0f766e;}
   .nav-active svg{color:#0f766e;}
   body{background:#fafaf7;color:#141413;}
@@ -165,6 +169,16 @@
     /* the action cell (last) drops to its own full-width row, right-aligned */
     table.modern td:last-child{margin-left:auto;text-align:right;}
     table.modern td.text-right:last-child{flex-basis:100%;}
+  }
+  /* ui_table.js tables under 700px: one card per row, the title (.lead) and status (.mark) on top, then one
+     "label · value" line per cell, the actions (.acts) last. No sideways scroll: the card is the screen's width. */
+  @media (max-width: 700px){
+    table.uit,table.uit tbody{display:block;width:100%;min-width:0;} table.uit thead{display:none;}
+    table.uit tr{display:flex;flex-direction:column;align-items:stretch;padding:.5rem .7rem;} table.uit td.lead{order:-2} table.uit td.mark{order:-1} table.uit td.acts{order:9} table.uit td{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;width:100%;margin:0;padding:.2rem 0;text-align:right;}
+    table.uit td[data-label]::before{display:inline;margin:0;font-size:.72rem;text-align:left;flex-shrink:0;}
+    table.uit td.lead,table.uit td.acts{display:block;text-align:left;} table.uit td.lead::before,table.uit td.acts::before,table.uit td.mark::before{content:none;}
+    table.uit td.lead{font-weight:600;font-size:.95rem;} table.uit td.mark{justify-content:flex-start;} table.uit td.acts{text-align:right;border-top:1px solid #f4f4f5;margin-top:.25rem;padding-top:.4rem;}
+    table.uit td input:not([type=date]),table.uit td select{max-width:60%;} .uit-wrap{overflow-x:visible!important;}
   }
   /* combo fields (institution/partner/location) are type-ahead "search or create"
      inputs — hide the native datalist dropdown arrow so they read as clean text
@@ -435,12 +449,12 @@ function _inlineSave(kind,id,field,val,el){
 }
 // Inline free-text edit (date-style): the value sits in a transparent-bordered box that
 // shows a border on hover and turns into an input on click — no ✎ pencil.
-function _inlineText(kind,id,field,val,ph,dlId){
-  if(!id||!_canEdit())return val?esc(val):'<span class="text-zinc-400">'+esc(ph||'—')+'</span>';
-  return '<span'+_cellAttr(kind,id,field)+' tabindex="0" class="_itv ed inline-block rounded px-1.5 py-0.5 border border-transparent hover:border-zinc-200 cursor-text" title="Click to edit" onclick="event.stopPropagation();_inlineTextEdit(this,\''+kind+'\',\''+esc(id)+'\',\''+field+'\',\''+(dlId||'')+'\')">'+(val?esc(val):'<span class="text-zinc-400">'+esc(ph||'—')+'</span>')+'</span>';
+function _inlineText(kind,id,field,val,ph,dlId,cur){var mon=cur!==undefined,shown=val&&mon?fmtMoney(gnum(val),cur):val;   // cur given = a money field: shown by the number rule, edited raw (data-raw)
+  if(!id||!_canEdit())return shown?esc(shown):'<span class="text-zinc-400">'+esc(ph||'—')+'</span>';
+  return '<span'+_cellAttr(kind,id,field)+(mon?' data-raw="'+aesc(val==null?'':String(val))+'" data-money="'+aesc(cur||'')+'"':'')+' tabindex="0" class="_itv ed inline-block rounded px-1.5 py-0.5 border border-transparent hover:border-zinc-200 cursor-text" title="Click to edit" onclick="event.stopPropagation();_inlineTextEdit(this,\''+kind+'\',\''+esc(id)+'\',\''+field+'\',\''+(dlId||'')+'\')">'+(shown?esc(shown):'<span class="text-zinc-400">'+esc(ph||'—')+'</span>')+'</span>';
 }
 function _inlineTextEdit(span,kind,id,field,dlId){
-  var cur=span.textContent.trim();if(cur==='—')cur='';
+  var mon=span.hasAttribute('data-money'),cur=mon?span.getAttribute('data-raw'):span.textContent.trim();if(cur==='—')cur='';
   var inp=document.createElement('input');inp.value=cur;inp.className='px-1.5 py-0.5 rounded border border-teal-300';
   inp.style.font='inherit';inp.style.maxWidth='100%';   // inherit size so the h1 name etc. stay large
   if(dlId)inp.setAttribute('list',dlId);
@@ -449,7 +463,7 @@ function _inlineTextEdit(span,kind,id,field,dlId){
   var done=false;
   inp.onblur=function(){if(done)return;done=true;var nv=inp.value;
     run('setInlineField',[kind,id,field,nv],function(res){if(!res||!res.ok)_toast('Save failed',true);else{_lvPatchCache(kind,id,field,nv);_toast(field+' updated');}});
-    span.innerHTML=nv?esc(nv):'<span class="text-zinc-400">—</span>';inp.replaceWith(span);};
+    if(mon)span.setAttribute('data-raw',nv);span.innerHTML=nv?esc(mon?fmtMoney(gnum(nv),span.getAttribute('data-money')):nv):'<span class="text-zinc-400">—</span>';inp.replaceWith(span);};
   span.replaceWith(inp);inp.focus();inp.select();
 }
 // Inline structured-location cell: shows the resolved place, click to search + repick, saves the
@@ -683,38 +697,13 @@ function gnum(v){return +(String(v==null?'':v).replace(/[^0-9.\-]/g,''))||0;}
 // mixes ₹ and $ rows sorts by real value, not by digit magnitude (₹60L must sink below $280,500).
 // A fixed FX is fine: only the ordering matters, not the exact number. Blank/0 → 0 (sinks).
 function _sortAmt(v,cur){var n=+v||0;return String(cur||'').toUpperCase()==='USD'?n:n/83;}
-function money(n,cur){n=+n||0;if(!n)return '—';if(n<0)return '−'+money(-n,cur);  // −$1.5K, not $-1.5K
-  // Keep one decimal for sub-10K K-amounts so $1,326 shows as $1.3K not $1K.
-  if(cur==='USD'){
-    if(Math.abs(n)>=1e6)return '$'+(n/1e6).toFixed(2)+'M';
-    if(Math.abs(n)>=1e4)return '$'+(n/1e3).toFixed(0)+'K';
-    if(Math.abs(n)>=1e3)return '$'+(n/1e3).toFixed(1)+'K';
-    return '$'+Math.round(n);
-  }
-  if(cur==='INR'){
-    if(Math.abs(n)>=1e7)return '₹'+(n/1e7).toFixed(2)+'Cr';
-    if(Math.abs(n)>=1e5)return '₹'+(n/1e5).toFixed(1)+'L';
-    if(Math.abs(n)>=1e4)return '₹'+(n/1e3).toFixed(0)+'K';
-    if(Math.abs(n)>=1e3)return '₹'+(n/1e3).toFixed(1)+'K';
-    return '₹'+Math.round(n);
-  }
-  return (cur||'')+' '+Math.round(n).toLocaleString();
-}
+function money(n,cur,o){return fmtMoney(n,cur,o);}   // the one number rule: modules/fmt.js (₹4.27Cr · ₹42.7L · ₹45,000 · $1.3K)
 // Provenance chip for AI-written content, so a reader knows a person stands behind the unbadged
 // prose but a robot wrote the badged prose. Tooltip names what/when. Use it wherever generated text
 // is shown as if a human wrote it (Summary card, Next-action tile, …); OMIT it once a human edits the
 // field (the badge is provenance, not decoration).
 function aiBadge(tip){return '<span class="pillmut" style="font-size:9px;padding:1px 5px;border-radius:9px;margin-left:5px;vertical-align:middle;letter-spacing:.03em;font-weight:600" title="'+aesc(tip||'Written by AI — a person can edit it to override')+'">AI</span>';}
-function statusPill(s,gtype){var c='pillmut';
-  s=String(s||'');var k=s.toLowerCase();
-  // Award grants show award-flavoured labels for the same canonical statuses.
-  if(String(gtype||'').toLowerCase()==='award'){var AW={'sent':'Submitted','final stages of approval':'Shortlisted','approved':'Awarded','signed':'Awarded','rejected':'Not selected'};if(AW[k])s=AW[k];}
-  if(k==='active'||k==='signed'||k==='approved'||k==='awarded')c='pillok';            // committed
-  else if(_gfBucket(k)==='pipeline'||k==='warm'||k==='followup')c='pillbrand';  // pipeline (in-progress = teal, NOT amber — amber is reserved for "a human needs to act", e.g. the ⚠ needs-attention count)
-  else if(k==='dormant'||k==='cold'||k==='rejected'||k==='declined'||k==='not selected')c='pillerr';
-  else if(k==='individual'||k==='institution'||k==='workplace-match')c='pillbrand';
-  return '<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium '+c+'"><span class="w-1.5 h-1.5 rounded-full bg-current opacity-70"></span>'+esc(s||'—')+'</span>';
-}
+// statusPill, statusMenu and the six stage colours: modules/status_ui.js.
 function dotChip(label,value,subtle){return '<div class="flex items-center justify-between gap-3 py-1.5 text-sm"><span class="'+(subtle?'text-zinc-500':'text-zinc-600')+'">'+esc(label)+'</span><span class="num font-medium text-zinc-900 text-right">'+value+'</span></div>';}
 // Default landing probability per ask stage — drives the per-grant Prob % in the Asks tab and the
 // weighted forecast. The server's effective map (grant_funnel, incl. Lists-admin overrides) rides
@@ -2276,7 +2265,7 @@ function _lvCellText(html){
   var inner=String(html||'').replace(/^\s*<td[^>]*>/i,'').replace(/<\/td>\s*$/i,'');
   var d=document.createElement('div'); d.innerHTML=inner;
   var sel=d.querySelector('select'); if(sel) return (sel.value||'').trim();
-  var itv=d.querySelector('._itv'); if(itv) return (itv.textContent||'').replace(/\s+/g,' ').trim();
+  var itv=d.querySelector('._itv'); if(itv) return itv.hasAttribute('data-raw')?itv.getAttribute('data-raw'):(itv.textContent||'').replace(/\s+/g,' ').trim();   // a money cell exports its raw amount
   var inp=d.querySelector('input[type=text],textarea'); if(inp) return (inp.value||'').trim();
   return (d.textContent||'').replace(/✎/g,'').replace(/⚠\s*\d*/g,'').replace(/\s+/g,' ').trim();
 }

@@ -53,9 +53,11 @@ UNDER = "Under-allocated"          # under: part of the grant has no Budget-app 
 
 
 def inr(v: float) -> str:
-    """₹ amount in the short form the Giving page uses (₹1.13 Cr / ₹6.4L / ₹66,000)."""
+    """₹ amount by the CRM's one number rule (formatting.fmt_money: ₹1.13Cr / ₹6.4L / ₹66,000),
+    on the absolute value: a flag says "₹6.6L over", never "−₹6.6L"."""
+    import formatting
     v = abs(v or 0.0)
-    return f"₹{v / 1e7:.2f} Cr" if v >= 1e7 else f"₹{v / 1e5:.1f}L" if v >= 1e5 else f"₹{v:,.0f}"
+    return formatting.fmt_money(v, "INR") if v else "₹0"
 
 
 def committed_by_code(alloc_rows) -> dict[str, float]:

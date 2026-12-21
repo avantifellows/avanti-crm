@@ -1,0 +1,60 @@
+"""The one number rule, as one table of cases: (amount, currency, options, expected).
+
+tests/test_fmt_rule.py runs every case against formatting.fmt_money (Python) and, handed over as
+JSON, against fmtMoney in apps_script/modules/fmt.js (under node). Change the rule here, then make
+both pass. A .py module, not a .json file: scripts/pii_scan.py keeps data files out of the repo."""
+
+MONEY = [
+    (42706750, "INR", {}, "₹4.27Cr"),
+    (123456789, "INR", {}, "₹12.35Cr"),
+    (1000000000, "INR", {}, "₹100.00Cr"),
+    (10000000, "INR", {}, "₹1.00Cr"),
+    (9997000, "INR", {}, "₹1.00Cr"),
+    (9940000, "INR", {}, "₹99.4L"),
+    (4270675, "INR", {}, "₹42.7L"),
+    (4500000, "INR", {}, "₹45.0L"),
+    ("4500000", "INR", {}, "₹45.0L"),
+    (125000, "INR", {}, "₹1.3L"),
+    (100000, "INR", {}, "₹1.0L"),
+    (99999, "INR", {}, "₹99,999"),
+    (45000, "INR", {}, "₹45,000"),
+    (12345, "INR", {}, "₹12,345"),
+    (950, "INR", {}, "₹950"),
+    (0.6, "INR", {}, "₹1"),
+    (-450000, "INR", {}, "−₹4.5L"),
+    (-45000, "INR", {}, "−₹45,000"),
+    (42706750, "INR", {"approx": True}, "≈₹4.3Cr"),
+    (4270675, "INR", {"approx": True}, "≈₹42.7L"),
+    (45000, "INR", {"approx": True}, "≈₹45,000"),
+    (-42706750, "INR", {"approx": True}, "≈−₹4.3Cr"),
+    (4500000, "INR", {"unit": "Cr"}, "₹0.45Cr"),
+    (42706750, "INR", {"unit": "Cr"}, "₹4.27Cr"),
+    (45000, "INR", {"unit": "Cr"}, "₹45,000"),
+    (15000000, "INR", {"unit": "L"}, "₹150.0L"),
+    (4500000, "INR", {"unit": "L"}, "₹45.0L"),
+    (45000, "INR", {"unit": "L"}, "₹45,000"),
+    (0, "INR", {}, "—"),
+    (None, "INR", {}, "—"),
+    ("", "INR", {}, "—"),
+    ("abc", "INR", {}, "—"),
+    (1250000, "USD", {}, "$1.25M"),
+    (1250000, "USD", {"approx": True}, "≈$1.3M"),
+    (280500, "USD", {}, "$281K"),
+    (10000, "USD", {}, "$10K"),
+    (9999, "USD", {}, "$10.0K"),
+    (1326, "USD", {}, "$1.3K"),
+    (1250, "USD", {}, "$1.3K"),
+    (950, "USD", {}, "$950"),
+    (-1500, "USD", {}, "−$1.5K"),
+    (1500, "usd", {}, "$1.5K"),
+    (45000, "inr", {}, "₹45,000"),
+    (1234.4, "", {}, " 1,234"),
+    (5000, "EUR", {}, "EUR 5,000"),
+]
+
+PAGE_UNIT = [
+    ([42706750, 4500000, 45000], "Cr"),
+    ([-12000000, 50000], "Cr"),
+    ([9999999, 45000], "L"),
+    ([], "L"),
+]

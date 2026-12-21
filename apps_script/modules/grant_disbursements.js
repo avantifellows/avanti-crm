@@ -49,26 +49,25 @@ function _gdDraw(gid,s){
     h+='<div class="text-xs '+(gap&&rows.length?'text-amber-700':'text-zinc-500')+'" title="Scheduled payouts against the grant\u2019s budgeted amounts over its term">Scheduled '+esc(money(sch,cur))+(com?' of '+esc(money(com,cur))+' committed':'')+'</div>';
   }
   h+='</div>';
-  h+='<div class="overflow-x-auto scroll-thin"><table class="w-full text-sm"><thead><tr class="text-left text-xs text-zinc-400">'+
-    '<th class="py-1 pr-2 font-normal">Due</th><th class="py-1 pr-2 font-normal text-right">Amount</th><th class="py-1 pr-2 font-normal">Condition / note</th>'+
-    '<th class="py-1 pr-2 font-normal">Status</th><th class="py-1 pr-2 font-normal">Received on</th>'+(can?'<th></th>':'')+'</tr></thead><tbody>';
-  if(!rows.length)h+='<tr><td colspan="6" class="py-2 text-zinc-400">No payouts scheduled yet.'+(can?' Add each one from the agreement below.':'')+'</td></tr>';
-  rows.forEach(function(r){
-    var who=r.updated_by?(_who(String(r.updated_by).split('@')[0])||r.updated_by)+(r.updated_at?' · '+String(r.updated_at).slice(0,10):''):'';
-    h+='<tr class="border-t border-zinc-100 align-top" title="'+aesc((r.source?'Source: '+r.source+'\n':'')+(who?'Last change: '+who:''))+'">'+
-      '<td class="py-1 pr-2 whitespace-nowrap num">'+cell(r,'due_date','date','no date')+'</td>'+
-      '<td class="py-1 pr-2 text-right num">'+cell(r,'amount','text','amount','text-right w-28')+'</td>'+
-      '<td class="py-1 pr-2 w-full">'+cell(r,'note','text','—','w-full')+'</td>'+
-      '<td class="py-1 pr-2">'+pill(r.status)+'</td>'+
-      '<td class="py-1 pr-2 whitespace-nowrap num">'+cell(r,'received_on','date','—')+'</td>'+
-      (can?'<td class="py-1 text-right"><button onclick="_gdRemove(\''+esc(gid)+'\',\''+esc(r.disb_id)+'\')" class="text-zinc-400 hover:text-rose-600 px-1" title="Remove this payout">×</button></td>':'')+'</tr>';
-  });
-  if(can)h+='<tr class="border-t border-zinc-200 align-top" id="gdAdd">'+
-    '<td class="py-1.5 pr-2"><input type="date" data-f="due_date" class="'+inp+' border-zinc-200 num" onkeydown="if(event.key===\'Enter\')_gdAdd(\''+esc(gid)+'\')"></td>'+
-    '<td class="py-1.5 pr-2 text-right"><input type="text" data-f="amount" placeholder="amount" class="'+inp+' border-zinc-200 text-right w-28 num" onkeydown="if(event.key===\'Enter\')_gdAdd(\''+esc(gid)+'\')"></td>'+
-    '<td class="py-1.5 pr-2"><input type="text" data-f="note" placeholder="condition, e.g. on signing" class="'+inp+' border-zinc-200 w-full" onkeydown="if(event.key===\'Enter\')_gdAdd(\''+esc(gid)+'\')"></td>'+
-    '<td class="py-1.5 pr-2" colspan="3"><button onclick="_gdAdd(\''+esc(gid)+'\')" class="px-3 py-1 rounded-lg border border-teal-600 text-teal-700 text-sm hover:bg-teal-50 whitespace-nowrap">Add payout</button></td></tr>';
-  h+='</tbody></table></div>';
+  // ui_table.js: on a phone each payout is a card, due date and status on top.
+  var C={due:{label:'Due',kind:'lead',cls:'whitespace-nowrap'},amt:{label:'Amount',kind:'num'},note:{label:'Condition / note',cls:'w-full'},
+    st:{label:'Status',kind:'mark'},rec:{label:'Received on',cls:'whitespace-nowrap num'},x:{kind:'acts'}};
+  var cols=[C.due,C.amt,C.note,C.st,C.rec].concat(can?[C.x]:[]);
+  C.due.cell=function(r){return cell(r,'due_date','date','no date');};
+  C.amt.cell=function(r){return cell(r,'amount','text','amount','text-right w-28');};
+  C.note.cell=function(r){return cell(r,'note','text','—','w-full');};
+  C.st.cell=function(r){return pill(r.status);};
+  C.rec.cell=function(r){return cell(r,'received_on','date','—');};
+  C.x.cell=function(r){return '<button onclick="_gdRemove(\''+esc(gid)+'\',\''+esc(r.disb_id)+'\')" class="text-zinc-400 hover:text-rose-600 px-1" title="Remove this payout">×</button>';};
+  var enter=' onkeydown="if(event.key===\'Enter\')_gdAdd(\''+esc(gid)+'\')"';
+  var foot=can?'<tr class="align-top" id="gdAdd">'+
+    uiTd(C.due,'<input type="date" data-f="due_date" class="'+inp+' border-zinc-200 num"'+enter+'>')+
+    uiTd(C.amt,'<input type="text" data-f="amount" placeholder="amount" class="'+inp+' border-zinc-200 text-right w-28 num"'+enter+'>')+
+    uiTd(C.note,'<input type="text" data-f="note" placeholder="condition, e.g. on signing" class="'+inp+' border-zinc-200 w-full"'+enter+'>')+
+    uiTd({kind:'acts'},'<button onclick="_gdAdd(\''+esc(gid)+'\')" class="px-3 py-1 rounded-lg border border-teal-600 text-teal-700 text-sm hover:bg-teal-50 whitespace-nowrap">Add payout</button>',' colspan="3"')+'</tr>':'';
+  h+=table(cols,rows,{id:'gdTbl',foot:foot,empty:'No payouts scheduled yet.'+(can?' Add each one from the agreement below.':''),
+    rowAttr:function(r){var who=r.updated_by?(_who(String(r.updated_by).split('@')[0])||r.updated_by)+(r.updated_at?' · '+String(r.updated_at).slice(0,10):''):'';
+      return ' class="align-top" title="'+aesc((r.source?'Source: '+r.source+'\n':'')+(who?'Last change: '+who:''))+'"';}});
   if(s.linked_gifts)h+='<div class="mt-2 text-xs text-zinc-500">'+esc(String(s.linked_gifts))+' gift'+(s.linked_gifts===1?'':'s')+' linked to this grant, '+esc(money(+s.received_linked||0,cur))+(s.approx?' (approx., converted)':'')+'. Status counts them against the payouts in date order.</div>';
   else if(rows.length)h+='<div class="mt-2 text-xs text-zinc-400">No gifts are linked to this grant yet, so a payout shows Received only once its gift is linked on Bank Recon or a received date is set.</div>';
   box.innerHTML=h;

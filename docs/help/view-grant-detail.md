@@ -25,7 +25,9 @@ The page is one column, read top to bottom. Every field edits in place.
   Click a task for its evidence, **Open** and **✓ Done**.
 - **Details** comes next, in four groups:
   - **Status**: Status, Likelihood (High / Medium / Low), Submission deadline and Decision date.
-    A Rejected or Deprioritized grant also shows the reason here.
+    The status is a menu in its stage's colour, every status grouped under its stage. Choosing
+    Rejected or Deprioritized asks for the reason first, and the reason then shows here. See
+    [Numbers, status colours and tables](page:numbers-and-status-colours).
   - **Term and people**: the Term (start → end on one line: click either date to change it),
     FR POC, Ops POC and meeting cadence. The FR POC belongs to the account, so changing it here
     changes it for all of that donor's grants.
@@ -156,8 +158,8 @@ A renewal made before December 2026 has no link yet: set **Renews** on it once.
    — the account page shows a read-only roll-up across all its grants.
 5. **Send a meeting invite** — **📅 Send invite** (Update meetings card) emails the ops + FR POC a
    calendar invitation. See [Calendar invites](page:calendar-invites).
-6. **Mark Rejected** — set status Rejected and record the reason; the account can then be
-   re-cultivated.
+6. **Mark Rejected** — choose Rejected in the status menu and type the reason when it asks; the
+   account can then be re-cultivated.
 
 ## When to use it
 

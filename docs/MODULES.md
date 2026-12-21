@@ -1458,6 +1458,34 @@ blank rather than guess. `giving_history.past_giving` skips a linked gift (`is_t
 account's Giving columns fall back to its won grants, marked *grants*, as for any funder that
 recorded no gifts.
 
+### Shared page building blocks: numbers, stage colours, phone tables (December 2026)
+Grant and account page redesign, PR 1 of 8. Three front-end
+modules every later PR of the redesign reuses, and one Python twin:
+
+- **The number rule**: `apps_script/modules/fmt.js` (`fmtMoney(n, cur, {unit, approx})`,
+  `pageUnit(amounts)`, `fmtPct(p)`, `fmtDate(d)`) and `formatting.fmt_money` / `page_unit` in
+  Python. Rupees: Cr with two decimals from ₹1 Cr, L with one from ₹1 L (a figure that rounds to
+  100.0L is written ₹1.00Cr), in full with Indian commas below ₹1 L, never K; approximate = ≈ and one
+  decimal. Dollars keep M/K. Rounding is half up in both languages by the same arithmetic, and
+  `tests/fmt_money_cases.py` runs against both (`tests/test_fmt_rule.py`). `money()` in
+  Preview.html is a one-line wrapper over `fmtMoney`; `formatting.money` (Discord) and
+  `grant_budget_flags.inr` (flag text, on the absolute amount) call the Python twin. The one visible
+  change in flag text is "₹1.13 Cr" → "₹1.13Cr". `_inlineText(kind,id,field,val,ph,dlId,cur)`:
+  passing `cur` makes it a money field, shown by the rule with the raw value in `data-raw` for
+  editing, copying and CSV export. Display only: the save path is unchanged.
+- **Stage colours**: `apps_script/modules/status_ui.js`. `STAGE` holds six stages; three are
+  `grant_funnel` buckets (via `_gfBucket`), and the funnel's `out` bucket is split in the browser into
+  Ended, Rejected (Rejected, Deprioritized, Not selected) and Paused (On hold). `stageOf(status)`,
+  `statusPill(s, gtype)` (same signature as before; values that are not grant statuses keep the old
+  `pill*` classes) and `statusMenu(grant, opts)`, the grant page's status select, grouped by stage.
+  Rejected or Deprioritized opens `_stageAskWhy`, which requires a reason and writes
+  `grants.rejection_reason`, then `status`, both through `setInlineField`. Each colour is one CSS
+  variable, `--st-<stage>`, in Preview.html; Paused's amber is unconfirmed.
+- **Phone tables**: `apps_script/modules/ui_table.js`. `table(cols, rows, opts)` and `uiTd(col, html)`
+  emit `table.modern.uit` with `data-label` on each cell and the classes `lead`, `mark`, `acts`, `num`.
+  The `@media (max-width: 700px)` block for `table.uit` in Preview.html stacks a row into a card.
+  Used by the grant page's Disbursement schedule, Line items (with `pageUnit`) and Documents.
+
 ### Disbursement schedule (`grant_disbursements.py`, `apps_script/modules/grant_disbursements.js`, December 2026)
 One row per expected payout in its own table, `grant_disbursements` (created by the module's
 `ensure_table`, not HUMAN_DDL): `disb_id`, `grant_id`, `due_date` (blank when the agreement ties
