@@ -114,6 +114,11 @@ def _who(email: str, names: dict) -> str:
     return names.get(e.lower()) or (e.split("@")[0] if "@" in e else e)
 
 
+def name_for(email: str) -> str:
+    """One email -> the team member's name (the part before @ when they are not on the team)."""
+    return _who(email, _names_by_email())
+
+
 def flags_for(g: dict, ctx: dict | None = None) -> list[dict]:
     """Every engine result for one grant, annotated for the page (see the module docstring)."""
     ctx = flag_engine.context() if ctx is None else ctx

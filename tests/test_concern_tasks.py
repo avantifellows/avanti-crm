@@ -117,6 +117,7 @@ def test_not_a_concern_needs_a_note_keeps_it_and_undo_brings_it_back(crm_full):
     card = summaries.getSummary(user, "account", aid)["body"]["concern"]
     assert card["dismissed_until"] == s["until"]
     assert card["dismissed"]["note"].startswith("Spoke to them") and card["dismissed"]["id"] == s["suppression_id"]
+    assert card["dismissed"]["by_name"] == grant_view.name_for(user) and "@" not in card["dismissed"]["by_name"]
     off = [o for o in grant_view.getAccountIssues(user, aid)["switched_off"] if o["source"] == "account"]
     assert len(off) == 1 and off[0]["code"] == "CONCERN" and off[0]["id"] == s["suppression_id"]
 

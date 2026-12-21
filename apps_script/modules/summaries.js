@@ -124,7 +124,7 @@
     }else if(c.dismissed_until&&c.dismissed){   // "Not a concern", with who said so and why (flag_suppressions row)
       var x=c.dismissed;
       h+='<div class="mb-3 text-xs text-zinc-500">AI concern: not a concern until '+dShort(c.dismissed_until)+(x.note?'. “'+esc(x.note)+'”':'')+
-        ' · '+esc([x.by||'',dShort(x.at)].filter(Boolean).join(', '))+(ed&&x.id?' · <a class="text-teal-700 hover:underline cursor-pointer" onclick="_flagUndo('+aesc(JSON.stringify(x.id))+')">Undo</a>':'')+'</div>';
+        ' · '+esc([x.by_name||x.by||'',dShort(x.at)].filter(Boolean).join(', '))+(ed&&x.id?' · <a class="text-teal-700 hover:underline cursor-pointer" onclick="_flagUndo('+aesc(JSON.stringify(x.id))+')">Undo</a>':'')+'</div>';
     }
     var s=b.standing||{};
     if(s.text)h+='<div class="text-sm leading-relaxed text-zinc-800">'+esc(s.text)+src(s.cite)+'</div>';

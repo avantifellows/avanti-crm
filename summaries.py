@@ -759,6 +759,8 @@ def apply_overrides(body: dict, ov: dict, today: str) -> dict:
         body["concern"]["dismissed_until"] = cd
         # who dismissed it and why (concern_tasks.dismissConcern), for the card's grey line
         body["concern"]["dismissed"] = {k: oc.get(k) or "" for k in ("by", "at", "note", "id")}
+        import grant_view       # here, not at the top: grant_view sits above this module
+        body["concern"]["dismissed"]["by_name"] = grant_view.name_for(oc.get("by"))
     return body
 
 
