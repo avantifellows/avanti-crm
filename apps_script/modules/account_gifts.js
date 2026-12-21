@@ -13,12 +13,17 @@ function _pendingSuffix(p){
   return t?' · '+t+' on its way':'';
 }
 // The Giving list's panel (Committed tab): pending gifts across accounts, not in any total.
+// Its headers sort it (table_sort.js); _shRedraw redraws the Giving page in place.
+var _GP_SORT={acct:function(x){return x.account_name||x.account_id||'';},date:function(x){return x.date||'';},
+  how:function(x){return x.how||'';},amt:function(x){return +x.amount||'';}};
 function _givingPendingPanel(list,cur){
   if(!(list||[]).length)return '';
   var tot=list.reduce(function(s,x){return s+(x.amount||0);},0);
+  list=_tsSort('gpending',list,function(x,col){return _GP_SORT[col]?_GP_SORT[col](x):'';});
+  var th=function(col,label,cls){return _tsTh('gpending',col,label,{redraw:'_shRedraw',cls:cls});};
   var h='<div class="card ring-soft overflow-hidden mt-4">'+
     '<div class="px-5 py-3 flex items-center justify-between border-b border-zinc-100 bg-amber-50/40"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Money on its way <span class="text-zinc-400 font-normal normal-case">· '+list.length+' gift'+(list.length===1?'':'s')+' not in the bank yet — counted once they land</span></div><div class="num font-semibold text-zinc-500">'+esc(money(tot,cur))+'</div></div>'+
-    '<div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Account</th><th>Date</th><th>How</th><th class="text-right">Amount</th></tr></thead><tbody>';
+    '<div class="overflow-x-auto scroll-thin"><table class="modern no-sort"><thead><tr>'+th('acct','Account')+th('date','Date')+th('how','How')+th('amt','Amount','text-right')+'</tr></thead><tbody>';
   list.forEach(function(x){
     h+='<tr class="click" onclick="go(\'donor\',\''+esc(x.account_id)+'\')">'+
       '<td class="font-medium"><a class="text-teal-700 hover:underline cursor-pointer">'+esc(x.account_name||x.account_id)+'</a></td>'+

@@ -460,8 +460,18 @@ confirms it as CSR.
 - Search covers the funder, grant name, status, **grant code**, **POC** and cost centre.
 
 **POC** is a column on the sheet. To read one owner's list, use the
-**FR POC** pill. (The sheet does not sort by header, because rows are grouped by stage and by
-account; it is ordered by money, biggest account first.)
+**FR POC** pill.
+
+**Sort by any column.** Click a column header to sort the sheet by it, smallest or A first; click
+it again to reverse; a third click puts the sheet back in its own order, biggest account first.
+An arrow marks the sorted column. Amounts, counts and days sort as numbers, and dates (Last
+interaction, Next step's due date, Decision date, In stage since) in date order. Stage sorts up
+the ladder, Qualified lead to Signed; Priority and Likely sort Low, Medium, High. An empty cell
+goes to the bottom whichever way you sort. The sort moves whole accounts: an expanded account's
+grants stay under it, and on Cultivation the accounts being worked and the qualified leads are
+each sorted under their own heading. Each stage's table keeps its own sort while you edit, switch
+tiles or change filters, until you reload. The **Money on its way** table under Committed sorts
+the same way.
 
 > **Note.** Gift rows (individuals, and organisations that gave without a grant) carry only three
 > of these parameters — **FR POC**, **account type** and **grant type** — and those three do

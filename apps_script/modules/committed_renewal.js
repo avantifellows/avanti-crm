@@ -32,5 +32,8 @@ function _crAcct(rs){
 function _crCol(c,GX,X,wait){
   var yy=c.yrs[1];
   return {h:'Renewal',tip:'For grants ending in '+c.labs[1]+': is next year\u2019s renewal under way? Not started / Started (and its stage) / Not renewing.',
+    // Sorted by the most urgent state: Not started, Started, Not renewing; blank when none ends.
+    s:function(A){if(!X)return '';var ord=['not_started','started','not_renewing'],best='';
+      (A.gs||[]).forEach(function(r){var x=_crOf(GX,r.id,yy),i=x?ord.indexOf(x.state)+1:0;if(i&&(best===''||i<best))best=i;});return best;},
     a:function(A){if(!X)return wait;return _crAcct((A.gs||[]).map(function(r){return _crOf(GX,r.id,yy);}));},
     g:function(R){return R.k==='grant'?_crCell(_crOf(GX,R.id,yy)):'';}};}

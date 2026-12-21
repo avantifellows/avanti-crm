@@ -107,7 +107,7 @@ def _render_src(tab: str, data: dict, sel: bool = False, lapsed: bool = False, p
                                     "function _fyLabel(", "function _grpByAcct(", "function _nAccts(",
                                     "function _dshSel(", "function _dshActive(", "function _dshTokens(",
                                     "function _dshMatch(")
-          + "\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text() + "\n" + (MODS / "cultivation.js").read_text()
+          + "\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text() + "\n" + (MODS / "cultivation.js").read_text()
           + f"\nCUR_DTAB={json.dumps(tab)};window.CUR_GSEL={json.dumps(sel)};window.CUR_DSH_LAPSED={json.dumps(lapsed)};"
           + f"_dashView({json.dumps(data)});process.stdout.write(JSON.stringify(_OUT));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
@@ -380,7 +380,7 @@ def test_renewal_due_sits_in_the_pipeline_lane_and_is_counted_on_the_tile():
 
 
 def test_lane_rule_drops_ended_grants_with_no_money_this_year():
-    js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(") + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text() + "\n" + (MODS / "cultivation.js").read_text()
+    js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(") + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text() + "\n" + (MODS / "cultivation.js").read_text()
           + "\nprocess.stdout.write(JSON.stringify([_shLane({status:'Grant Complete / Ended',amount:0}),"
           + "_shLane({status:'Grant Complete / Ended',amount:5}),_shLane({status:'Rejected'}),_shLane({status:'Sent'})]));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:

@@ -22,7 +22,7 @@ _STUBS = ("function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').rep
 
 
 def _run(expr: str):
-    js = (_STUBS + "function _taskIsOpen(){return true;}\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()
+    js = (_STUBS + "function _taskIsOpen(){return true;}\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()
           + f"\nprocess.stdout.write(JSON.stringify({expr}));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)
@@ -96,7 +96,7 @@ def test_needs_landing_patches_cells_instead_of_redrawing_the_page():
 
 def _run_with(extra: str, expr: str):
     js = (_STUBS + "function _taskIsOpen(r){var s=String((r&&r.status)||'').toLowerCase();return s!=='done';}\n" + extra + "\n"
-          + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()
+          + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()
           + f"\nprocess.stdout.write(JSON.stringify({expr}));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)

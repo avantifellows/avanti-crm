@@ -1278,7 +1278,7 @@ options are derived from the grants actually in the viewed entity, so a field no
 never appears. Comma-joined fields (cost centre, reporting frequency) match on a **token**,
 not the whole cell. Individual / no-grant-institution rows carry no grant parameters except
 FR POC, so an active non-POC filter empties those tables rather than ignoring the filter.
-Every column is click-to-sort via the generic `_autoSortable` DOM sorter. `exportGivingView`
+Every column is click-to-sort through `table_sort.js` (see the sheet notes below). `exportGivingView`
 resolves FC/NFC per grant into the CSV, which already dumps every grant column.
 
 **Comms calendar.** Each grant carries an **ops PoC** (`ops_poc`) and an update-meeting
@@ -1414,8 +1414,18 @@ The Giving page's table is one compact sheet, replacing the per-account organisa
   Other) from `issues.js`'s `_issueBuckets`; the open-needs slot (`_needsSlot`, clickable to the
   account) sits on the account's first row only.
 - **Styles.** The sheet injects its own `<style>` (13 px, 28 px rows, the viewed year shaded),
-  because Preview.html may only shrink. The table is `no-sort`: rows are grouped, so a header sort
-  would break the groups.
+  because Preview.html may only shrink.
+- **Sorting.** The table is `no-sort` for the generic DOM sorter (`_autoSortable`), which would
+  scatter the grouped rows and lose its order at the first redraw. It sorts its data instead,
+  through `apps_script/modules/table_sort.js`: `_tsTh(key,col,label,{redraw})` draws a header that
+  cycles ascending → descending → the table's own order, and `_tsSort(key,rows,valOf)` orders the
+  rows before they are drawn, with blanks last in both directions. State is per table in
+  `window._tsState` (`gsheet:<lane>`, `gpending`), so it survives every `_shRedraw`. The sheet sorts
+  account rows (grants stay under their account; Cultivation sorts each group under its heading);
+  a column's `s(A)` gives its sort value where the cell text would sort wrong (money and counts as
+  numbers, dates as ISO strings, stage, priority and likelihood by rank), else the cell's text.
+  The Money on its way table (`_givingPendingPanel`) uses the same helper. Any data-drawn table can
+  use it. Tests: `tests/test_table_sort.py`.
 
 Tests: `tests/test_giving_view_render.py` (cells line up on every tab and in select mode; three
 years; one row per grant; gift rows; All stages lanes; edit hooks; no controls at render time;
