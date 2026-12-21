@@ -182,7 +182,10 @@ def context(codes=None) -> dict:
                                 for e in webdb.rows("comms_engagements")
                                 if str(e.get("status") or "").strip() != "Dismissed"}
     if "RENEWAL-ASK-LATE" in want:
-        out["grant_end"] = {g.get("grant_id") or "": str(g.get("end_date") or "")[:10] for g in grants}
+        import grant_renewals
+        # The grant each ask renews, and the renewed set that grant_renewals.renewal_state reads.
+        out["renewals"] = {"grants": {g.get("grant_id") or "": g for g in grants},
+                           "renewed": grant_renewals.renewed_ids(grants)}
     if "FIELDS-STAGE" in want:
         out["acct_fr_poc"] = {a.get("account_name") or "": a.get("fr_poc") or ""
                               for a in webdb.rows("accounts")}

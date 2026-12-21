@@ -20,9 +20,9 @@ PROPOSED (PR 7, Dec 2026), switched off until Akshay decides (flag_decisions.SWI
                     its key) is left out; when nothing is left it is clear. Unknown without the
                     accounts' FR POCs (`acct_fr_poc`), since FR POC is the account's.
   DECISION-PASSED   Pipeline. decision_date is set and in the past.
-  RENEWAL-ASK-LATE  Pipeline, at Renewal due. The grant it renews ends within RENEWAL_ASK_LATE_DAYS
-                    (red), or within RENEWAL_ASK_AMBER_DAYS when that is set (amber). Unknown without
-                    `grant_end`.
+  RENEWAL-ASK-LATE  Pipeline, at Renewal due. The grant it renews has renewal_state STARTED
+                    (grant_renewals) and ends within RENEWAL_ASK_LATE_DAYS (red), or within
+                    RENEWAL_ASK_AMBER_DAYS when that is set (amber). Unknown without `renewals`.
 """
 from __future__ import annotations
 
@@ -121,13 +121,20 @@ def _decision(g, ctx):
 
 
 def _ask_late(g, ctx):
+    """Fires on the ask, about the grant it renews. Whether that grant's renewal is under way is
+    grant_renewals.renewal_state (the one definition, shared with the Committed sheet and
+    REN-NOTSTARTED): only STARTED counts, so a grant marked Not renewing, or no longer committed,
+    never fires."""
     if str(g.get("status") or "").strip().lower() != "renewal due":
         return clear()
-    ends = ctx.get("grant_end")
-    if ends is None:
-        return unknown("The renewed grants' end dates were not read for this request.")
-    end = ends.get(str(g.get("renews_grant_id") or "").strip(), "")
-    left = _days_to(end, _today(ctx)) if end else None
+    src = ctx.get("renewals")
+    if src is None:
+        return unknown("The renewed grants were not read for this request.")
+    old = src["grants"].get(str(g.get("renews_grant_id") or "").strip())
+    if not old or grant_renewals.renewal_state(old, src["renewed"], ctx.get("funnel")) != grant_renewals.STARTED:
+        return clear()
+    end = str(old.get("end_date") or "")[:10]
+    left = _days_to(end, _today(ctx))
     if left is None:
         return clear()
     sev = ("red" if left <= D.RENEWAL_ASK_LATE_DAYS else

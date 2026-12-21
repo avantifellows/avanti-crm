@@ -26,11 +26,17 @@ FUNNEL = {"committed": {"approved", "signed"}, "pipeline": {"sent", "renewal due
           "cultivation": {"qualified lead"}}
 
 
+def _renewals(end="2027-01-31", **old):
+    """The renewals source: G0, a signed grant ending `end`, renewed by the ask GR-1."""
+    g0 = dict({"grant_id": "G0", "status": "Signed", "end_date": end, "archived": "", "no_renewal": ""}, **old)
+    return {"grants": {"G0": g0}, "renewed": {"G0"}}
+
+
 def _ctx(**kw):
     """Every source the proposed rules read, readable, nothing wrong."""
     ctx = {"today": TODAY, "funnel": FUNNEL, "acct_id": {"Example Foundation": "ACC-EXAMPLE"},
            "payouts": {}, "budget_pull": {}, "last_heard": {"ACC-EXAMPLE": ("2026-12-10", "email")},
-           "comms_planned": set(), "grant_end": {}, "acct_fr_poc": {"Example Foundation": "AS"},
+           "comms_planned": set(), "renewals": _renewals(), "acct_fr_poc": {"Example Foundation": "AS"},
            "funds_of": lambda g: 100000.0}
     ctx.update(kw)
     return ctx
@@ -89,9 +95,9 @@ CASES = {
     "DECISION-PASSED": ((_g(status="Sent", decision_date="2026-11-30"), _ctx()),
                         (_g(status="Sent", decision_date="2027-01-31"), _ctx()),
                         None),
-    "RENEWAL-ASK-LATE": ((_g(**_RENEW), _ctx(grant_end={"G0": "2027-01-31"})),
-                         (_g(**_RENEW), _ctx(grant_end={"G0": "2027-06-30"})),
-                         (_g(**_RENEW), _without("grant_end"))),
+    "RENEWAL-ASK-LATE": ((_g(**_RENEW), _ctx(renewals=_renewals("2027-01-31"))),
+                         (_g(**_RENEW), _ctx(renewals=_renewals("2027-06-30"))),
+                         (_g(**_RENEW), _without("renewals"))),
 }
 
 
@@ -133,7 +139,7 @@ def test_the_off_state_changes_nothing_on_the_fixtures():
 def test_the_context_reads_nothing_while_every_rule_is_off():
     assert D.context() == {}
     assert not set(compliance.health_context()) & {"payouts", "budget_pull", "last_heard",
-                                                   "comms_planned", "grant_end", "acct_fr_poc"}
+                                                   "comms_planned", "renewals", "acct_fr_poc"}
 
 
 def test_turning_a_rule_on_is_one_line(monkeypatch):
@@ -280,11 +286,19 @@ def test_renewal_ask_late_red_then_two_steps(monkeypatch):
     assert r["severity"] == "red" and "ends in 41 days" in r["detail"]
     # Only at Renewal due; another pipeline status is clear.
     assert _states("RENEWAL-ASK-LATE", _g(status="Sent", renews_grant_id="G0"),
-                   _ctx(grant_end={"G0": "2027-01-31"})) == ["clear"]
+                   _ctx()) == ["clear"]
     monkeypatch.setattr(D, "RENEWAL_ASK_LATE_DAYS", 30)
     monkeypatch.setattr(D, "RENEWAL_ASK_AMBER_DAYS", 90)
     r = _run("RENEWAL-ASK-LATE", *CASES["RENEWAL-ASK-LATE"][0])[0]
     assert r["severity"] == "amber"
+
+
+@pytest.mark.parametrize("old", [{"no_renewal": "1"}, {"status": "Grant Complete / Ended"},
+                                 {"archived": "1"}, {"end_date": ""}])
+def test_renewal_ask_late_reads_renewal_state(old):
+    """Only a renewed grant whose grant_renewals.renewal_state is STARTED counts: Not renewing,
+    no longer committed, archived or without an end date is clear, never a second definition."""
+    assert _states("RENEWAL-ASK-LATE", _g(**_RENEW), _ctx(renewals=_renewals(**old))) == ["clear"]
 
 
 def test_fr_unchecked_turns_amber_only_from_the_decided_date(monkeypatch):
@@ -308,9 +322,10 @@ def test_proposed_families_never_redden_a_row_on_their_own():
 
 def test_context_builds_each_source_for_the_rules_asked(crm_full):
     ctx = D.context(PROPOSED)
-    for k in ("payouts", "budget_pull", "last_heard", "comms_planned", "grant_end", "acct_fr_poc", "funds_of"):
+    for k in ("payouts", "budget_pull", "last_heard", "comms_planned", "renewals", "acct_fr_poc", "funds_of"):
         assert k in ctx, k
     assert ctx["budget_pull"] is None                # no Budget app pull on the test database
     assert ctx["acct_fr_poc"]["Example Foundation"] == "AS"
-    assert ctx["grant_end"]["GR-1"] == ""
+    assert ctx["renewals"]["grants"]["GR-1"]["grant_id"] == "GR-1"
+    assert isinstance(ctx["renewals"]["renewed"], set)
     assert D.context(["CONTACT-30"]).keys() == {"last_heard"}
