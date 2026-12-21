@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · An account's "Given" is money received.** The account page used to count every AF India account's approved and signed grants as given (*granted = given*), so a prospect with nothing committed read *Given —*. It now shows the gifts the CRM has recorded as received, the same rule as Giving. An account with grants but no gifts recorded shows **Granted** with *no gifts recorded yet*, and one with neither reads **Not given yet**. See [Account page](page:view-account-detail).
+
 **21 Dec 2026 · On Giving, a click in an empty cell edits it.** An empty value you can edit shows only a small faint **—**, and a click anywhere else in that cell used to open the grant instead. Now a click anywhere in an editable cell opens its editor, and the row still opens the grant from the name or from a cell you can't edit. See [Giving](page:view-giving).
 
 **21 Dec 2026 · Adding a task no longer shows an error or loses your place.** Opening **+ Task** used to show a red *TypeError* message, and saving a task redrew the page at the top, so you had to scroll back to where you were. The error is gone, the page now stays where it was after you save, and picking an account in the task form narrows the **Grant** and **Contact** lists to that account's own grants and people. See [Tasks](page:view-tasks).

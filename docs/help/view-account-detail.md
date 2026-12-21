@@ -13,7 +13,8 @@ There are no tabs and no right-hand column. Each button sits in the section it a
   Contact, worked out from the asks, not set by hand) and its engagement score.
 - **One line about the account**: its type, the funder type, the FR POC, the location and the
   last contact.
-- **One line of numbers**, each a link to its section: what the funder has **given**, its **live
+- **One line of numbers**, each a link to its section: what the funder has **given** (see
+  *What counts as given* below), its **live
   grants** and what they have available in FY27, the biggest **open ask** (or **+ Add an ask** if
   there is none), and the **next task** with its due date.
 - **📁 Drive**, **Merge…** (irreversible, so it is quiet) and, on an archived account,
@@ -118,8 +119,13 @@ archived ones (dead duplicates, closed-out grants), each opening its grant.
 
 ## Giving
 
-What has come in. **Given till date** and the last gift (for an AF India donor, the committed
-grants: we count granted as given, in ₹), then the **Donations** table. A gift not in the bank
+What has come in: **Given till date** and the last gift, then the **Donations** table.
+
+**What counts as given.** The gifts the CRM has recorded as received, the same rule as Giving's
+*Giving till date*. An account with no gifts recorded but with approved or signed grants shows
+**Granted** instead, with *no gifts recorded yet*: that is what its grants commit, not money
+received, and the second figure is the latest year's committed amount. An account with neither
+reads **Not given yet**. A gift not in the bank
 yet carries an amber **on its way** tag and sits outside the total; an employer match sits under
 the gift it matched. A gift with a filed receipt has a **Receipt ↗** link (**80G ↗** for an AF
 India 80G receipt) in the last column: it opens the PDF through the CRM, so you don't need access

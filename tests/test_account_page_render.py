@@ -67,7 +67,7 @@ def _stubs() -> str:
 
 def _render(payload: dict, tab: str | None = None, readonly: bool = False) -> dict:
     js = (_PRELUDE + f"globalThis.READONLY={json.dumps(readonly)};\n" + _stubs() +
-          (MODS / "issues.js").read_text() + "\n" + PAGE +
+          (MODS / "issues.js").read_text() + "\n" + (MODS / "account_given.js").read_text() + "\n" + PAGE +
           f"\nwindow._dP={json.dumps(payload)};window._dTab={json.dumps(tab)};_drawDonor();"
           "process.stdout.write(JSON.stringify({view:VIEW,secs:_SECS,calls:CALLS,jumped:JUMPED}));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
@@ -192,3 +192,24 @@ def test_task_card_keeps_the_id_task_done_redraws_on():
     assert "_tasksCard(p.todos,a.account_name,true,'dTasks')" in PAGE
     keys = re.findall(r"_gSec\('([a-z]+)'", PAGE)
     assert all(k.startswith("a") for k in keys), "account keys must not share collapse state with the grant page"
+
+
+# --- "Given" (FR call, 21 Dec 2026): gifts, else Granted, else Not given yet -----------------
+def test_given_uses_gifts_when_an_india_account_has_them():
+    p = json.loads(json.dumps(ORG))
+    p["donations"]["totals_by_currency"] = [{"display": "INR 250000"}]
+    p["donations"]["rows"] = [{"donation_id": "D9", "date": "2026-10-01", "amount": "250000", "currency": "INR", "kind": ""}]
+    v = _render(p)["view"]
+    assert "Given INR 250000" in v and "granted = given" not in v and "Granted" not in v
+
+
+def test_given_falls_back_to_granted_with_no_gifts():
+    v = _render(ORG)["view"]
+    assert "Granted INR 500000" in v and "no gifts recorded yet" in v and "Committed by its grants" in v
+
+
+def test_given_says_not_given_yet_with_nothing():
+    p = json.loads(json.dumps(ORG))
+    p["grants"] = [_grant("G2", "Girls in STEM", "Concept note")]
+    v = _render(p)["view"]
+    assert "Not given yet" in v and "Given —" not in v

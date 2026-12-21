@@ -123,9 +123,8 @@ function _drawDonor(){
   var _lgSum=lastGift?donations.reduce(function(s,x){return s+(String(x.date||'').slice(0,10)===_lgDate?(+x.amount||0):0);},0):0;
   var live=gActive.filter(function(g){return LIVE[g.status];});
   var pipe=gActive.filter(function(g){return _gfBucket(g.status)==='pipeline';}).sort(function(x,y){return _gtotal(y)-_gtotal(x);});var topAsk=pipe[0];
-  // AF India donors book everything in INR (convert USD grants) and treat committed grants as
-  // given — we don't track Indian receipts, so granted = given. Account page only. India =
-  // any grant not explicitly AF USA (grant entity defaults to AF India).
+  // AF India donors book grant money in INR (USD grants converted). India = any grant not
+  // explicitly AF USA (grant entity defaults to AF India). What counts as given: account_given.js.
   var FX_USD_INR=83;
   var isIndia=gActive.some(function(g){return (g.entity||'AF India')!=='AF USA';});
   function _toInr(v,cur){return (String(cur||'').toUpperCase()==='USD')?(v*FX_USD_INR):v;}
@@ -133,18 +132,13 @@ function _drawDonor(){
   function _gconv(g,v){return isIndia?_toInr(v,g.currency):v;}
   var liveAvail=live.reduce(function(s,g){return s+_gconv(g,_gavail(g));},0);
   var liveCur=isIndia?'INR':((live[0]&&live[0].currency)||'');
-  // Giving summary: India = committed grants (granted=given); else = tracked donations.
-  var lifeBig,lifeSub,lastBig,lastSub;
-  if(isIndia){
-    var committed=live.reduce(function(s,g){return s+_gconv(g,_gtotal(g));},0);
-    lifeBig=esc(money(committed,'INR'));lifeSub='granted = given';
-    var _ly=0;YS.forEach(function(y){if(live.some(function(g){return gnum(g['fy'+y+'_amount'])>0;}))_ly=y;});
-    var lastAmt=_ly?live.reduce(function(s,g){return s+_gconv(g,gnum(g['fy'+_ly+'_amount']));},0):0;
-    lastBig=_ly?esc(money(lastAmt,'INR')):'—';lastSub=_ly?('FY'+_ly+' committed'):'';
-  }else{
-    lifeBig=esc(lifeArr[0]||'—');lifeSub=esc(lifeArr.slice(1).join(' · '));
-    lastBig=lastGift?esc(money(_lgSum,lastGift.currency)):'—';lastSub=lastGift?esc(_lgDate):'';
-  }
+  // Giving summary: gifts received, else what its approved / signed grants commit, else
+  // "Not given yet" (modules/account_given.js).
+  var committed=live.reduce(function(s,g){return s+_gconv(g,_gtotal(g));},0);
+  var _ly=0;YS.forEach(function(y){if(live.some(function(g){return gnum(g['fy'+y+'_amount'])>0;}))_ly=y;});
+  var lastAmt=_ly?live.reduce(function(s,g){return s+_gconv(g,gnum(g['fy'+_ly+'_amount']));},0):0;
+  var G=_aGiven({gifts:totals.map(function(t){return esc(t.amount!=null?money(t.amount,t.currency):t.display);}),lastGift:lastGift?esc(money(_lgSum,lastGift.currency)):'',lastGiftDate:lastGift?esc(_lgDate):'',
+    committed:committed?esc(money(committed,liveCur)):'',lastYear:_ly?esc(money(lastAmt,liveCur)):'',lastYearSub:_ly?esc(_yLabel(live[0].entity,_ly))+' committed':''});
   var askTot=topAsk?_gconv(topAsk,_gtotal(topAsk)):0;var askCur=isIndia?'INR':(topAsk?topAsk.currency:'');
   var todos=((p.todos&&p.todos.items)||[]).filter(_taskIsOpen);
   todos.sort(function(x,y){var xd=x.deadline||'9999',yd=y.deadline||'9999';return xd<yd?-1:xd>yd?1:0;});
@@ -160,8 +154,9 @@ function _drawDonor(){
   if(a.location)meta.push(esc(a.location));
   if(a.last_contact_on)meta.push('last contact '+esc(String(a.last_contact_on).slice(0,10)));
   var sum=[];
-  sum.push(jump(isInd?'agiving':'agiving','Given '+lifeBig+(lifeSub?' <span class="text-zinc-400">('+lifeSub+')</span>':''),'Lifetime giving'));
-  if(lastGift&&!isIndia)sum.push(jump('agiving','Last gift '+lastBig+(lastSub?' · '+lastSub:'')));
+  sum.push(G.kind==='none'?jump('agiving','<span class="text-zinc-400">Not given yet</span>','No gifts recorded and no approved or signed grant'):
+    jump('agiving',G.label+' '+G.big+(G.sub?' <span class="text-zinc-400">('+G.sub+')</span>':''),G.note||'Lifetime giving'));
+  if(G.kind==='given'&&lastGift)sum.push(jump('agiving','Last gift '+G.lastBig+(G.lastSub?' · '+G.lastSub:'')));
   if(live.length)sum.push(jump('agrants',live.length+' live grant'+(live.length===1?'':'s')+(liveAvail?' · '+esc(money(liveAvail,liveCur))+' available in FY27':'')));
   sum.push(topAsk?jump('agrants','Open ask '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add an ask</a>');
   sum.push(nextT?jump('atasks','Next: '+esc((nextT.text||'').slice(0,60))+(nextT.deadline?' <span class="text-zinc-400">due '+esc(String(nextT.deadline).slice(0,10))+'</span>':'')):'<span class="text-zinc-400">No open tasks</span>');
@@ -268,9 +263,9 @@ function _drawDonor(){
   grantsSec+='</div>';
 
   // ── Giving: what came in ──
-  var givingSec='<div class="card ring-soft p-5 mb-4">'+_aHead('Giving',isIndia?'AF India books grants as given (granted = given), in INR':'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
-    '<div class="flex flex-wrap gap-x-10 gap-y-2 text-sm"><div><div class="text-xs text-zinc-500">Given till date</div><div class="text-lg font-semibold num">'+lifeBig+'</div>'+(lifeSub?'<div class="text-xs text-zinc-500">'+lifeSub+'</div>':'')+'</div>'+
-    '<div><div class="text-xs text-zinc-500">'+(isIndia?'Last year committed':'Last gift')+'</div><div class="text-lg font-semibold num">'+lastBig+'</div>'+(lastSub?'<div class="text-xs text-zinc-500">'+lastSub+'</div>':'')+'</div></div></div>';
+  var givingSec='<div class="card ring-soft p-5 mb-4">'+_aHead('Giving',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
+    '<div class="flex flex-wrap gap-x-10 gap-y-2 text-sm"><div><div class="text-xs text-zinc-500">'+G.cardLabel+'</div><div class="text-lg font-semibold num">'+(G.kind==='none'?'<span class="text-zinc-400 font-normal">Not given yet</span>':G.big)+'</div>'+(G.sub?'<div class="text-xs text-zinc-500">'+G.sub+'</div>':'')+'</div>'+
+    '<div><div class="text-xs text-zinc-500">'+G.lastLabel+'</div><div class="text-lg font-semibold num">'+G.lastBig+'</div>'+(G.lastSub?'<div class="text-xs text-zinc-500">'+G.lastSub+'</div>':'')+'</div></div></div>';
   if(donations.length){givingSec+='<div class="card ring-soft mb-4 overflow-hidden"><div class="px-5 py-4 flex items-center justify-between border-b border-zinc-100"><div class="font-semibold">Donations <span class="text-zinc-400 font-normal">· '+(p.donations.total_rows||donations.length)+'</span></div><div class="text-sm text-zinc-500">'+esc(lifetimeStr)+'</div></div><div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Date</th><th>Platform</th><th>Entity</th><th>Legal entity</th><th>Tag</th><th class="text-right">Amount</th><th>Receipt</th></tr></thead><tbody>';
     var _byId={};donations.forEach(function(d){_byId[d.donation_id]=d;});var _wmKids={};
     var _isKid=function(d){return (d.tag_type==='Workplace-Match')&&d.parent_donation_id&&_byId[d.parent_donation_id];};
