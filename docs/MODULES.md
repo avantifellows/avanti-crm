@@ -1753,8 +1753,9 @@ from the grant page. Learn page: `docs/help/grant-tasks.md`.
   required in the dialog too. Meeting and deadline rows get **Go ↓**, no tick. `_flagTaskLink(r)` /
   `_flagTask(code, item)` draw and run **+ Task** (or **Task ↓** once the flag has its task) in
   Needs attention and the box banners (`box.js`). Built to be reused by the account page (PR 8).
-- **Known limit.** Flag tasks find their grant by name and account (as the Tasks form stores it), so
-  renaming a grant detaches its tasks, as it already did for every manual task.
+- **Keyed by grant name.** Flag tasks find their grant by name and account, as the Tasks form stores
+  every manual task, so they follow a grant rename exactly as manual tasks do (`agent_rpc` carries
+  tasks across a rename made from chat).
 
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
 The Giving page's three adjacent flag cells — Docs, Budget, and the ⚠ open-needs count — are one
