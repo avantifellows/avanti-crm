@@ -213,3 +213,29 @@ def test_status_is_shown_once_and_board_poc_is_in_the_header():
     head = h[:h.index('class="pg-wrap"')]
     assert 'aria-label="Grant status"' in head and "st-committed" in head
     assert "Board POC" in head and "Test Board" in head and "Asha Example" in head
+
+
+_HOLD_DOM = r"""
+var L={},T=[],seen=[],obs=null;
+window.addEventListener=function(e,f){L[e]=f;};window.removeEventListener=function(e){delete L[e];};
+window.setTimeout=function(f,ms){T.push([f,ms]);};
+window.ResizeObserver=function(cb){obs=this;this.cb=cb;this.on=false;
+  this.observe=function(){this.on=true;};this.disconnect=function(){this.on=false;};};
+var SEC={style:{display:''},scrollIntoView:function(o){seen.push(o.block);}};
+document.getElementById=function(id){return id==='gMain'?{}:id==='gsec-documents'?SEC:null;};
+"""
+
+
+@needs_node
+def test_a_box_opened_from_elsewhere_stays_on_top_while_cards_above_it_load():
+    """PR 8: an account-page issue opens the grant at its box. Cards above the box (the
+    disbursement schedule, the AI read) load after the jump and push it down, so the page keeps
+    it at the top while it settles, and lets go once the reader scrolls or after 4 seconds."""
+    r = _run("{grew:seen.slice(), held:obs.on, events:Object.keys(L).sort(), timer:T.map(function(t){return t[1];}),"
+             "after:(L.wheel(), obs.on), left:Object.keys(L).length}",
+             _HOLD_DOM + "_pgHold('documents'); obs.cb(); obs.cb();")
+    assert r["grew"] == ["start", "start"]
+    assert r["held"] is True
+    assert r["events"] == ["keydown", "mousedown", "touchstart", "wheel"]
+    assert r["timer"] == [4000]
+    assert r["after"] is False and r["left"] == 0

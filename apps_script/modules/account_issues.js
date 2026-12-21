@@ -29,12 +29,14 @@ function _aiTally(x){
 
 // One group's rows. `open(i)` returns [onclick, link text] for a row.
 function _aiRows(issues,open){
+  // The dot sits in the flag's own cell, so on a phone it stays beside the title (a `mark` cell
+  // drops under it, which suits a status pill, not a dot).
   return table([
-    {label:'',kind:'mark',cell:function(i){return '<span class="inline-block w-2 h-2 rounded-full mt-1.5 '+((window._ISS_DOT||{})[i.severity]||'bg-zinc-300')+'"></span>';}},
     {label:'Flag',kind:'lead',cell:function(i){var ai=i.family==='concern';
-      return '<span class="text-zinc-800">'+esc((ai?'Donor: ':'')+(i.label||i.code))+'</span>'+
+      return '<div class="flex items-start gap-2"><span class="inline-block w-2 h-2 rounded-full mt-1.5 shrink-0 '+((window._ISS_DOT||{})[i.severity]||'bg-zinc-300')+'"></span><div class="min-w-0">'+
+        '<span class="text-zinc-800">'+esc((ai?'Donor: ':'')+(i.label||i.code))+'</span>'+
         (i.detail?'<div class="text-xs text-zinc-500 font-normal">'+(ai?'<span class="uppercase tracking-wide text-zinc-400 mr-1">AI read of the channel</span>':'')+
-          esc(String(i.detail).split(' — an AI read')[0])+'</div>':'');}},
+          esc(String(i.detail).split(' — an AI read')[0])+'</div>':'')+'</div></div>';}},
     {label:'Opens',cls:'whitespace-nowrap',cell:function(i){var o=open(i);
       return '<a class="text-teal-700 hover:underline cursor-pointer" onclick="'+o[0]+'">'+esc(o[1])+'</a>';}}
   ],issues);}

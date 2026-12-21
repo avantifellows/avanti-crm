@@ -1,16 +1,17 @@
 // "On this page": the rail beside a detail page's boxes (grant page redesign, PR 4, Dec 2026).
 //
-// Replaces the grant page's chip strip (grant_sections.js, which the account page keeps until
-// PR 8). A quiet list on the left holds every box, grouped under Money, Delivery and
-// Relationship, and stays in view as you scroll, lighting up the box you are in. A box with an
-// open flag gets a red dot (amber when its worst flag is amber); a box with only switched-off
-// flags gets a hollow grey one. Needs attention and Tasks carry their counts. Under 1100px the
-// rail folds into one "Jump to" dropdown above the boxes.
+// Replaces the chip strip both detail pages had (grant_sections.js, gone since PR 8). A quiet
+// list on the left holds every box, grouped under Money, Delivery and Relationship, and stays in
+// view as you scroll, lighting up the box you are in. A box with an open flag gets a red dot
+// (amber when its worst flag is amber); a box with only switched-off flags gets a hollow grey one.
+// Needs attention and Tasks carry their counts. Under 1100px the rail folds into one "Jump to"
+// dropdown above the boxes.
 //
 // Use: draw the body with _pgShell(boxesHtml) after building the boxes with box()
 // (box.js registers each one), setView it, then call _pgInit(). _pgJump(key) scrolls to a box.
 // go('grant', id, '#box') opens a page at a box: go() leaves the box in window._goBox and
-// _pgInit scrolls there once the page has drawn (the account page uses this from PR 8).
+// _pgInit scrolls there once the page has drawn, then holds it at the top while late cards load
+// above it (_pgHold). The account page's Needs attention lines open grant boxes this way (PR 8).
 
 (function(){
   var GROUPS=[['top',''],['money','Money'],['delivery','Delivery'],['relationship','Relationship']];
@@ -98,7 +99,19 @@
       window.addEventListener('scroll',SPY,{passive:true});window.addEventListener('resize',function(){offsets();SPY();});}
     spy();
     var want=window._goBox;window._goBox='';
-    if(want)setTimeout(function(){_pgJump(want);},0);};
+    if(want)setTimeout(function(){if(_pgJump(want))hold(want);},0);};
+
+  // Opened at a box (go(..., '#box'), e.g. from the account page's Needs attention): boxes above it
+  // can grow after the jump (the disbursement schedule and the AI read load late) and push it down
+  // the page. Keep it at the top while the page settles, until the reader scrolls or 4s pass.
+  function hold(k){
+    var main=document.getElementById('gMain');if(!main||!window.ResizeObserver)return;
+    var EV=['wheel','touchstart','keydown','mousedown'],ro;
+    var stop=function(){if(ro)ro.disconnect();EV.forEach(function(e){window.removeEventListener(e,stop,true);});};
+    ro=new ResizeObserver(function(){var sec=document.getElementById('gsec-'+k);if(sec&&sec.style.display!=='none')sec.scrollIntoView({block:'start'});});
+    ro.observe(main);EV.forEach(function(e){window.addEventListener(e,stop,true);});
+    setTimeout(stop,4000);}
+  window._pgHold=hold;
 })();
 
-if(typeof module!=='undefined'&&module.exports)module.exports={_pgShell:window._pgShell,_pgJump:window._pgJump};
+if(typeof module!=='undefined'&&module.exports)module.exports={_pgShell:window._pgShell,_pgJump:window._pgJump,_pgHold:window._pgHold};
