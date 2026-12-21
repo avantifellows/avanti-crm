@@ -51,8 +51,10 @@ the report date, set the budget) and the flag clears the next time the page load
 ## Tasks
 
 The **Tasks** box shows this grant's own open tasks: ones linked to this grant, and its reporting
-and meeting tasks. The account's other tasks stay on the account page. Click a task for its
-evidence, **Open** and **✓ Done**.
+and meeting tasks. The account's other tasks stay on the account page. Tick a task done (with
+**Undo**), change its owner or due date in the row, or **Close…** it with a note. Each flag has
+**+ Task**, which makes the flag's own task; it closes itself when the flag is fixed. See
+[Tasks on the grant page](page:grant-tasks).
 
 ## Don't flag and Not needed
 
@@ -90,6 +92,5 @@ and only an admin can undo it. A switch-off on one grant wins over the default f
 
 ## Not yet
 
-- **+ Task** on a Needs attention line, to make a task from a flag, comes in a later update.
 - The account page keeps its section chips for now; it moves to this layout later.
 - The **AI read** concern about a donor is still account-wide, set from the account page.

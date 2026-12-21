@@ -100,8 +100,8 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
   var body={
     attention:[att.html,{count:(p.attention||[]).length,sub:att.sub}],
     // This grant's tasks only (FR, 21 Dec 2026); the account's other tasks stay on the account page.
-    tasks:[_needLines(_needItems(p.tasks),''),   // no 'this grant' tag: every task here is this grant's
-     {count:_needItems(p.tasks).length}],   // p.tasks is {items}, as getTodos
+    // Ticked, edited and closed in place (PR 5, modules/task_list.js).
+    tasks:[_grantTasksHtml(p,g),{count:((p.tasks||{}).items||[]).length}],
     details:[det],
     // Committed, received, pending and scheduled, then payouts and gifts in one table; it took in
     // the Budget by year and Disbursement schedule boxes (PR 6).
@@ -130,3 +130,19 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
   _pgInit();
 });}
 
+
+// The Tasks box (PR 5): task_list.js, told which flags fire, how to switch one off and how to add
+// a task here. A sync error (grant_view.grant_tasks) shows above the list.
+function _grantTasksHtml(p,g){
+  var t=p.tasks||{},fl=p.flags||{};
+  var firing=function(code,item){
+    var hit=null;Object.keys(fl).forEach(function(k){(fl[k]||[]).forEach(function(r){
+      if(!hit&&r.code===code&&(r.item||'')===(item||'')&&r.state==='fired'&&!r.switched_off)hit=r;});});
+    return hit;};
+  var err=t.sync&&t.sync.error?'<div class="mb-2 text-sm text-rose-700" role="alert">'+esc(t.sync.error)+'</div>':'';
+  return err+taskList({key:'gTasks',items:t.items||[],done:t.done||[],firing:firing,
+    dontFlag:function(code,item){var r=firing(code,item);_flagDialog(r?r.page_box:'tasks',{code:code,item:item});},
+    addTask:function(){window._formPrefill={account:g.account||'',grant:g.grant_name||''};openForm('Tasks',null,function(){_routeKeep();});},
+    go:function(r){if(r.store==='meeting')_pgJump('meetings');else _pgJump('details');},
+    onChange:function(){_routeKeep();}});
+}

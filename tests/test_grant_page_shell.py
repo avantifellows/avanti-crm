@@ -40,7 +40,7 @@ function _gfBucket(s){return _GF[String(s||'').toLowerCase()]||'';}
 """
 
 _SRC = "".join((MODS / f).read_text() + "\n" for f in
-               ("fmt.js", "status_ui.js", "ui_table.js", "box.js", "page_rail.js", "flag_ui.js"))
+               ("fmt.js", "status_ui.js", "ui_table.js", "box.js", "page_rail.js", "flag_ui.js", "task_list.js"))
 
 
 def _run(expr: str, extra: str = ""):
@@ -123,7 +123,14 @@ def test_needs_attention_lists_open_flags_with_go_and_the_ones_off_on_purpose():
     got = _run(f"_attentionHtml({json.dumps(p)},{{budget:'Budget and utilisation',documents:'Documents'}})")
     assert "No budget" in got["html"] and "Go ↓" in got["html"] and "_pgJump(" in got["html"]
     assert "Budget and utilisation" in got["html"]
-    assert "+ Task" not in got["html"], "+ Task arrives with PR 5"
+    # PR 5: "+ Task" on each open flag calls addFlagTask; once the grant has that flag's task it
+    # reads "Task ↓" and jumps to the Tasks box instead.
+    assert "+ Task" in got["html"] and "_flagTask(" in got["html"] and "BUD-NONE" in got["html"]
+    linked = _run(f"_attentionHtml({json.dumps(p)},{{}})",
+                  "window._GP={tasks:{items:[{flag_code:'BUD-NONE',flag_item:''}]}};")
+    assert "Task ↓" in linked["html"] and "_flagTask(" not in linked["html"]
+    CAN_RO = _run(f"_attentionHtml({json.dumps(p)},{{}})", "CAN=false;")
+    assert "+ Task" not in CAN_RO["html"], "read-only users get no + Task"
     assert "Not flagged on purpose" in got["html"] and "MoU missing" in got["html"]
     assert got["sub"] == "1 box red"
     empty = _run("_attentionHtml({attention:[],flags:{}},{})")

@@ -22,7 +22,8 @@ meetings, comms, pickers), plus:
   attention     the open results, most severe first: the "Needs attention" list
   counts        flag_engine.counts: the same three Issues numbers Giving and the account page show
   switch_offs   flag_suppressions.history: every switch-off on the grant, lifted ones included
-  tasks         {items}: this grant's tasks only (FR team, 21 Dec 2026)
+  tasks         {items, done, sync}: this grant's tasks only (FR team, 21 Dec 2026); PR 5 adds
+                the closed ones and runs the flag-task sync on read (grant_tasks)
   money         grant_money.view: committed, received, pending, scheduled; by_year; the payouts
                 and linked gifts in date order; the account's gifts that could be linked (PR 6)
 
@@ -150,21 +151,36 @@ def grant_core(user, grant_id: str) -> dict:
                                                       if c.get("cost_centre")})}
 
 
-def grant_tasks(user, g: dict, account_id: str) -> dict:
-    """{items}: getTodos for the account, narrowed to this grant (see WHICH TASKS above)."""
+def grant_tasks(user, g: dict, account_id: str, results: list | None = None) -> dict:
+    """{items, done, sync}: the Tasks box (see WHICH TASKS above). Manual tasks come from
+    flag_tasks.page_rows, which carries the flag link, the close note and the owner's name, and
+    which also lists the closed ones for "Show done". The other rows (reporting, submission
+    deadlines, meetings) come from getTodos as before.
+
+    When `results` is given, flag_tasks.sync runs first, so a flag fixed since the last visit has
+    already closed its task. If the sync fails the page still draws: the error is logged with its
+    stack and returned in `sync.error`, which the page shows (errors are loud, not page-breaking)."""
+    import logging
     import server
-    if not account_id:
-        return {"items": []}
-    gid, name, acct = g.get("grant_id") or "", (g.get("grant_name") or "").strip(), (g.get("account") or "").strip()
-    named = {t.get("task_id") for t in server._rows("tasks")
-             if name and (t.get("grant") or "").strip() == name and (t.get("account") or "").strip() == acct}
+    import flag_tasks
+    sync = {"changed": []}
+    if results is not None:
+        try:
+            sync["changed"] = flag_tasks.sync(g, results)
+        except Exception as e:  # noqa: BLE001 — logged with stack, shown on the page
+            logging.getLogger(__name__).exception("flag task sync failed for %s", g.get("grant_id"))
+            sync["error"] = f"Could not bring the flag tasks up to date: {e}"
+    rows = flag_tasks.page_rows(g)
     items = []
-    for t in (server.getTodos(user, account_id) or {}).get("items") or []:
-        if t.get("grant_id") == gid:
-            items.append(t)
-        elif t.get("store") == "tasks" and t.get("task_id") in named:
-            items.append(dict(t, grant_id=gid))
-    return {"items": items}
+    if account_id:
+        gid = g.get("grant_id") or ""
+        for t in (server.getTodos(user, account_id) or {}).get("items") or []:
+            if (t.get("grant_id") == gid and t.get("store") not in ("tasks", "concern")
+                    and t.get("near_term") is not False):
+                items.append(dict(t, source=t.get("source") or t.get("store")))
+    items += rows["open"]
+    items.sort(key=lambda r: (not r.get("deadline"), str(r.get("deadline") or "")[:10], r.get("text") or ""))
+    return {"items": items, "done": rows["done"], "sync": sync}
 
 
 def getGrantPage(user, grant_id):
@@ -185,7 +201,7 @@ def getGrantPage(user, grant_id):
         counts=flag_engine.counts([{"account_id": p["account_id"], "account": g.get("account"),
                                     "flags": results}]),
         switch_offs=flag_suppressions.history(grant_id),
-        tasks=grant_tasks(user, g, p["account_id"]),
+        tasks=grant_tasks(user, g, p["account_id"], results),
         money=grant_money.view(g))   # the Committed and received box (grant_money.py, PR 6)
     return p
 

@@ -323,3 +323,35 @@ def test_a_viewer_cannot_add_or_close(crm_full):
     assert status == 403
     status, _ = _rpc("getGrantTasks", ["GR-EXF"], user="viewer@avantifellows.org")
     assert status == 200
+
+
+# --- the grant page read (grant_view.getGrantPage) -------------------------------------------------
+
+def test_the_grant_page_read_syncs_and_lists_open_and_done(crm_full):
+    import webdb
+    import grant_view
+    _seed(webdb)
+    tid = ft.addFlagTask(USER, "GR-EXF", "DOC-MOU", "mou_link")["task_id"]
+    p = grant_view.getGrantPage(USER, "GR-EXF")
+    row = next(r for r in p["tasks"]["items"] if r.get("task_id") == tid)
+    assert (row["store"], row["flag_code"], row["flag_item"]) == ("tasks", "DOC-MOU", "mou_link")
+    assert p["tasks"]["sync"] == {"changed": []} and p["tasks"]["done"] == []
+    _set_mou("https://drive.example.org/mou")
+    p = grant_view.getGrantPage(USER, "GR-EXF")          # the read itself closes the fixed flag's task
+    assert tid not in [r.get("task_id") for r in p["tasks"]["items"]]
+    done = next(r for r in p["tasks"]["done"] if r["task_id"] == tid)
+    assert done["status"] == "Done" and done["close_note"].startswith("MoU link added by ")
+    assert [c["action"] for c in p["tasks"]["sync"]["changed"]] == ["close"]
+
+
+def test_a_sync_failure_is_shown_on_the_page_not_swallowed(crm_full, monkeypatch, caplog):
+    import webdb
+    import grant_view
+    _seed(webdb)
+
+    def boom(*a, **k):
+        raise RuntimeError("change log unreadable")
+    monkeypatch.setattr(ft, "sync", boom)
+    p = grant_view.getGrantPage(USER, "GR-EXF")
+    assert "change log unreadable" in p["tasks"]["sync"]["error"]
+    assert any("flag task sync failed" in r.message and r.exc_info for r in caplog.records), "logged with its stack"

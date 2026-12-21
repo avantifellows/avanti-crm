@@ -73,7 +73,8 @@
       var sw=open.some(function(r){return r.suppressible;})&&_canEdit();
       ban='<div class="gbox-ban '+(open.some(function(r){return r.severity==='red';})?'red':'amber')+'" role="status"><ul>'+
         open.map(function(r){return '<li><b>'+esc((r.family==='concern'?'Donor: ':'')+(r.label||r.code))+'.</b>'+
-          (r.detail?' <span class="d">'+esc(String(r.detail).split(' — an AI read')[0])+'</span>':'')+'</li>';}).join('')+'</ul>'+
+          (r.detail?' <span class="d">'+esc(String(r.detail).split(' — an AI read')[0])+'</span>':'')+
+          (typeof _flagTaskLink==='function'&&_flagTaskLink(r)?' <span class="d">· '+_flagTaskLink(r)+'</span>':'')+'</li>';}).join('')+'</ul>'+
         (sw?'<a onclick="_flagDialog('+aesc(JSON.stringify(key))+')">Don\u2019t flag…</a>':'')+'</div>';
     }
     return '<section id="gsec-'+aesc(key)+'" data-box="'+aesc(key)+'"'+(o.hideIfEmpty?' data-box-hide-empty':'')+

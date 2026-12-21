@@ -27,7 +27,7 @@
         "grant-flexibility",
         "mou-status-and-utilised",
         "committed-and-received", "disbursement-schedule",
-        "numbers-and-status-colours", "grant-flags",
+        "numbers-and-status-colours", "grant-flags", "grant-tasks",
         "ai-summaries"
       ]
     },

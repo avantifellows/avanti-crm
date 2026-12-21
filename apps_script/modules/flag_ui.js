@@ -28,7 +28,7 @@ function _attentionHtml(p,titles){
       {label:'Flag',kind:'lead',cell:function(r){return '<b class="font-semibold text-zinc-900">'+esc((r.family==='concern'?'Donor: ':'')+(r.label||r.code))+'</b>'+
         (r.detail?'<div class="text-xs text-zinc-500 font-normal">'+esc(String(r.detail).split(' — an AI read')[0])+'</div>':'');}},
       {label:'Box',cell:function(r){return esc((titles||{})[r.page_box]||r.page_box);}},
-      {label:'',kind:'acts',cell:go}],rows,{id:'gAttn'})
+      {label:'',kind:'acts',cell:function(r){return '<span class="inline-flex gap-3">'+_flagTaskLink(r)+go(r)+'</span>';}}],rows,{id:'gAttn'})
     :'<div class="text-sm text-zinc-500">Nothing needs attention on this grant.</div>';
   if(off.length)h+='<details class="mt-3 text-sm" open><summary class="cursor-pointer text-zinc-500">Not flagged on purpose · '+off.length+'</summary>'+
     '<div class="mt-2">'+off.map(function(r){return '<div class="flex items-start justify-between gap-3 py-1 border-t border-zinc-100 first:border-0 text-zinc-600">'+

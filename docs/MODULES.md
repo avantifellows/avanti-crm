@@ -1697,8 +1697,8 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
   `go('grant', id, '#box')` leaves the box in `window._goBox`, and `_pgInit` scrolls there, then
   `_pgHold` keeps the box at the top while cards above it finish loading (a `ResizeObserver` on
   `#gMain`, until the reader scrolls, types or clicks, or 4 seconds pass).
-- **`flag_ui.js`**: `_attentionHtml(p, titles)` (the Needs attention table with **Go ↓**; "+ Task"
-  waits for PR 5) and `_flagDialog(boxKey, pre)` / `_flagUndo(id)`, which refuse an empty note before
+- **`flag_ui.js`**: `_attentionHtml(p, titles)` (the Needs attention table with **+ Task** (PR 5,
+  below) and **Go ↓**) and `_flagDialog(boxKey, pre)` / `_flagUndo(id)`, which refuse an empty note before
   calling `dontFlag` / `setNotNeeded` / `setFlagDefault` / `liftSuppression`, show server errors in
   the dialog, and refresh with `_routeKeep()`.
 - **Header**: the status once, as `statusMenu` (Details lost its Status select; its first group is now
@@ -1707,6 +1707,54 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
 - **Left as it was**: Giving keeps `issues.js`. (The account page moved to boxes and the rail in
   PR 8, and `grant_sections.js` was deleted.) The AI concern stays account-wide (undecided). The boxes'
   contents are unchanged until PRs 5-7.
+
+### Tasks from the grant page and tasks linked to flags (`flag_tasks.py`, `task_list.js`, December 2026)
+PR 5 of `docs/PLAN-grant-page-redesign.md`. The FR team asked to mark tasks done, edit and close them
+from the grant page. Learn page: `docs/help/grant-tasks.md`.
+
+- **Columns** (`_COLUMN_MIGRATIONS["tasks"]`, TEXT, upgrade-only): `flag_code`, `flag_item` (the flag
+  a task was made from, and which instance: a reporting id, `mou_link`, a grant code),
+  `close_note`, `closed_by`, `closed_at`.
+- **`addFlagTask(grant_id, code, item, title, due)`**: one open task per grant, flag and item. An open
+  one is returned (`existing`), a closed one reopened (`reopened`, logged `flag-reopen`), else a new
+  task is made through `saveRecord` (owner `_grant_fr_poc`, grant stored by name as the Tasks form
+  does). REP-OVERDUE / REP-OVERDUE-ACCT / REP-SOON return `{kind:'reporting'}` (the reporting row is
+  the task); CONCERN returns `{kind:'concern'}` (the account's concern task). Editors only.
+- **`closeTask(task_id, reason, note)`**: reason `cancelled` / `not_needed` (status Cancelled) or
+  `done_elsewhere` (Done); the note is required (`UserError` → HTTP 400) and stored in `close_note`
+  as "‹Reason›: ‹note›". **`setTaskStatus`** now delegates to `flag_tasks.set_status`: a close
+  stamps `closed_by` / `closed_at`; a reopen (Undo, Reopen) clears the close fields; an unknown
+  task id is an error instead of a silent no-op. Both log to `changelog`.
+- **`sync(g, results)`** runs on every `getGrantPage` read (`grant_view.grant_tasks`) and applies
+  docs/FLAGS.md's four conditions to the grant's flag-linked tasks: a rule that did not run (Ended
+  grant) or read `unknown` (no Budget app) changes nothing; a live fired flag reopens a task the
+  sync closed, and never closes one (ticking done does not clear a flag); a switched-off flag closes
+  the task Cancelled with the switch-off's note; a cleared flag closes it Done only when
+  `evidence()` finds the fixing edit in the change log since the task was opened or last reopened
+  (`FIXES` maps each code to the field, action or record that fixes it), with a note naming the
+  edit, who and when. With no edit it sets `close_note` to "Flag cleared: check" and leaves the task
+  open. FR-UNCHECKED that becomes FR-CHANGED carries its task (`CARRY`). Writes are by
+  `SYNC_USER = "flag check"`, logged `flag-sync-<action>`. A sync failure is logged with its stack
+  and returned as `tasks.sync.error`, which the page shows; it does not break the page.
+- **Decision 7 is still open.** `CLOSE_WITHOUT_EDIT = False` is the recommended rule (close only
+  with an edit behind the clear). Setting it to `True` closes on any clear, with a note saying no
+  edit was found. A one-line change; `tests/test_flag_tasks.py` covers both settings.
+- **`getGrantPage.tasks`** is now `{items, done, sync}`: `items` = `flag_tasks.page_rows(g).open`
+  (store `tasks`, with flag link, close note, owner name) plus the grant's reporting / meeting /
+  submission-deadline rows from `getTodos` (near-term only, concern excluded); `done` = closed tasks,
+  newest first. **`getGrantTasks(grant_id)`** (read) returns the same rows on their own.
+  `python -m flag_tasks --dry-run | --apply` runs the sync over every grant with a flag task (no
+  cron yet: dry-run it on prod first).
+- **`task_list.js`** — `taskList({key, items, done, firing, dontFlag, addTask, addLabel, go,
+  onChange})`: a `ui_table.js` table (cards under 700px). Tick → `setTaskStatus(Done)` with a
+  5-second Undo (`TL_UNDO_MS`) that puts the old status back; a reporting row goes through
+  `_proofDone`; a task whose flag still fires asks first (Mark done anyway / Don't flag…). Owner and
+  Due → `bulkTaskAction('reassign' | 'due')`; Edit → `openForm('Tasks')`; Close… → `closeTask`, note
+  required in the dialog too. Meeting and deadline rows get **Go ↓**, no tick. `_flagTaskLink(r)` /
+  `_flagTask(code, item)` draw and run **+ Task** (or **Task ↓** once the flag has its task) in
+  Needs attention and the box banners (`box.js`). Built to be reused by the account page (PR 8).
+- **Known limit.** Flag tasks find their grant by name and account (as the Tasks form stores it), so
+  renaming a grant detaches its tasks, as it already did for every manual task.
 
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
 The Giving page's three adjacent flag cells — Docs, Budget, and the ⚠ open-needs count — are one

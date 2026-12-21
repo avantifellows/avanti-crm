@@ -10,7 +10,8 @@
 //   done       closed rows, newest first, for "Show done"
 //   firing     fn(code, item) -> the open flag result, or null: is the task's flag still firing?
 //   dontFlag   fn(code, item): open the page's "Don't flag" dialog (flag_ui.js) for that flag
-//   addTask    fn(): "+ Task on this grant"
+//   addTask    fn(): the "+ Task" link; addLabel names it (default "+ Task on this grant")
+//   go         fn(row): where a row that is not a task goes (a meeting, a submission deadline)
 //   onChange   fn(): redraw after a change the list cannot show by itself (an Edit, a Reopen)
 //
 // What each control does (all write through the CRM's existing task paths; closeTask is new
@@ -35,6 +36,8 @@ function _tlSub(r){
   var bits=[];
   if(r.store==='reporting')bits.push('report · mark done with its proof link');
   else if(r.flag_code)bits.push('from the flag '+r.flag_code);
+  else if(r.store==='meeting')bits.push('meeting');
+  else if(r.store==='grant_deadline')bits.push('submission deadline');
   else bits.push(r.source==='manual'||!r.source?'task':r.source);
   var h='<div class="text-xs text-zinc-500 font-normal">'+esc(bits.join(' · '))+'</div>';
   if(r.check)h+='<div class="text-xs text-amber-800 font-normal" data-tl-check>'+esc(r.close_note)+'</div>';
@@ -56,9 +59,12 @@ function _tlDueCell(key,i,r){
   return '<input type="date" aria-label="Due" value="'+aesc(d)+'" class="text-sm border border-zinc-200 rounded px-1 py-0.5 '+
     (late?'text-rose-700':'')+'" onchange="_tlDue('+aesc(JSON.stringify(key))+','+i+',this)">';}
 
+function _tlTickable(r){return r.store==='tasks'||r.store==='reporting';}
+
 function _tlActs(key,i,r){
-  if(!_canEdit())return '';
   var k=aesc(JSON.stringify(key)),b='class="text-xs px-2 py-0.5 border border-zinc-300 rounded-md bg-white text-zinc-700 hover:bg-zinc-50"';
+  if(!_tlTickable(r))return _tl(key).go?'<a class="text-xs text-teal-700 hover:underline cursor-pointer whitespace-nowrap" onclick="_tlGo('+k+','+i+')">Go ↓</a>':'';
+  if(!_canEdit())return '';
   if(r.store==='reporting')return '<button type="button" '+b+' onclick="_tlEdit('+k+','+i+')">Open report</button>';
   return '<button type="button" '+b+' onclick="_tlEdit('+k+','+i+')">Edit</button> '+
     '<button type="button" '+b+' onclick="_tlClose('+k+','+i+')">Close…</button>';}
@@ -82,10 +88,10 @@ function taskList(o){
   var items=o.items||[],k=aesc(JSON.stringify(key));
   var head='<div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-sm">'+
     '<span class="text-zinc-500" data-tl-count>'+items.length+' open</span>'+
-    '<span>'+(o.addTask&&_canEdit()?'<a class="text-teal-700 hover:underline cursor-pointer" onclick="_tlAdd('+k+')">+ Task on this grant</a>':'')+'</span></div>';
+    '<span>'+(o.addTask&&_canEdit()?'<a class="text-teal-700 hover:underline cursor-pointer" onclick="_tlAdd('+k+')">'+esc(o.addLabel||'+ Task on this grant')+'</a>':'')+'</span></div>';
   var rows=table([
-      {label:'',kind:'mark',cell:function(r,i){return '<input type="checkbox" aria-label="Mark done" class="w-4 h-4 accent-teal-700"'+
-        (_canEdit()?'':' disabled')+' onchange="_tlTick('+k+','+i+',this)">';}},
+      {label:'',kind:'mark',cell:function(r,i){return _tlTickable(r)?'<input type="checkbox" aria-label="Mark done" class="w-4 h-4 accent-teal-700"'+
+        (_canEdit()?'':' disabled')+' onchange="_tlTick('+k+','+i+',this)">':'<span class="inline-block w-2 h-2 rounded-full bg-zinc-300 mt-1.5" aria-hidden="true"></span>';}},
       {label:'Task',kind:'lead',cell:function(r){return '<div class="text-zinc-900">'+esc(r.text||'(no title)')+'</div>'+_tlSub(r);}},
       {label:'Owner',cell:function(r,i){return _tlOwnerCell(key,i,r);}},
       {label:'Due',cell:function(r,i){return _tlDueCell(key,i,r);}},
@@ -163,6 +169,8 @@ function _tlEdit(key,i){
   if(r.store==='reporting'){if(typeof _pgJump==='function')_pgJump('reporting');else if(r.grant_id)go('grant',r.grant_id);return;}
   openForm('Tasks',r.task_id,function(){if(o.onChange)o.onChange();});}
 
+function _tlGo(key,i){var o=_tl(key);if(o&&o.go)o.go(o.items[i]);}
+
 function _tlAdd(key){
   var o=_tl(key);if(o&&o.addTask)o.addTask();}
 
@@ -200,5 +208,29 @@ function _tlReopen(key,i){
     if(res&&res.error){_toast(res.error,true);return;}
     _toast('Reopened',false,true);if(o.onChange)o.onChange();});}
 
+// "+ Task" on a flag. The server opens the flag's own task, or the one already open, or reopens
+// the closed one (one open task per grant, flag and item). A reporting flag's task is its
+// reporting row, and the AI concern's is the account's concern task: those are not made twice.
+// When the grant already has a task for this flag, the link reads "Task ↓" and jumps to it.
+function _flagTaskOf(code,item){
+  var t=((window._GP&&_GP.tasks)||{}).items||[];
+  for(var i=0;i<t.length;i++)if(t[i].flag_code===code&&(t[i].flag_item||'')===(item||''))return t[i];
+  return null;}
+function _flagTaskLink(r){
+  if(!r||!r.code||!_canEdit())return '';
+  if(_flagTaskOf(r.code,r.item||''))return '<a class="text-teal-700 hover:underline cursor-pointer whitespace-nowrap" onclick="_pgJump(\'tasks\')">Task ↓</a>';
+  return '<a class="text-teal-700 hover:underline cursor-pointer whitespace-nowrap" onclick="_flagTask('+
+    aesc(JSON.stringify(r.code))+','+aesc(JSON.stringify(r.item||''))+','+aesc(JSON.stringify(r.label||''))+')">+ Task</a>';}
+function _flagTask(code,item,label,gid){
+  gid=gid||((window._GP&&_GP.grant)||{}).grant_id;
+  if(!_canEdit()){_toast('Read-only access — ask an FR admin for edit rights',true);return;}
+  runF('addFlagTask',[gid,code,item||'',label||''],function(res){
+    if(!res||res.ok===false){_toast((res&&res.error)||'Could not add the task',true);return;}
+    if(res.kind==='reporting'){_toast('This flag\u2019s task is its reporting row',false,true);if(typeof _pgJump==='function')_pgJump('reporting');return;}
+    if(res.kind==='concern'){_toast('The concern has its own task on the account',false,true);if(res.account_id)go('donor',res.account_id);return;}
+    _toast(res.created?'Task added':res.reopened?'Task reopened':'The task is already open',false,true);
+    if(typeof _routeKeep==='function')_routeKeep();},
+    function(e){_toast((e&&e.message)||String(e||'Could not add the task'),true);});}
+
 if(typeof module!=='undefined'&&module.exports)module.exports={taskList:taskList,TL_UNDO_MS:TL_UNDO_MS,TL_REASONS:TL_REASONS,
-  _tlTick:_tlTick,_tlDone:_tlDone,_tlClose:_tlClose,_tlOwner:_tlOwner,_tlDue:_tlDue,_tlReopen:_tlReopen};
+  _tlTick:_tlTick,_flagTask:_flagTask,_flagTaskLink:_flagTaskLink,_tlDone:_tlDone,_tlClose:_tlClose,_tlOwner:_tlOwner,_tlDue:_tlDue,_tlReopen:_tlReopen};

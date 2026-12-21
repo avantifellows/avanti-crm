@@ -166,3 +166,17 @@ def test_owner_and_due_write_through_bulk_task_action():
     assert got["calls"] == [["bulkTaskAction", ["reassign", [{"store": "tasks", "id": "TASK-a"}], "RV"]],
                             ["bulkTaskAction", ["due", [{"store": "reporting", "id": "RT-1"}], "2027-02-01"]]]
     assert got["opened"] == [["Tasks", "TASK-b"]]
+
+
+@needs_node
+def test_a_meeting_or_deadline_row_has_no_tick_and_goes_to_its_box():
+    got = _run(r"""
+var it=[{store:'meeting',task_id:'MTG-1',text:'Quarterly call',deadline:'2027-01-05'},
+        {store:'grant_deadline',task_id:'GD-GR-EXF',text:'Submit Example Labs',deadline:'2027-01-20'}];
+var h=taskList({key:'gM',items:it,go:function(r){CALLS.push(['go',[r.store]]);},addTask:function(){},addLabel:'+ Task on this account'});
+_tlGo('gM',0);
+process.stdout.write(JSON.stringify({h:h,calls:CALLS}));""")
+    assert 'aria-label="Mark done"' not in got["h"] and "Close…" not in got["h"] and "Edit" not in got["h"]
+    assert got["h"].count("Go ↓") == 2 and "meeting" in got["h"] and "submission deadline" in got["h"]
+    assert "+ Task on this account" in got["h"], "the account page (PR 8) names its own add link"
+    assert ["go", ["meeting"]] in got["calls"]
