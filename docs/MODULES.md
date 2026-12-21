@@ -1706,7 +1706,7 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
 - **Narrow screens**: key/value grids one column under 900px, tables as cards under 700px.
 - **Left as it was**: Giving keeps `issues.js`. (The account page moved to boxes and the rail in
   PR 8, and `grant_sections.js` was deleted.) The AI concern stays account-wide (undecided). Details
-  and Documents are drawn by their own modules since PR 7 (below); the other boxes wait for PRs 5-6.
+  and Documents are drawn by their own modules since PR 7 (below); the Tasks box waits for PR 5.
 
 ### Details by stage, Documents and the proposed flags (`field_stages.py`, `grant_documents.py`, `flag_decisions.py`, December 2026)
 PR 7 of `docs/PLAN-grant-page-redesign.md`.
@@ -1716,7 +1716,7 @@ PR 7 of `docs/PLAN-grant-page-redesign.md`.
   `grant_funnel.bucket`s) plus ended and lost (`stage_of`). Modes: `show`, `view` (read-only: the
   grant code once won), `move` (drawn in another box: meeting cadence → Meetings, MoU status →
   Documents, the money terms → Budget) and `hide`. A moved field stays in Details until its box is in
-  `BOXES_READY` (meetings, documents today; PR 6 adds budget). AF USA hides `AF_INDIA_ONLY` (the money
+  `BOXES_READY` (meetings, documents today; add budget when the Budget box draws the money terms). AF USA hides `AF_INDIA_ONLY` (the money
   terms). `layout(g, fr_poc, board_poc)` is what `getGrantPage` sends as `details`: every field with
   its `mode`, `where` it is drawn, `core` and `blank`, plus `missing` (the `CORE` fields blank at this
   stage, which FIELDS-STAGE reads). **Hiding is display only**: no write path reads it.

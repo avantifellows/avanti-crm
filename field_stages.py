@@ -108,8 +108,8 @@ CORE = {
                   "line_item_adherence", "utilisation"),
 }
 # The boxes that already draw the fields moving to them. Until a box is listed here, Details keeps
-# drawing its fields, so nothing disappears before its new home exists: the money terms wait for
-# the Budget box's rebuild (grant redesign PR 6), which adds "budget" here in one line.
+# drawing its fields, so nothing disappears before its new home exists. The money terms stay in
+# Details (PR 6 did not move them); when the Budget box draws them, add "budget" here.
 BOXES_READY = ("meetings", "documents")
 
 CORE_LABEL = {"amount_ahead": "Amount for FY27–FY29", "renews": "The grant it renews"}
