@@ -31,6 +31,17 @@ def _cols(c, table: str) -> set:
     return {r[1] for r in c.execute(f"PRAGMA table_info({table})")}
 
 
+def contact_accounts(accounts: list, contacts: list) -> dict:
+    """{contact_id: [account ids]}: contacts.account can list several, by id or by name."""
+    by_id = {a.get("account_id") or "": a for a in accounts}
+    by_name = {a.get("account_name") or "": a for a in accounts}
+    out = {}
+    for c in contacts:
+        hits = (by_id.get(r.strip()) or by_name.get(r.strip()) for r in str(c.get("account") or "").split(","))
+        out[c.get("contact_id")] = [a["account_id"] for a in hits if a]
+    return out
+
+
 def latest(aids, contact_account: dict) -> dict:
     """{account_id: (yyyy-mm-dd, source)} for the accounts in `aids`.
 
@@ -69,4 +80,25 @@ def latest(aids, contact_account: dict) -> dict:
             for aid, ts in c.execute("SELECT account_id, MAX(held_on) FROM grant_meetings "
                                      "WHERE status='held' GROUP BY account_id"):
                 hear(aid, ts, "meeting")
+    return out
+
+
+def latest_sent(aids) -> dict:
+    """{account_id: yyyy-mm-dd} of the newest email WE sent the account: activity direction 'out'
+    and account_events email authored "Avanti (sent)". For next_move's "no reply to our email"."""
+    aids = set(aids or ())
+    out: dict = {}
+    with webdb._conn() as c:
+        tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        found = []
+        if "activity" in tables and {"entity_type", "entity_id", "direction", "ts"} <= _cols(c, "activity"):
+            found += c.execute("SELECT entity_id, MAX(ts) FROM activity WHERE entity_type='account' "
+                               "AND direction='out' GROUP BY entity_id").fetchall()
+        if "account_events" in tables:
+            found += c.execute("SELECT account_id, MAX(ts) FROM account_events WHERE source='email' "
+                               "AND IFNULL(author,'')=? GROUP BY account_id", (SENT,)).fetchall()
+    for aid, ts in found:
+        d = str(ts or "")[:10]
+        if aid in aids and d and d > out.get(aid, ""):
+            out[aid] = d
     return out

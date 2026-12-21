@@ -1436,6 +1436,23 @@ summed into **Up for renewal** / **Last amount**. `grant_renewals.missing` and g
 `renewals_missing` (the faint rows in next year's Pipeline) were removed. Tests:
 `tests/test_giving_stages.py`, `tests/test_giving_view_render.py`.
 
+### Next move (`next_move.py`, 21 Dec 2026)
+Each account's most urgent step and its colour. `next_move.account_moves(grants, reports, heard,
+sent, today, f)` runs the rules for every stage (reports on running committed grants; renewals by
+`grant_renewals.renewals_by_id`, `RENEW_WINDOW_DAYS` and `year_end(entity)`; decision dates on
+pipeline asks; silence on cultivation; an unanswered email on prospecting, the statuses in
+`grant_funnel.PROSPECTING`; lapsed won grants within three years) and sorts red → amber → green, ties
+by `RULES` order. `for_accounts(aids, heard)` reads grants and open reporting rows once; "heard" is
+`last_heard.latest`, "sent" is `last_heard.latest_sent`. The code owns the trigger, facts and colour.
+`summaries.Data` works out every move when it loads (`Data.moves`); `_account_ctx` puts the move's
+line in the prompt (NEXT MOVE) and in the fingerprint, and `_account_body` stores the AI's wording as
+`body.next_move = {text, code, line}`, uncited by design (its facts are the CRM's; `_checks` still
+lists numbers the prompt lacks). Lines name dates, never day counts, so they change only with the
+facts. `getGivingHistory` returns `move` per account via `_worded`: the AI's text only while its
+`line` is today's line, else the line itself; and `summary`, the body's standing. The sheet
+draws it with `_gmCell` (giving_status.js); `_gmTask` opens a prefilled task. Tests:
+`tests/test_next_move.py`, `tests/test_summaries.py`, `tests/test_giving_view_render.py`.
+
 ### Giving sheet columns (`giving_status.js`, 21 Dec 2026)
 The columns per stage follow the Dec 2026 mock-up (`_shCols`): Stage first everywhere, frozen
 beside Account (`data-freeze` 2, or 3 with Select on; `list_grid.js` measures `--fz1`/`--fz2`).

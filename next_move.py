@@ -1,0 +1,239 @@
+"""Each account's next move: the most urgent step, its colour, and a line saying it (Dec 2026).
+
+Akshay, 21 Dec 2026: the summaries should read the tasks, the flags and everything else, and
+surface the most urgent immediate step in one or two lines, with a red mark when it is urgent.
+Prospecting: no reply to the last email, follow up. Cultivation: red when there has been no
+contact in a long while. Renewals: contact them before the year ends (March for AF India,
+December for AF USA). Committed: reporting.
+
+CODE decides which move it is and how urgent (this module). The AI only rewords the line, in the
+account summary (summaries.py feeds it `line` and stores `next_move` with the `line` it worded);
+the Giving sheet shows the AI's wording only while that line is still today's, else the line
+itself. So the colour and the facts can never drift from the data. Lines name dates, not day
+counts, so a line stays the same until the facts change.
+
+The rules, by stage. Every rule that fires gives a candidate; the reddest wins, ties going to
+the first in RULES order:
+
+  committed    report_overdue   red     an open report past its deadline (the grant's or the
+                                        account's own)
+               report_due       amber   one due within REPORT_SOON_DAYS
+               on_track         green   nothing else: the next report, if any
+  renewals     renew_now        red     a won grant ends inside RENEW_RED_DAYS, or its year (31 Mar
+                                        AF India, 31 Dec AF USA) does, with no renewal started
+               renew_soon       amber   a won grant ends this year or inside RENEW_WINDOW_DAYS,
+                                        no renewal started
+               renewal_started  green   its renewal is under way: keep it moving
+  pipeline     decision_passed  red     an open ask's decision date has passed
+               decision_soon    amber   one inside DECISION_SOON_DAYS
+               pipeline_quiet   amber   an open ask and nothing from them in QUIET_AMBER days
+  cultivation  quiet_long       red     a conversation started, then nothing from them in
+                                        QUIET_RED days (or never)
+               quiet            amber   nothing in QUIET_AMBER days
+  prospecting  no_reply         red     we wrote NO_REPLY_DAYS or more ago and have heard nothing
+                                        since
+               reach_out        amber   a qualified lead nobody has approached
+  lapsed       lapsed           amber   nothing live, and a won grant ended in the last three years
+
+"Last heard" is last_heard.latest (email or WhatsApp from them, a note, a meeting held); "we
+wrote" is last_heard.latest_sent. A grant marked Not renewing raises no renewal move. The task
+that covers the move is the account's soonest open task (giving_history `next_step`); with
+none, the sheet offers to make one from `line`.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+
+import grant_funnel
+import grant_renewals
+import task_states
+import webdb
+
+REPORT_SOON_DAYS = 30
+RENEW_RED_DAYS = 90
+DECISION_SOON_DAYS = 14
+QUIET_AMBER = 30
+QUIET_RED = 60
+NO_REPLY_DAYS = 10
+LAPSE_YEARS = 3
+
+LEVEL = {"red": 3, "amber": 2, "green": 1}
+RULES = ("report_overdue", "renew_now", "decision_passed", "no_reply", "quiet_long",
+         "report_due", "renew_soon", "decision_soon", "pipeline_quiet", "quiet", "reach_out",
+         "lapsed", "renewal_started", "on_track")
+
+
+def _date(s):
+    try:
+        return _dt.date.fromisoformat(str(s or "")[:10])
+    except ValueError:
+        return None
+
+
+def _fmt(d: _dt.date) -> str:
+    return f"{d.day} {d.strftime('%b')} {d.year}"
+
+
+def year_end(entity: str, today: _dt.date) -> _dt.date:
+    """The last day of the entity's current year: 31 Dec (AF USA books calendar years), else
+    31 Mar (AF India's financial year)."""
+    if entity == "AF USA":
+        return _dt.date(today.year, 12, 31)
+    return _dt.date(today.year if today.month <= 3 else today.year + 1, 3, 31)
+
+
+def _name(g: dict) -> str:
+    return (g.get("grant_name") or g.get("grant_code") or "the grant").strip()
+
+
+def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt.date,
+                  f: dict | None = None) -> list[dict]:
+    """Every move that fires for one account, most urgent first.
+
+    grants: the account's grants (archived ones are skipped here); reports: its open reporting
+    rows (the grants' and its own); heard / sent: yyyy-mm-dd or ''."""
+    f = f or grant_funnel.funnel()
+    live = [g for g in grants if not (g.get("archived") or "").strip()]
+    renewals = grant_renewals.renewals_by_id(live)
+    bucket = {g.get("grant_id"): grant_funnel.bucket(g.get("status"), f) for g in live}
+    hd = _date(heard)
+    quiet = (today - hd).days if hd else None
+    out = []
+
+    def add(code, level, stage, line, **facts):
+        out.append({"code": code, "level": level, "stage": stage, "line": line, **facts})
+
+    # Committed: reporting, on the won grants still running (a Signed grant past its end date has
+    # ended, whatever its status says).
+    def running(g):
+        end = _date(g.get("end_date"))
+        return not end or end >= today
+    committed = [g for g in live if bucket[g.get("grant_id")] == "committed" and running(g)]
+    if committed:
+        dated = sorted((d, r) for r in reports if (d := _date(r.get("deadline"))))
+        late = [(d, r) for d, r in dated if d < today]
+        soon = [(d, r) for d, r in dated if today <= d <= today + _dt.timedelta(days=REPORT_SOON_DAYS)]
+        if late:
+            d, r = late[0]
+            more = f" (+{len(late) - 1} more)" if len(late) > 1 else ""
+            add("report_overdue", "red", "committed",
+                f"{r.get('report_type') or 'Report'} overdue since {_fmt(d)}{more}: send it, or agree a new date.",
+                due=d.isoformat())
+        elif soon:
+            d, r = soon[0]
+            add("report_due", "amber", "committed",
+                f"{r.get('report_type') or 'Report'} due {_fmt(d)}: get the inputs in now.", due=d.isoformat())
+        else:
+            nxt = next((f" Next report: {r.get('report_type') or 'Report'}, {_fmt(d)}." for d, r in dated if d >= today), "")
+            add("on_track", "green", "committed", "On track." + nxt)
+
+    # Renewals: won grants ending this year (or soon), no renewal started.
+    for g in live:
+        if not grant_renewals.won(g.get("status"), f) or (g.get("no_renewal") or "") == "1":
+            continue
+        end = _date(g.get("end_date"))
+        if not end or end < today:
+            continue
+        ent = g.get("entity") or "AF India"
+        ye = year_end(ent, today)
+        left = (end - today).days
+        if end > ye and left > grant_renewals.RENEW_WINDOW_DAYS:
+            continue
+        ren = renewals.get(g.get("grant_id"))
+        if ren:
+            add("renewal_started", "green", "renewals",
+                f"Renewal of {_name(g)} is at {ren.get('status') or 'an early stage'}: keep it moving.",
+                grant_id=g.get("grant_id"), renewal_id=ren.get("grant_id"))
+        elif left <= RENEW_RED_DAYS or (ye - today).days <= RENEW_RED_DAYS:
+            add("renew_now", "red", "renewals",
+                f"{_name(g)} ends {_fmt(end)} and no renewal has started: ask for it now.",
+                grant_id=g.get("grant_id"), due=end.isoformat())
+        else:
+            add("renew_soon", "amber", "renewals",
+                f"{_name(g)} ends {_fmt(end)}: open the renewal conversation.",
+                grant_id=g.get("grant_id"), due=end.isoformat())
+
+    # Pipeline: open asks waiting on a decision.
+    asks = [g for g in live if bucket[g.get("grant_id")] == "pipeline"]
+    if asks:
+        dates = sorted(d for g in asks if (d := _date(g.get("decision_date"))))
+        passed = [d for d in dates if d < today]
+        if passed:
+            add("decision_passed", "red", "pipeline",
+                f"The decision was due {_fmt(passed[-1])}: ask where it stands.", due=passed[-1].isoformat())
+        elif dates and dates[0] <= today + _dt.timedelta(days=DECISION_SOON_DAYS):
+            add("decision_soon", "amber", "pipeline",
+                f"Decision due {_fmt(dates[0])}: check in before then.", due=dates[0].isoformat())
+        if quiet is None or quiet > QUIET_AMBER:
+            add("pipeline_quiet", "amber", "pipeline",
+                "Nothing from them on record: follow up on the proposal." if quiet is None
+                else f"Nothing from them since {_fmt(hd)}: follow up on the proposal.")
+
+    # Cultivation (a conversation started) and Prospecting (before one).
+    early = [g for g in live if bucket[g.get("grant_id")] == "cultivation"]
+    prospect = [g for g in early if str(g.get("status") or "").strip().lower() in grant_funnel.PROSPECTING]
+    talking = [g for g in early if g not in prospect]
+    if talking:
+        if quiet is None or quiet > QUIET_RED:
+            add("quiet_long", "red", "cultivation",
+                "No contact on record: get back in touch." if quiet is None
+                else f"No contact since {_fmt(hd)}: get back in touch.")
+        elif quiet > QUIET_AMBER:
+            add("quiet", "amber", "cultivation", f"No contact since {_fmt(hd)}: plan the next conversation.")
+    if prospect and not talking:
+        sd = _date(sent)
+        if sd and (not hd or hd < sd) and (today - sd).days >= NO_REPLY_DAYS:
+            add("no_reply", "red", "prospecting",
+                f"No reply to our email of {_fmt(sd)}: follow up.", sent=sd.isoformat())
+        elif all(str(g.get("status") or "").strip().lower() == "qualified lead" for g in prospect) and not sd:
+            add("reach_out", "amber", "prospecting", "Not approached yet: make the first contact.")
+
+    # Lapsed: nothing live, a won grant that ended in the last three years.
+    if not committed and not any(bucket[g.get("grant_id")] in ("pipeline", "cultivation") for g in live):
+        cut = _dt.date(today.year - LAPSE_YEARS, today.month, min(today.day, 28))
+        ended = sorted((e, g) for g in live if grant_renewals.won(g.get("status"), f)
+                       and (g.get("no_renewal") or "") != "1" and (e := _date(g.get("end_date"))) and cut <= e < today)
+        if ended:
+            e, g = ended[-1]
+            add("lapsed", "amber", "lapsed",
+                f"{_name(g)} ended {_fmt(e)} with no renewal: reconnect, or mark it Not renewing.")
+
+    return sorted(out, key=lambda m: (-LEVEL[m["level"]], RULES.index(m["code"])))
+
+
+def for_accounts(aids, heard: dict, today: _dt.date | None = None) -> dict:
+    """{account_id: the most urgent move} for the accounts in `aids`, reading grants and reporting
+    rows once. heard = last_heard.latest's {aid: (date, source)}."""
+    import last_heard
+    today = today or _dt.date.today()
+    aids = set(aids or ())
+    if not aids:
+        return {}
+    accts = webdb.rows("accounts")
+    ids = {a.get("account_id") for a in accts}
+    name2id = {a.get("account_name"): a.get("account_id") for a in accts}
+    grants: dict = {}
+    gid2aid: dict = {}
+    for g in webdb.rows("grants"):
+        ref = g.get("account") or ""
+        aid = ref if ref in ids else name2id.get(ref)       # grants name their account, by id or name
+        if aid in aids:
+            grants.setdefault(aid, []).append(g)
+            gid2aid[g.get("grant_id")] = aid
+    reports: dict = {}
+    for r in webdb.rows("reporting_timelines"):
+        if task_states.is_closed(r.get("status")):
+            continue
+        aid = (r.get("account_id") or "").strip() or gid2aid.get((r.get("grant_id") or "").strip())
+        if aid in aids:
+            reports.setdefault(aid, []).append(r)
+    sent = last_heard.latest_sent(aids)
+    f = grant_funnel.funnel()
+    out = {}
+    for aid in aids:
+        h = heard.get(aid)
+        moves = account_moves(grants.get(aid, []), reports.get(aid, []), h[0] if h else "",
+                              sent.get(aid, ""), today, f)
+        if moves:
+            out[aid] = moves[0]
+    return out

@@ -44,7 +44,7 @@ if(typeof document!=='undefined'&&document.head)document.head.insertAdjacentHTML
   'table.gsheet .gname{max-width:9.5rem;overflow:hidden;text-overflow:ellipsis}table.gsheet .gcode{max-width:10rem;overflow:hidden;text-overflow:ellipsis;color:#52525b}table.gsheet .giss{text-align:right;min-width:2.4rem}'+
   'table.gsheet .gpoc{max-width:5rem;overflow:hidden;text-overflow:ellipsis}'+
   'table.gsheet .gneeds{min-width:3.2rem!important}'+
-  'table.gsheet td.ctxt{max-width:12rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}table.gsheet tr.gkid td{background:#fcfcfb}table.gsheet tr.ghist td{color:#a1a1aa}table.gsheet tr.gghost td{font-style:italic;opacity:.8}table.gsheet td.cstep{max-width:16rem;overflow:hidden;text-overflow:ellipsis}table.gsheet tr.gacct td.gname{max-width:14rem}'+
+  'table.gsheet td.ctxt{max-width:12rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}table.gsheet tr.gkid td{background:#fcfcfb}table.gsheet tr.ghist td{color:#a1a1aa}table.gsheet tr.gghost td{font-style:italic;opacity:.8}table.gsheet td.cstep{max-width:16rem;overflow:hidden;text-overflow:ellipsis}table.gsheet td.cmove{min-width:14rem;max-width:22rem;white-space:normal;line-height:1.3}table.gsheet tr.gacct td.gname{max-width:14rem}'+
   // An editable value: plain text until the row is hovered, then a dotted underline.
   'table.gsheet .she{cursor:pointer;border-bottom:1px dotted transparent}table.gsheet tr:hover .she{border-bottom-color:#a1a1aa}'+
   'table.gsheet .she:focus{outline:2px solid #5eead4;outline-offset:1px;border-radius:3px}table.gsheet .shph{color:transparent}table.gsheet tr:hover .shph{color:#a1a1aa}'+
@@ -406,18 +406,24 @@ function _shCols(lane,c){
      s:function(A){return wsum(A)||'';},a:function(A){return _shMoney(wsum(A),cur,'text-zinc-600');},
      g:function(R){return R.k==='grant'&&R.g.w?_shMoney(R.g.w,cur,'text-zinc-600'):'';},
      t:function(rows){return rows.reduce(function(s,A){return s+wsum(A);},0);}};
+  // The next move (giving_status.js) and the AI summary's standing (Donor summary), both from
+  // the account's history.
+  var move={h:'Next move',tip:'The most urgent step for this account, chosen by the CRM from its tasks, reports, renewal dates, decision dates and last contact: red now, amber soon, green on track. Hover for the CRM\u2019s own line.',cls:'cmove',
+     s:function(A){return _gmSort(A.x);},a:acc(function(x,A){return _gmCell(x,A.aid);}),g:none};
+  var dsum={h:'Donor summary',tip:'Where the relationship stands: the AI account summary, refreshed overnight',cls:'ctxt',
+     a:acc(function(x){return txt(x.summary,'text-zinc-500 text-xs');}),g:none};
   var needs={h:'',a:function(A){return A.aid?_needsSlot(A.aid,(c.counts||{})[A.aid]||0):'';},g:none};
   // Every stage starts with Stage (frozen beside Account); the order after it is the Dec 2026
   // mock-up's, worked through with the FR team.
   if(lane==='renewals'){
-    cols=[stage,step,actor,owner,ends,upFor].concat(yearCols()).concat([type,fc,heard,given]);
+    cols=[stage,move,step,actor,owner,ends,upFor].concat(yearCols()).concat([type,fc,heard,given]);
   }else if(lane==='lapsed'){
-    cols=[stage,ends,upFor,owner,heard,given,type,fc,step,actor];
+    cols=[stage,move,ends,upFor,owner,heard,given,type,fc,step,actor];
   }else if(lane==='committed'){
-    cols=[stage,status,step,actor,given].concat(yearCols()).concat([type,fc,owner,heard,needs]);
+    cols=[stage,status,move,step,actor,given].concat(yearCols()).concat([type,fc,owner,heard,needs]);
   }else if(lane==='pipeline'){
     var yc=yearCols('Ask ');
-    cols=[stage,yc[1],weighted,step,actor,decision,since,inStage,owner,board,pri,dm,given,givenYr(0),givenYr(1),yc[0],yc[2],fc,type,intro,interests,why];
+    cols=[stage,yc[1],weighted,move,step,actor,decision,since,inStage,dsum,owner,board,pri,dm,given,givenYr(0),givenYr(1),yc[0],yc[2],fc,type,intro,interests,why];
   }else{
     var askI=function(A){return A.v[1]?1:(A.v[2]?2:1);};
     var ask={h:'Potential ask',num:1,cur:1,tip:'What we expect to ask, in the year we expect it: '+c.labs[1]+', else '+c.labs[2],
@@ -429,8 +435,8 @@ function _shCols(lane,c){
        s:function(A){var i=askI(A);return A.v[i]?c.yrs[i]:'';},
        a:function(A){var i=askI(A);return A.v[i]?'<span class="text-zinc-600">'+esc(c.labs[i])+'</span>':'';},
        g:function(R){var i=R.v[1]?1:(R.v[2]?2:0);return R.k==='grant'&&R.v[i]?esc(c.labs[i]):'';}};
-    cols=lane==='prospecting'?[stage,pri,since,step,actor,owner,board,intro,inStage,interests,why,type,given]:
-      [stage,pri,since,step,actor,owner,board,inStage,given,ask,why,dm,givenYr(0),givenYr(1),type,fc,close,decision];
+    cols=lane==='prospecting'?[stage,move,pri,dsum,since,step,actor,owner,board,intro,inStage,interests,why,type,given]:
+      [stage,move,pri,dsum,since,step,actor,owner,board,inStage,given,ask,why,dm,givenYr(0),givenYr(1),type,fc,close,decision];
   }
   return cols;}
 

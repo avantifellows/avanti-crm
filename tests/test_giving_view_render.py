@@ -216,24 +216,24 @@ def test_each_lane_has_its_own_columns():
     """The Dec 2026 mock-up's order: Stage first in every lane (frozen beside Account), FR POC and
     Next step owner named the same everywhere."""
     lab = lambda tab: [x for x in _sheet(_render(tab))[0]]  # noqa: E731
-    yrs = lab("committed")[6:9]
+    yrs = lab("committed")[7:10]
     assert all(re.fullmatch(r"FY\d\d", y) for y in yrs)
-    assert lab("committed") == ["Account", "Stage", "Status", "Next step", "Next step owner", "Giving till date"] + yrs \
+    assert lab("committed") == ["Account", "Stage", "Status", "Next move", "Next step", "Next step owner", "Giving till date"] + yrs \
         + ["Type", "FC", "FR POC", "Last interaction", ""], "Status in place of the three issue counts; renewal in next year's column"
-    assert lab("pipeline") == ["Account", "Stage", "Ask " + yrs[1], "Weighted", "Next step", "Next step owner", "Decision date",
-                               "Days since", "In stage since", "FR POC", "Board POC", "Priority", "Decision maker",
+    assert lab("pipeline") == ["Account", "Stage", "Ask " + yrs[1], "Weighted", "Next move", "Next step", "Next step owner",
+                               "Decision date", "Days since", "In stage since", "Donor summary", "FR POC", "Board POC", "Priority", "Decision maker",
                                "Giving till date", "Given " + yrs[0], "Given " + yrs[1], "Ask " + yrs[0], "Ask " + yrs[2],
                                "FC", "Type", "Introduced by", "Funder interests", "Priority reason"]
-    assert lab("cultivation") == ["Account", "Stage", "Priority", "Days since", "Next step", "Next step owner", "FR POC",
+    assert lab("cultivation") == ["Account", "Stage", "Next move", "Priority", "Donor summary", "Days since", "Next step", "Next step owner", "FR POC",
                                   "Board POC", "In stage since", "Giving till date", "Potential ask", "Priority reason",
                                   "Decision maker", "Given " + yrs[0], "Given " + yrs[1], "Type", "FC", "Expected closure",
                                   "Decision date"]
-    assert lab("prospecting") == ["Account", "Stage", "Priority", "Days since", "Next step", "Next step owner", "FR POC",
+    assert lab("prospecting") == ["Account", "Stage", "Next move", "Priority", "Donor summary", "Days since", "Next step", "Next step owner", "FR POC",
                                   "Board POC", "Introduced by", "In stage since", "Funder interests", "Priority reason",
                                   "Type", "Giving till date"]
-    assert lab("renewals") == ["Account", "Stage", "Next step", "Next step owner", "FR POC", "Ends", "Up for renewal"] + yrs \
+    assert lab("renewals") == ["Account", "Stage", "Next move", "Next step", "Next step owner", "FR POC", "Ends", "Up for renewal"] + yrs \
         + ["Type", "FC", "Last interaction", "Giving till date"]
-    assert lab("lapsed") == ["Account", "Stage", "Last gave", "Last amount", "FR POC", "Last interaction",
+    assert lab("lapsed") == ["Account", "Stage", "Next move", "Last gave", "Last amount", "FR POC", "Last interaction",
                              "Giving till date", "Type", "FC", "Next step", "Next step owner"]
     for tab in LANES:
         assert "Last interaction" not in lab(tab) or tab in ("committed", "renewals", "lapsed", "all"), tab
@@ -253,7 +253,7 @@ def test_a_committed_year_shows_what_came_in_under_it():
     html = _render("committed", pre=EXPAND + WITH_HIST)
     heads = _sheet(html)[0]
     cell = lambda row, h: re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)[heads.index(h)]  # noqa: E731
-    yrs = heads[6:9]
+    yrs = heads[7:10]
     acme = _acct(html, "Acme")
     assert "₹300 received" in cell(acme, yrs[0]) and "₹500 received" in cell(acme, yrs[1]), "the account's gifts, by year"
     assert "received" not in cell(acme, yrs[2]), "nothing comes in ahead of its year"
@@ -500,3 +500,26 @@ def test_pipeline_shows_each_ask_weighted_by_its_stage():
     heads = _sheet(html)[0]
     cell = lambda row: re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)[heads.index("Weighted")]  # noqa: E731
     assert "₹180" in cell(_kid(html, "G3")) and "₹180" in cell(_acct(html, "Gamma"))
+
+
+def test_the_next_move_shows_the_crms_colour_and_the_summarys_words():
+    """next_move.py picks the move and its colour; the cell shows the AI's wording when it worded
+    that move, and offers "+ Task" only when no open task is on the account."""
+    hist = json.loads(json.dumps(HIST))
+    acme = hist["accounts"]["ACC-Acme"]
+    acme["move"] = {"code": "report_overdue", "level": "red", "line": "Report overdue since 1 Dec 2026: send it.",
+                    "text": "Send the half-year report Asha Example asked for.", "ai": True, "due": "2026-12-01"}
+    acme["next_step"] = None
+    acme["summary"] = "A steady funder; the half-year report is late."
+    html = _render("committed", pre="window._HIST=" + json.dumps(hist) + ";")
+    heads = _sheet(html)[0]
+    cell = lambda row, h: re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)[heads.index(h)]  # noqa: E731
+    mv = cell(_acct(html, "Acme"), "Next move")
+    assert "bg-rose-500" in mv and "Asha Example asked for" in mv, "red dot, the AI's words"
+    assert "The CRM\u2019s read: Report overdue" in mv, "the CRM's own line on hover"
+    assert "_gmTask('ACC-Acme')" in mv, "no open task: offer to make one"
+    acme["next_step"] = {"task_id": "T1", "title": "Send it", "deadline": "", "assignee": ""}
+    html = _render("committed", pre="window._HIST=" + json.dumps(hist) + ";")
+    assert "_gmTask(" not in cell(_acct(html, "Acme"), "Next move"), "a task already covers it"
+    html = _render("cultivation", pre=WITH_HIST)
+    assert "Donor summary" in _sheet(html)[0]

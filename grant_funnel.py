@@ -28,6 +28,9 @@ STAGE_PIPELINE = {"sent", "renewal due", "final stages of approval"}
 # Early rungs of the one ask pipe — being worked, not yet a live proposal
 # (the internal PIPELINE-MODEL-PLAN doc, "Unified weighted pipeline").
 STAGE_CULTIVATION = {"qualified lead", "outreach made", "in conversation", "concept note"}
+# Giving's Prospecting stage (Dec 2026): the cultivation statuses before any conversation. The
+# browser's _SH_PROSPECT (giving_sheet.js) is the same two.
+PROSPECTING = {"qualified lead", "outreach made"}
 
 # Award + legacy labels. Not on the list (nobody picks them any more) but old rows and award
 # grants still carry them, so they keep their place in the funnel.

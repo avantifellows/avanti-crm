@@ -507,3 +507,25 @@ def test_an_email_in_two_mailboxes_is_one_message_in_the_log(world):
     rows = [{"account_id": "A", "source": "email", "ts": "t", "content": "x", "mailbox": m, "event_id": i}
             for m, i in (("meera", "e1"), ("asha", "e2"))]
     assert [r["event_id"] for r in account_events.collapse_rows(rows)] == ["e2"]
+
+
+def test_the_account_summary_words_the_move_the_crm_chose(world):
+    """next_move.py picks the move; the prompt carries its line and the stored body keeps the AI's
+    wording tagged with that move's code, so Giving shows it only while the move still stands."""
+    import giving_history
+    world["fake"]({"funder relationship": {**ACCOUNT_REPLY,
+                                           "next_move": {"text": "Ask Steven where the renewal stands.", "cite": []}}})
+    d = summaries.Data(TODAY)
+    move = {"code": "renew_now", "level": "red", "line": "Grant ends 31 Mar 2027: ask for the renewal now."}
+    d.moves["ACC-EXAMPLE"] = move
+    assert summaries.generate(d, "account", "ACC-EXAMPLE") == "ok"
+    assert "NEXT MOVE" in world["calls"][-1]["user"] and move["line"] in world["calls"][-1]["user"]
+    body = summaries.getSummary("t", "account", "ACC-EXAMPLE")["body"]
+    assert body["next_move"]["line"] == move["line"] and "Steven" in body["next_move"]["text"]
+    assert giving_history._worded(move, body)["text"].startswith("Ask Steven"), "same move: the AI's words"
+    other = {**move, "line": "Grant ends 31 Mar 2027: ask for the renewal now. (another grant)"}
+    assert giving_history._worded(other, body) == {**other, "text": other["line"], "ai": False}, \
+        "the facts changed since the summary ran: the CRM's own line"
+    fp = summaries._account_ctx(d, "ACC-EXAMPLE")["fp"]
+    d.moves["ACC-EXAMPLE"] = other
+    assert summaries._account_ctx(d, "ACC-EXAMPLE")["fp"] != fp, "a new move rewrites the summary"

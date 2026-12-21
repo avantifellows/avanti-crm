@@ -28,9 +28,36 @@ from __future__ import annotations
 from datetime import date
 
 import last_heard
+import next_move
 import webdb
 
 _YEARS = range(21, 33)      # the grants table's fy21_amount … fy32_amount
+
+
+def _summaries(aids) -> dict:
+    """{account_id: the stored account summary body} (summaries.py), for the Donor summary
+    column and the AI's wording of the next move."""
+    import json
+    if not aids or not webdb.has_table("summaries"):
+        return {}
+    out = {}
+    for r in webdb.rows("summaries", "kind=?", ("account",)):
+        if r.get("entity_id") in aids:
+            try:
+                out[r["entity_id"]] = json.loads(r.get("body") or "{}")
+            except ValueError:
+                continue
+    return out
+
+
+def _worded(move: dict | None, body: dict) -> dict | None:
+    """The move next_move chose, with the summary's wording of it when that wording was written
+    for this very line (same facts and dates); else the line itself. The colour is always the code's."""
+    if not move:
+        return None
+    nm = body.get("next_move") or {}
+    ai = nm.get("text") if isinstance(nm, dict) and nm.get("line") == move["line"] else ""
+    return {**move, "text": ai or move["line"], "ai": bool(ai)}
 
 
 def entity_currency(entity: str) -> str:
@@ -156,11 +183,10 @@ def getGivingHistory(user, account_ids=None):
                                      "deadline": str(t.get("deadline") or "")[:10], "assignee": t.get("assignee") or ""}
 
     contacts = _rows("contacts")
-    c_accts = {}     # contact -> the accounts it sits on (contacts.account can list several)
-    for c in contacts:
-        hits = (_acct(r.strip()) for r in str(c.get("account") or "").split(","))
-        c_accts[c.get("contact_id")] = [a["account_id"] for a in hits if a]
+    c_accts = last_heard.contact_accounts(accts, contacts)   # contact -> the accounts it sits on
     heard = last_heard.latest(aids, c_accts)    # email / WhatsApp from them, notes, meetings held
+    moves = next_move.for_accounts(aids, heard, today)
+    said = _summaries(aids)
 
     cname = {c.get("contact_id"): c.get("full_name") or "" for c in contacts}
     dm: dict = {}
@@ -186,5 +212,7 @@ def getGivingHistory(user, account_ids=None):
             "account_name": a.get("account_name") or "", "fr_poc": a.get("fr_poc") or "",
             "board_poc": a.get("board_poc") or "",
             "decision_maker_role": ("Decision maker" if dm[aid][0] == 0 else "Grant Lead") if aid in dm else "",
+            "move": _worded(moves.get(aid), said.get(aid, {})),
+            "summary": (said.get(aid, {}).get("standing") or {}).get("text", ""),
         }
     return {"accounts": a_out, "grants": g_out}

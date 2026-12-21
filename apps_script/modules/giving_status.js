@@ -40,3 +40,19 @@ function _gsGrantRcv(g,yy){var r=g&&g.rcv;if(!r||!Object.keys(r).length)return n
 // its grants' linked gifts, else null.
 function _gsAcctRcv(A,ent,yy){var g=A.x&&A.x.given&&A.x.given[ent];if(g)return +(g.by_fy||{})[String(yy)]||0;
   var any=false,t=0;(A.gs||[]).forEach(function(r){var v=_gsGrantRcv(r.g,yy);if(v!=null){any=true;t+=v;}});return any?t:null;}
+
+// The next move (next_move.py, giving_history `move`): a dot coloured by how urgent the CRM judged
+// it, and its line (the AI summary's wording when it worded this same move, else the CRM's own).
+// With no open task on the account, "+ Task" makes one from it; with one, the Next step column
+// beside it shows that task.
+var _GM_DOT={red:'bg-rose-500',amber:'bg-amber-500',green:'bg-emerald-500'};
+function _gmCell(x,aid){var m=x&&x.move;if(!m)return '';
+  var add=!x.next_step&&aid&&_canEdit()?' <a class="text-xs text-teal-700 hover:underline cursor-pointer whitespace-nowrap" title="Make this a task on the account" onclick="event.stopPropagation();_gmTask(\''+esc(aid)+'\')">+ Task</a>':'';
+  return '<span class="gmove" title="'+esc((m.ai?'Worded by the AI summary. ':'')+'The CRM\u2019s read: '+m.line)+'">'+
+    '<span class="inline-block w-2 h-2 rounded-full mr-1.5 '+(_GM_DOT[m.level]||'bg-zinc-300')+'"></span>'+
+    '<span class="'+(m.level==='red'?'text-rose-800':'text-zinc-700')+'">'+esc(m.text||m.line)+'</span>'+add+'</span>';}
+function _gmTask(aid){var x=_shAccX(aid);if(!x||!x.move)return;
+  window._formPrefill={account:x.account_name||'',title:x.move.text||x.move.line,deadline:x.move.due||''};
+  openForm('Tasks',null,function(){window._shHistFor=null;_shRedraw();});}
+// Sorts the most urgent first: red, amber, green.
+function _gmSort(x){var m=x&&x.move;return m?({red:3,amber:2,green:1}[m.level]||0):'';}

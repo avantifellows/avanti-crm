@@ -49,6 +49,10 @@ message, note, gift or document supports.
   - where things stand;
   - **open items** carried from night to night;
   - next moves and the dates coming up;
+  - **the next move** shown on the Giving page: the CRM picks the most urgent step and how
+    urgent it is (an overdue report, a renewal to ask for, a passed decision date, a long silence),
+    and the summary only words it, adding the person or detail that makes it concrete. If the move
+    changes before the next night's run, Giving shows the CRM's own line. See [Giving](page:view-giving);
   - sensitivities (anonymity, 80G / 10BE / US tax receipts, CSR or FCRA limits);
   - how we know them;
   - who the funder is, under **About this funder**.

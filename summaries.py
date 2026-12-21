@@ -148,6 +148,8 @@ their contact.
 "last_seen": "YYYY-MM-DD", "cite": [], "flag": {"kind": "", "about": "", "level": "amber|red", \
 "headline": ""}}],
  "next_moves": ["concrete actions for Avanti, most important first"],
+ "next_move": {"text": "NEXT MOVE in 1-2 plain lines for the fundraising owner: keep its dates and \
+facts, add the person or detail from the input that makes it concrete", "cite": []},
  "key_dates": [{"date": "YYYY-MM-DD", "what": ""}],
  "about": {"text": "", "cite": []},
  "sensitivities": [{"text": "", "cite": []}],
@@ -294,6 +296,7 @@ class Data:
                 self.asks[tg.get("account_id")] = st
         self.events = self._load_events()
         self.stored = {(r["kind"], r["entity_id"]): r for r in webdb.rows("summaries")}
+        self.moves = self._moves()
         self.old_briefs = {r["account_id"]: r for r in webdb.rows("account_briefs")} \
             if _table_exists("account_briefs") else {}
 
@@ -303,6 +306,17 @@ class Data:
         for r in rows:
             out[r.get(key)].append(r)
         return out
+
+    def _moves(self) -> dict:
+        """Every account's next move (next_move.py), read with the rest of the run's data. The
+        move's line is in the fingerprint, so a summary is rewritten when its move changes; until
+        it is, Giving shows next_move's own line (giving_history._worded)."""
+        import last_heard
+        import next_move
+        aids = list(self.accounts)
+        heard = last_heard.latest(aids, last_heard.contact_accounts(list(self.accounts.values()),
+                                                                    list(self.contacts.values())))
+        return next_move.for_accounts(aids, heard, date.fromisoformat(self.today))
 
     def _load_events(self):
         p = datastore.path("account_events")
@@ -476,6 +490,7 @@ def _account_ctx(d: Data, aid: str) -> dict:
                           for g in sorted(grants, key=lambda g: g["grant_id"])
                           if (g.get("mou_summary") or "").strip()), 4000)
     ev = d.events.get(aid)
+    move = d.moves.get(aid)
     about_ok = concern_subjects(grants, gifts, d.today)
     prior_txt = "\n".join(f"[{i['id']}] (since {i.get('since', '')}, last mentioned "
                           f"{i.get('last_seen', '')}) {i['text']}"
@@ -496,6 +511,8 @@ def _account_ctx(d: Data, aid: str) -> dict:
         "UPCOMING MEETINGS:\n" + ("\n".join(meetings) or "(none)"),
         f"FROM THE SIGNED AGREEMENTS (MoU summaries) [doc]:\n{mou or '(none)'}",
         f"ACTIVITY LOG (oldest first):\n{_log(ev, refs)}",
+        "NEXT MOVE (the CRM chose it from the data; reword it, never change what it says or how "
+        f"urgent it is):\n{move['line'] if move else '(none)'}",
     ])
     fp_parts = {"grants": [(g["grant_id"], g.get("status"), g.get("fy26_amount"), g.get("fy27_amount"),
                             g.get("end_date")) for g in sorted(grants, key=lambda g: g["grant_id"])],
@@ -507,6 +524,8 @@ def _account_ctx(d: Data, aid: str) -> dict:
                 "people": sorted((p.get("contact_id"), p.get("role")) for p in d.people.get(aid, [])),
                 "meetings": sorted(str(m.get("meeting_id")) for m in d.meetings.get(aid, [])),
                 "mou": sorted((g["grant_id"], (g.get("mou_summary") or "").strip()) for g in grants),
+                # a new move gets new words: the line names dates, so it changes only with the facts
+                "move": move["line"] if move else "",
                 "overrides": ov}
     active = ev is not None and not ev[ev["ts"].astype(str).str[:10] >=
                                        (date.fromisoformat(d.today) - timedelta(days=7)).isoformat()].empty
@@ -515,7 +534,7 @@ def _account_ctx(d: Data, aid: str) -> dict:
     return {"prompt": prompt, "refs": refs, "fp": _fp(fp_parts), "prior": prior, "overrides": ov,
             "model": PRO if (ev is not None and not ev.empty) else FLASH,
             "max_age": MAX_AGE_DAYS["account_active" if active else "account"], "individual": ind,
-            "concern_about": about_ok}
+            "concern_about": about_ok, "move": move}
 
 
 def concern_subjects(grants: list[dict], gifts: list[dict], today: str) -> list[str]:
@@ -734,6 +753,15 @@ def _account_body(ctx: dict, reply: dict, today: str) -> dict:
             "about": {"text": "", "cite": []} if ctx["individual"] else _txt(reply.get("about"), refs, 1200),
             "sensitivities": _txt_list(reply.get("sensitivities"), refs),
             "provenance": [] if ctx["individual"] else _txt_list(reply.get("provenance"), refs)}
+    if ctx.get("move"):     # the AI's wording of next_move's move, tagged with the move it worded
+        # Unlike the rest, it needs no citation: its facts are the CRM's (the NEXT MOVE line), and
+        # _checks lists any number in it that the prompt does not hold.
+        nm = reply.get("next_move")
+        raw = nm if isinstance(nm, str) else (nm.get("text") if isinstance(nm, dict) else "")
+        text = _scrub(_clip(_INLINE.sub("", " ".join(str(raw or "").split())), 400))
+        if text:
+            body["next_move"] = {"text": text, "code": ctx["move"]["code"], "line": ctx["move"]["line"],
+                                 "cite": _cites(list(nm.get("cite") or []) if isinstance(nm, dict) else [], refs)}
     if dropped:
         body["concern_dropped"] = dropped
     return apply_overrides(body, ctx["overrides"], today)

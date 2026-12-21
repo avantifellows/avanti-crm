@@ -145,12 +145,12 @@ Every stage starts with **Account** and **Stage**, and then shows what matters a
 
 | Stage | Columns, in order |
 |---|---|
-| **Committed** | Status · Next step · Next step owner · Giving till date · FY26 · FY27 · FY28 · Type · FC · FR POC · Last interaction · open needs |
-| **Renewals** | Next step · Next step owner · FR POC · Ends · Up for renewal · FY26 · FY27 · FY28 · Type · FC · Last interaction · Giving till date |
-| **Pipeline** | Ask FY27 · Weighted · Next step · Next step owner · Decision date · Days since · In stage since · FR POC · Board POC · Priority · Decision maker · Giving till date · Given FY26 · Given FY27 · Ask FY26 · Ask FY28 · FC · Type · Introduced by · Funder interests · Priority reason |
-| **Cultivation** | Priority · Days since · Next step · Next step owner · FR POC · Board POC · In stage since · Giving till date · Potential ask · Priority reason · Decision maker · Given FY26 · Given FY27 · Type · FC · Expected closure · Decision date |
-| **Prospecting** | Priority · Days since · Next step · Next step owner · FR POC · Board POC · Introduced by · In stage since · Funder interests · Priority reason · Type · Giving till date |
-| **Lapsed** | Last gave · Last amount · FR POC · Last interaction · Giving till date · Type · FC · Next step · Next step owner |
+| **Committed** | Status · Next move · Next step · Next step owner · Giving till date · FY26 · FY27 · FY28 · Type · FC · FR POC · Last interaction · open needs |
+| **Renewals** | Next move · Next step · Next step owner · FR POC · Ends · Up for renewal · FY26 · FY27 · FY28 · Type · FC · Last interaction · Giving till date |
+| **Pipeline** | Ask FY27 · Weighted · Next move · Next step · Next step owner · Decision date · Days since · In stage since · Donor summary · FR POC · Board POC · Priority · Decision maker · Giving till date · Given FY26 · Given FY27 · Ask FY26 · Ask FY28 · FC · Type · Introduced by · Funder interests · Priority reason |
+| **Cultivation** | Next move · Priority · Donor summary · Days since · Next step · Next step owner · FR POC · Board POC · In stage since · Giving till date · Potential ask · Priority reason · Decision maker · Given FY26 · Given FY27 · Type · FC · Expected closure · Decision date |
+| **Prospecting** | Next move · Priority · Donor summary · Days since · Next step · Next step owner · FR POC · Board POC · Introduced by · In stage since · Funder interests · Priority reason · Type · Giving till date |
+| **Lapsed** | Next move · Last gave · Last amount · FR POC · Last interaction · Giving till date · Type · FC · Next step · Next step owner |
 
 (The years shown are for FY27; they follow the year you pick.)
 
@@ -166,6 +166,10 @@ Every stage starts with **Account** and **Stage**, and then shows what matters a
   Nothing shows when no gift is recorded or linked, rather than a misleading 0%. In next year's
   column, a grant that ends this year with nothing committed for next year shows where its renewal
   stands instead: **Not started**, **Started** with its stage, or **Not renewing**.
+- **Next move**: the most urgent thing to do with this donor, in a line or two, with a coloured
+  dot: **red** needs doing now, **amber** soon, **green** on track. See *The next move* below.
+- **Donor summary** (Prospecting, Cultivation, Pipeline): where the relationship stands, from
+  the account's AI summary, refreshed overnight. Blank for an account with no summary yet.
 - **Weighted** (Pipeline): the ask at its stage's probability of landing, what the Pipeline tile
   adds up.
 - **Next step** and **Next step owner**: the account's soonest open task (red when late) and who it
@@ -173,6 +177,40 @@ Every stage starts with **Account** and **Stage**, and then shows what matters a
 - **FR POC**: the account's fundraising owner. Click to change.
 - **Days since**: days since the last real contact, *never* when there has been none; hover for
   the date and whether it was an email, WhatsApp, note or meeting.
+
+### The next move
+
+The CRM decides the move and how urgent it is from the data. The AI only puts it into words. The rules:
+
+| Stage | Move | Colour |
+|---|---|---|
+| Committed | A report past its deadline | red |
+| Committed | A report due within 30 days | amber |
+| Committed | Nothing due: *On track*, with the next report's date | green |
+| Renewals | A grant ends within 90 days, or the year ends within 90 days (31 Mar for AF India, 31 Dec for AF USA), and no renewal has started | red |
+| Renewals | A grant ends this year or within six months, no renewal started | amber |
+| Renewals | The renewal is under way: keep it moving | green |
+| Pipeline | The decision date has passed | red |
+| Pipeline | The decision is due within 14 days, or nothing from them in 30 days | amber |
+| Cultivation | Nothing from them in 60 days, or no contact on record | red |
+| Cultivation | Nothing from them in 30 days | amber |
+| Prospecting | We emailed 10 or more days ago and they have not replied | red |
+| Prospecting | A qualified lead nobody has approached | amber |
+| Lapsed | A grant ended with no renewal: reconnect, or mark it Not renewing | amber |
+
+When more than one applies, the reddest wins: an overdue report comes before a renewal to start.
+"Nothing from them" counts only what came **from** the donor (an email or WhatsApp, a note
+written up after a call, a meeting held), the same as **Days since**. A grant marked **Not
+renewing** raises no renewal move.
+
+Each night the AI summary rewrites the line in plain words and adds the detail that makes it
+concrete (who to call, what they asked for), without changing the facts or the colour. Hover the
+cell to see the CRM's own line. If the move changes during the day (you file the report, say),
+the cell shows the CRM's new line at once, and the AI rewords it overnight.
+
+When no open task covers the account, the cell has **+ Task**: it opens a new task on the account
+with the move as its title and its date as the deadline. Once a task is open, **Next step** shows it.
+Click the **Next move** header to sort red first.
 
 **Individuals** sit in one group at the end of each stage, open, with their totals on the group's
 row. Click the group's row to fold them away, and again to bring them back.
