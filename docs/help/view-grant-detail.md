@@ -7,26 +7,28 @@ is worked through its life, and almost everything edits inline.
 
 ## Finding your way around the page
 
-The page is one column, read top to bottom. Every field edits in place.
+The page is one column of boxes, read top to bottom, with **On this page** beside them. Every box
+is open and every field edits in place. How the boxes show flags, and how to switch a flag off
+with a note, is in [Flags on the grant page](page:grant-flags).
 
 - **Getting to the account.** Above the grant's name is *← Back | Account: <name> › this grant*,
   and beside the name an **Open account: <name> →** button. Either opens the donor's account page.
   **← Back** goes to wherever you came from.
-- **The line under the name** gives the status, account, entity, grant code, the money committed
-  (and over which years) and the end date.
-- **Section chips.** Under the header is a row of chips, one per section, which stays at the top as
-  you scroll. Click one to jump there. The first shows the counts (*Issues 4 · Tasks 3*); Documents,
-  Reporting, Meetings and Comms plan show how many they hold.
-- **Issues and tasks** come first. Each issue with this grant is on its own line, with the reason
-  under it and a link to the section where you fix it (*Documents ↓*, *Budget ↓*, *Renewal ↓*).
-  An issue clears by itself once its field is fixed. They are the same issues counted on
-  [Giving](page:view-giving) and the account page: documents missing, reports overdue and other
-  issues. Below them are the account's open tasks, this grant's own first and marked *this grant*.
+- **The line under the name** gives the status (a menu in its stage's colour, and the only place
+  the status shows), account, entity, grant code, the money committed (and over which years) and
+  the end date. The line below gives the **FR POC**, **Ops POC** and **Board POC**; the Board POC
+  is the account's, changed on the account page.
+- **On this page.** A list on the left of every box, grouped Money, Delivery and Relationship,
+  which stays in view as you scroll. A red dot marks a box with an open flag. On a narrow window
+  or a phone it is a **Jump to** menu above the boxes instead.
+- **Needs attention** comes first: every open flag on the grant, one line each, with **Go ↓** to
+  the box where you fix it, and the flags switched off on purpose below. They are the same flags
+  counted on [Giving](page:view-giving).
+- **Tasks**: this grant's own open tasks. The account's other tasks are on the account page.
   Click a task for its evidence, **Open** and **✓ Done**.
 - **Details** comes next, in four groups:
-  - **Status**: Status, Likelihood (High / Medium / Low), Submission deadline and Decision date.
-    The status is a menu in its stage's colour, every status grouped under its stage. Choosing
-    Rejected or Deprioritized asks for the reason first, and the reason then shows here. See
+  - **Pipeline**: Likelihood (High / Medium / Low), Submission deadline and Decision date. A
+    Rejected or Deprioritized grant shows its reason here. See
     [Numbers, status colours and tables](page:numbers-and-status-colours).
   - **Term and people**: the Term (start → end on one line: click either date to change it),
     FR POC, Ops POC and meeting cadence. The FR POC belongs to the account, so changing it here
@@ -36,11 +38,11 @@ The page is one column, read top to bottom. Every field edits in place.
     Budget app.
   - **Renewal**: which grant this one renews and which renews it, with **Start renewal** and
     **Not renewing** buttons on a grant we won.
-- **Then the money** (Budget and utilisation, Budget by year), **Documents**, **Reporting**,
-  **Meetings**, **Comms plan**, **Notes** and the **AI read**. The **MoU summary** is last.
-- **Collapsible sections.** Click a section's title to collapse it to one line; click the line to
-  open it again. The **AI read** starts collapsed because it is long and read-only here. Your choices are remembered on this computer and apply to every grant.
-  **Expand all** / **Collapse all** sit at the end of the chips.
+- **Then Money** (Budget and utilisation, Budget by year, Disbursement schedule), **Delivery**
+  (Documents, Reporting, MoU summary) and **Relationship** (Meetings, Comms plan, Notes, and the
+  AI read when there is one).
+- **A red box** has an open flag: a red outline, the count in its title and the flags listed at
+  its top. A flag someone switched off is a grey line with its note, who and when.
 - **Actions keep your place.** Marking a report done, reopening or deleting one, saving the
   reporting or meeting form, or marking a meeting held or missed refreshes the page without
   jumping back to the top.

@@ -50,7 +50,7 @@ import gazetteer                     # GeoNames city gazetteer: structured locat
 import partner_links, ea_links       # contacts.partner_id: two-way contact link; ea_to_contact_id: whose EA (both via saveRecord)
 import private_contacts, google_contacts, google_tasks_sync  # per-user PRIVATE address book (owner-gated) + its Google sync; CRM tasks → Google Tasks
 import contact_phones, email_sync    # admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
-import donor_hints, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, cultivation, giving_history, grant_renewals, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events, flag_suppressions  # flag_suppressions: Don't flag / Not needed with a note, and admin defaults by kind of grant; account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
+import donor_hints, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, cultivation, giving_history, grant_renewals, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events, flag_suppressions, grant_view  # grant_view: getGrantPage, everything the grant page draws in one call; flag_suppressions: Don't flag / Not needed with a note, and admin defaults by kind of grant; account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
 import location_resolve, contact_segments  # free-text location -> geoname_id; the Contacts list's six-way Segment
 import grant_budget_flags             # per-grant 'No budget' / 'Amount Mismatch' against the budget app
 import db_backup                      # debounced + rotated on-disk restore points before merges
@@ -5193,34 +5193,8 @@ def setExpenseHeadTag(user, sourceValue, head):
 
 
 def getGrantFull(user, grantId):
-    g = next((x for x in _rows("grants") if x.get("grant_id") == grantId), None)
-    if not g:
-        raise ValueError("Grant not found")
-    acct_name = (g.get("account") or "").strip()
-    acct = next((a for a in _rows("accounts")
-                 if (a.get("account_name") or "") == acct_name), None)
-    return {"grant": g, "utilised": _gmu.view(g, _funds_available),
-            "account_id": acct.get("account_id") if acct else "",
-            "account_name": acct_name,
-            # The grant's FR POC IS the account's (see _grant_fr_poc) — sent alongside so the
-            # page can show it read-only and link the edit back to the account.
-            "fr_poc": acct.get("fr_poc", "") if acct else "",
-            # Comms deliverables owed on THIS grant (the comms grid's rows), so the grant page
-            # shows dated, ownable commitments instead of the raw sheet text.
-            "comms": sorted([dict(r) for r in webdb.rows("comms_engagements")
-                             if r.get("grant_id") == grantId and (r.get("status") or "") != "Dismissed"],
-                            key=lambda r: (r.get("quarter") or "Z", r.get("due_date") or "Z")),
-            "reporting": _reporting_for(grant_id=grantId),
-            "meetings": getGrantMeetings(user, grantId),
-            # Actuals, projection, line items and expense heads from the daily Budget connector
-            # pull (budget_utilisation.py); the page's Budget section reads only this.
-            "budget": _bu.for_grant(g.get("grant_code") or "", grant_id=g.get("grant_id") or ""),
-            # Option list so the rail's ops-POC + cost-centre fields are lookups, not free
-            # text. (No fr_team: FR POC is the account's and is edited there.)
-            "ops_team": _team_picker_options("Operations"),
-            # Flexible classes lead the picker (they sort together under "Flexible — …"),
-            # then the physical budget centres.
-            "centres": _FLEX_CLASSES + sorted({c.get("cost_centre", "") for c in _cost_centre_budgets() if c.get("cost_centre")})}
+    """The grant and its boxes' data: grant_view.grant_core (moved there in PR 4)."""
+    return grant_view.grant_core(user, grantId)
 
 
 import drive_config as _drive_config  # canonical Drive ids (one source of truth)
@@ -9422,7 +9396,7 @@ def _post_discord_channel(channel_id, message):
 # methods that take the user as first arg are wrapped; here is the whitelist
 RPC = {f.__name__: f for f in [
     webBootstrap, getDashboard, getPipeline, exportGivingView, getNeedsCounts, listDonors, listContacts,
-    getActivity, getTodos, getDonorProfile, getDonorFull, getContactProfile, getContactFull, getGrantFull,
+    getActivity, getTodos, getDonorProfile, getDonorFull, getContactProfile, getContactFull, getGrantFull, grant_view.getGrantPage,
     getResearch, getDuplicateAccounts, getDuplicateContacts, getDuplicateGrants, listGrants, listBudgetLines, getInstitutions, getInstitutionFull, getFormConfig, saveRecord, assignContact, unassignContact, setArchived, mergeAccount, mergeContact, mergeInstitution, mergeGrant, setAccountInstitution, setContactInstitution, ignoreDuplicate, createTask, setTaskStatus,
     addReporting, addReportingSeries, updateReporting, updateReportingSeries, setReportingStatus, deleteReporting, deleteReportingSeries, reporting_inputs.setReportingInputs, account_domains.undoLearntDomains, contact_rescreen.rescreenRejectedContacts,
     setAccountTaskStatus, setAccountTaskOwner, concern_tasks.resolveConcern, getGrantMeetings, saveMeeting, setMeetingStatus, setMeetingDismissed, sendCalendarInvite, getTeam, saveTeamMember, suggestDiscordLinks, linkDiscordId,
@@ -9463,7 +9437,7 @@ RPC = {f.__name__: f for f in [
 _READ_OK = {
     "webBootstrap", "getDashboard", "getPipeline", "getNeedsCounts", "getGivingHistory", "suggestRenewalLinks", "getAccountContactsBrief", "listDonors", "listFundraisers", "getFundraiser",
     "listContacts", "getActivity", "getTodos", "getDonorProfile", "getDonorFull",
-    "getContactProfile", "getContactFull", "getGrantFull", "getGrantUtilised", "getGrantDisbursements", "getResearch",
+    "getContactProfile", "getContactFull", "getGrantFull", "getGrantPage", "getGrantUtilised", "getGrantDisbursements", "getResearch",
     "getDuplicateAccounts", "getDuplicateContacts", "getInstitutions", "getInstitutionFull",
     "getFormConfig", "getChangelog", "getUsage", "listEvents", "getEventFull",
     "suggestGrantCode",

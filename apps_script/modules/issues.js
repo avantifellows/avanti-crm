@@ -91,7 +91,7 @@ function _needLines(items,gid){
 // The card: three issue counts (click to list), then the open needs. On the account Overview
 // it is a <details id="dTasks">, the id _taskDone redraws the account page for, so a ✓ Done
 // moves this card, the Tasks tab count and the Next-action tile together.
-function _needsFlagsHtml(grants,todos,key,gid){   // the account Overview card; the grant page uses _grantIssuesHtml
+function _needsFlagsHtml(grants,todos,key,gid){   // the account Overview card; the grant page uses flag_ui.js
   var b=_issueBuckets(grants),needs=_needItems(todos);
   return '<div class="flex items-center gap-2 flex-wrap"><span class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mr-1">Issues</span>'+_issueCounts(b,key,{showGrant:!gid})+'</div>'+
     '<div id="'+key+'_list"></div>'+
@@ -101,37 +101,5 @@ function _needsFlagsCard(p){
   return '<details id="dTasks" open class="card ring-soft p-5 mb-4"><summary class="cursor-pointer list-none text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">Issues and needs</summary>'+
     _needsFlagsHtml(grants,p.todos,'aIss','')+'</details>';}
 
-// The grant page: this grant's issues and the account's tasks (this grant's first), drawn by
-// _grantIssuesHtml below. getGrantFull carries neither, so it loads after the page draws: the flags from the
-// Giving payload when you came from Giving, else getDonations (which decorates its grants),
-// and the needs from getTodos.
-function _nfSlot(aid,gid){
-  if(!aid)return '';
-  setTimeout(function(){
-    var el=document.getElementById('gNF');if(!el)return;
-    var put=function(g,todos){
-      var t=(todos&&todos.items)||[];t=t.filter(function(x){return x.grant_id===gid;}).concat(t.filter(function(x){return x.grant_id!==gid;}));
-      el.innerHTML='<div class="card ring-soft p-5 mb-4">'+_grantIssuesHtml(g,{items:t},gid)+'</div>';};
-    var fromDash=typeof _shGrant==='function'?_shGrant(gid):null,todos=null,grant=fromDash&&fromDash.flags?fromDash:null,left=grant?1:2;
-    var done=function(){if(--left===0)put(grant,todos);};
-    run('getTodos',[aid],function(d){todos=d;done();});
-    if(!grant)run('getDonations',[aid],function(p){grant=((p&&p.grants)||[]).filter(function(x){return x.grant_id===gid;})[0]||null;done();});
-  },0);
-  return '<div id="gNF"><div class="card ring-soft p-5 mb-4 text-sm text-zinc-400">Loading issues and tasks…</div></div>';}
-
-// The grant page's own version (18 Dec 2026): every issue on one line, with a link to the
-// section where it is fixed, then the tasks. Same flags and the same three buckets as the counts
-// on Giving and the account page, so "Issues · 4" here is their sum. The section's jump chip
-// takes the two counts once they load.
-var _ISS_WHERE={docs:['docs','Documents'],reporting:['reporting','Reporting'],budget:['funds','Budget'],concern:['ai','AI read'],renewal:['details','Renewal']};
-function _grantIssuesHtml(g,todos,gid){
-  var b=_issueBuckets(g?[g]:[]),all=b.docs.concat(b.overdue,b.other),needs=_needItems(todos);
-  var rows=all.length?all.map(function(e){var f=e.f,ai=f.family==='concern',w=_ISS_WHERE[f.family]||['details','Details'];
-    return '<div class="flex items-start gap-2 py-1.5 border-t border-zinc-100 first:border-0"><span class="inline-block w-2 h-2 rounded-full mt-1.5 shrink-0 '+(_ISS_DOT[f.severity]||'bg-zinc-300')+'"></span>'+
-      '<div class="flex-1 min-w-0"><span class="text-zinc-800">'+esc((ai?'Donor: ':'')+(f.label||''))+'</span>'+
-      (f.detail?'<div class="text-xs text-zinc-500">'+(ai?'<span class="uppercase tracking-wide text-zinc-400 mr-1">AI read of the channel</span>':'')+esc(String(f.detail).split(' — an AI read')[0])+'</div>':'')+'</div>'+
-      '<a class="shrink-0 text-xs text-teal-700 hover:underline cursor-pointer whitespace-nowrap pt-0.5" onclick="_gSecJump(\''+w[0]+'\')">'+esc(w[1])+' ↓</a></div>';}).join('')
-    :'<div class="text-sm text-zinc-400">None.</div>';
-  var c=document.querySelector('[data-gchip="tasks"]');if(c)c.textContent='Issues '+all.length+' · Tasks '+needs.length;
-  return '<div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Issues · '+all.length+'</div>'+rows+
-    '<div class="mt-4 text-sm"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Tasks · '+needs.length+'</div>'+_needLines(needs,gid)+'</div>';}
+// The grant page has its own list since PR 4 of the redesign (Dec 2026): Needs attention, in
+// modules/flag_ui.js, from getGrantPage.

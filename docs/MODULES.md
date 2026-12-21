@@ -1549,10 +1549,8 @@ A concern and an account-level overdue report ride on every committed grant of t
 they are counted once per account. Readers: the Giving summary line (`_issueCounts`, click a count
 to list it under the line via `_issToggle`), the sheet's three columns (`_shIss`), the
 account Overview card (`_needsFlagsCard(p)`, flags from `p.donations.grants`, which `getDonations`
-decorates, needs from `p.todos`) and the grant page (`_nfSlot(aid,gid)`, drawn by `_grantIssuesHtml`: every issue on its own line
-with a link to the section that fixes it, then the tasks; getGrantFull carries
-neither, so it loads `getTodos` and, unless the Giving payload already has the grant, `getDonations`,
-after the page draws). Needs are `getTodos` items that are open and near-term, concerns left out
+decorates, needs from `p.todos`). The grant page left it in PR 4 (Dec 2026): its Needs attention
+box reads `getGrantPage` (below). Needs are `getTodos` items that are open and near-term, concerns left out
 (they are an issue already), the focus lane first. The Overview card is `<details id="dTasks">` so
 `_taskDone` redraws the account page from its cache. No server change.
 
@@ -1577,7 +1575,7 @@ check) and `flag_rules_stage.py` (renewal, the AI concern).
   `server._funds_available`). Rules never read the database, so Giving can check every grant at once.
 - **`counts(rows)`** is the Issues rule from `issues.js` `_issueBuckets` (info dropped, concerns and
   account-level overdue reports once per account, three counts). The browser still runs the JS; a
-  test runs both on the same input. The grant page moves to the server's counts in PR 4.
+  test runs both on the same input. The grant page reads the server's counts (`getGrantPage`).
 - **The old entry points are adapters.** `compliance.flags(g, budget_flags, ctx)` and
   `grant_budget_flags.flags(...)` return only what fired, in the shape they always had; `server.py`'s
   call sites are unchanged. `tests/test_flag_engine_parity.py` holds them to output captured from
@@ -1612,13 +1610,52 @@ switch-off carries a note, and the note stays visible with who set it and when.
   adapters drop it. Giving, the account page and the connector therefore lose it at the same time,
   and the health rating and the Issues counts move together (FLAGS.md, problem 7). A grant's own
   switch-off wins over a default for its kind. With no rows nothing changes (the parity test).
-- **Not yet.** Nothing on screen draws these until the new grant page (PR 4 of
-  `docs/PLAN-grant-page-redesign.md`), which brings the Learn page. The Agreements page builds its own
+- **Not yet.** The grant page draws these (below; Learn page `docs/help/grant-flags.md`); Giving and
+  the account page only count them. The Agreements page builds its own
   missing-documents list and does not read flags, so a Not needed MoU still shows there until the
   documents box (PR 7). Dismissing an AI concern still goes through `summaries.setSummaryOverride`
   (account-wide, with an until date and no note); it moves here with the account page (PR 8).
   `grants.no_renewal` ("Not renewing") is unchanged. Nothing is seeded: defaults for real funders are
   set by admins.
+
+### The grant page shell (`grant_view.py`, `box.js`, `page_rail.js`, `flag_ui.js`, December 2026)
+PR 4 of `docs/PLAN-grant-page-redesign.md`. The grant page (`renderGrant`, `grant_page.js`) is drawn
+from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFull` plus the
+`getTodos` / `getDonations` calls the Issues card made after the page drew.
+
+- **`getGrantPage` returns** everything `getGrantFull` did (`grant_core()`: the grant, account id and
+  name, FR POC, ops team, centres, reporting, meetings, comms, budget, utilised) plus
+  `board_poc` (the account's, read-only here), `bucket` (`grant_funnel.bucket`), `flags` (every
+  `flag_engine.run` result grouped by page box: `renewal`→`details`, `ai_read`→`ai`, others by their
+  own box; each annotated `open`, `suppressible`, `title`, `page_box`, and `switched_off.by_name`),
+  `attention` (the open fired results, red and amber only), `counts` (`flag_engine.counts`, the Giving
+  rule), `switch_offs` (`flag_suppressions.history`, lifted ones included) and `tasks` (this grant's
+  open items from `getTodos`: `grant_id` equal, or a Tasks-page row whose `grant` names this grant on
+  this account; tasks with no grant stay on the account page). `getGrantFull` is now a thin delegate
+  to `grant_core()` (the connector may call it). Info flags (rank < 2) stay out of `attention` and the
+  red outlines, so a red box and the Giving count always agree. The engine is called directly, not
+  through `compliance.flags`, because that adapter receives BUD outcomes already filtered.
+- **`box(key, title, html, {results, group, count, sub, hideIfEmpty})`** (`box.js`) draws one
+  `<section id="gsec-<key>" class="gbox">`: a 2px red outline and red title with the count when a
+  result is `open`, a banner listing them with **Don't flag…** (editors, switchable rules only), and
+  one grey `.gbox-off` line per `switched_off` result with Undo / edit (a default: admins only).
+  It registers the box for the rail. An inner `.card` loses its frame; `_boxTables` gives hand-built
+  `table.modern`s the `ui_table.js` phone layout (`uit`, `data-label` per cell). Keys keep the
+  `gsec-` id prefix that `keep_place.js` anchors on.
+- **The rail** (`page_rail.js`): `_pgShell(boxesHtml)` after the boxes are built, `setView`, then
+  `_pgInit()`. Groups top / Money / Delivery / Relationship, red / amber / hollow dots, counts for
+  Needs attention and Tasks, a scroll spy, and a **Jump to** `<select>` under 1100px.
+  `go('grant', id, '#box')` leaves the box in `window._goBox`, and `_pgInit` scrolls there.
+- **`flag_ui.js`**: `_attentionHtml(p, titles)` (the Needs attention table with **Go ↓**; "+ Task"
+  waits for PR 5) and `_flagDialog(boxKey, pre)` / `_flagUndo(id)`, which refuse an empty note before
+  calling `dontFlag` / `setNotNeeded` / `setFlagDefault` / `liftSuppression`, show server errors in
+  the dialog, and refresh with `_routeKeep()`.
+- **Header**: the status once, as `statusMenu` (Details lost its Status select; its first group is now
+  "Pipeline"); FR POC, Ops POC and Board POC on a key-facts line.
+- **Narrow screens**: key/value grids one column under 900px, tables as cards under 700px.
+- **Left as it was**: the account page keeps `grant_sections.js` (the chip strip) until PR 8; Giving
+  and the account Overview keep `issues.js`. The AI concern stays account-wide (undecided). The boxes'
+  contents are unchanged until PRs 5-7.
 
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
 The Giving page's three adjacent flag cells — Docs, Budget, and the ⚠ open-needs count — are one

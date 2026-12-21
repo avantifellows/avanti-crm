@@ -1101,7 +1101,7 @@ function _navOpen(o){var n=document.getElementById('nav'),b=document.getElementB
   if(b)b.classList.toggle('hidden',!o);}
 function _navToggle(){_navOpen(document.getElementById('nav').classList.contains('hidden'));}
 function _navClose(){_navOpen(false);}
-function go(where,arg){_navClose();var h=where+(arg?('/'+encodeURIComponent(arg)):'');if(location.hash==='#'+h){route();}else{location.hash=h;}}
+function go(where,arg,box){_navClose();window._goBox=String(box||'').replace(/^#/,'');var h=where+(arg?('/'+encodeURIComponent(arg)):'');if(location.hash==='#'+h){route();}else{location.hash=h;}}
 // History-aware back: return to the previous view the user actually came from
 // (hash routing logs every go() in browser history), falling back to a list.
 function _back(fallback){if(history.length>1){history.back();}else{go(fallback||'dash');}}
