@@ -1435,8 +1435,11 @@ cards.
 (`_shHist`, keyed on the payload object). For each account: every live grant (`fy` = budgeted plus
 carry per two-digit year, `renews_grant_id`, term), **given** (`past_giving`: `account_gifts.counts`
 decides what counts, `fx.convert` into the entity's currency), **next_step** (soonest open task on
-the account by name or id, `task_states.is_open`, undated last), **last_heard** (an inbound email in
-the `activity` feed or a *held* `grant_meetings` row; outbound mail never counts),
+the account by name or id, `task_states.is_open`, undated last), **last_heard** (`last_heard.py`: the newest
+inbound email (`activity`, or `account_events` email) or WhatsApp (`account_events` whatsapp), note a
+person typed on the account or one of its contacts (`donor_notes`, `contact_notes`), or *held*
+`grant_meetings` row, with `last_heard_from` naming which; one aggregate query per table; our own
+messages, author `Avanti (sent)`, never count),
 **decision_maker** (`account_people` decision_maker, else lead) and the Cultivation fields. `grants`
 gives open asks their `in_stage_days` (latest status change in `changelog`, else `created_at`; the
 log starts 2026-06-24). `renewals_missing` is `grant_renewals.missing`. The Cultivation account

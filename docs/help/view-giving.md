@@ -143,7 +143,7 @@ The tiles share their first columns and then each shows what matters at its stag
 Then, per tile:
 
 - **Committed**: **Docs · Overdue · Other**, the issues of the account's grants as three counts
-  (see below), **Last interaction** (when they last wrote to us or we met them, and days since) and the account's
+  (see below), **Last interaction** (when they last wrote to us, on email or WhatsApp, or we met or called them, and days since) and the account's
   open needs (*6 needs*, click to open the account).
 - **Pipeline**: the same columns as Cultivation, in the same order (see the next section), except
   that the ask is the three years with **Likely** (High / Medium / Low) after them, in place of one
@@ -201,7 +201,7 @@ Cultivation has Potential ask:
 | **Priority** | H / M / L | Click it here |
 | **Priority reason** | *Size of potential gift*, *Strong fit*, *Warm intro*, *Timing*, *Low fit*, *Unresponsive*, *Small ticket* | Click it here |
 | **Next step** | The soonest open task on the account, with its due date (red when late). *none* means nobody has one: click it to add one | Click it: opens the task, or a new one |
-| **Last interaction** | The last real two-way contact: an email **from them**, or a meeting held. An email we sent with no reply does not count. *never* when neither has happened | Worked out |
+| **Last interaction** | The last real contact: an email or WhatsApp message **from them**, a note someone wrote up on the account or one of its contacts (a call, a meeting), or a meeting held. Hover the date to see which. What we sent with no reply does not count. *never* when none of these has happened | Worked out |
 | **Days since** | Days since the last interaction, amber past 90 | Worked out |
 | **Funder interests** | What they fund: geography, theme, grade, ticket size | Click it here |
 | **Potential ask** | What we expect to ask: this year's amount, else next year's | Click it here |

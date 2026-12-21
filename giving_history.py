@@ -13,9 +13,9 @@ lacks, for the accounts the sheet shows (`account_ids`, sent by the page):
                     (pending money and non-donation tags are out), fx converts each gift into
                     the entity's currency
     next_step       the soonest open task on the account (any of its grants included)
-    last_heard      the later of the last email FROM them (activity, direction 'in') and the
-                    last meeting held (grant_meetings). An email we sent with no reply does not
-                    count, which is what accounts.last_contact_on counts.
+    last_heard      the newest email or WhatsApp FROM them, note typed on the account or its
+                    contacts, or meeting held (last_heard.py), with last_heard_from naming which.
+                    What we sent with no reply does not count.
     decision_maker  the contact tagged Decision maker (account_people), else the Grant Lead
     priority, priority_reason, introduced_by, funder_interests   (cultivation.py)
   grants[gid]       {stage_since, in_stage_days} for open asks: days since the status last
@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import last_heard
 import webdb
 
 _YEARS = range(21, 33)      # the grants table's fy21_amount … fy32_amount
@@ -152,20 +153,14 @@ def getGivingHistory(user, account_ids=None):
             step[a["account_id"]] = {"task_id": t.get("task_id") or "", "title": t.get("title") or "",
                                      "deadline": str(t.get("deadline") or "")[:10], "assignee": t.get("assignee") or ""}
 
-    heard: dict = {}
+    contacts = _rows("contacts")
+    c_accts = {}     # contact -> the accounts it sits on (contacts.account can list several)
+    for c in contacts:
+        hits = (_acct(r.strip()) for r in str(c.get("account") or "").split(","))
+        c_accts[c.get("contact_id")] = [a["account_id"] for a in hits if a]
+    heard = last_heard.latest(aids, c_accts)    # email / WhatsApp from them, notes, meetings held
 
-    def _hear(aid, d, src):
-        if aid in aids and d and d > heard.get(aid, ("",))[0]:
-            heard[aid] = (d, src)
-    if webdb.has_table("activity"):
-        for e in webdb.rows("activity"):     # the nightly feed: the last ten emails per account
-            if e.get("entity_type") == "account" and e.get("direction") == "in":
-                _hear(e.get("entity_id"), str(e.get("ts") or "")[:10], "email")
-    for m in webdb.rows("grant_meetings"):
-        if (m.get("status") or "") == "held":
-            _hear(m.get("account_id"), str(m.get("held_on") or "")[:10], "meeting")
-
-    cname = {c.get("contact_id"): c.get("full_name") or "" for c in _rows("contacts")}
+    cname = {c.get("contact_id"): c.get("full_name") or "" for c in contacts}
     dm: dict = {}
     for p in webdb.rows("account_people"):
         rank = {"decision_maker": 0, "lead": 1}.get(p.get("role") or "")

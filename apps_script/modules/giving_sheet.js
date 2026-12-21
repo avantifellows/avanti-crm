@@ -112,6 +112,9 @@ function _shCell(ev){
   var el=td.querySelector('.she');if(!el)return false;
   el.click();return true;}
 
+// What the Last interaction date was (giving_history last_heard_from, set by last_heard.py).
+function _shHeardTip(src){return {meeting:'Meeting held',note:'Note written up',whatsapp:'WhatsApp from them'}[src]||'Email from them';}
+
 function _shAmt(r,i,yy,cur,edit){
   var v=r.v[i],shown=v?esc(money(v,cur)):'';
   var cls=v?(r.lane==='committed'?'font-medium text-zinc-900':'text-teal-700'):'';
@@ -281,8 +284,8 @@ function _shCols(lane,c){
      a:acc(function(x,A){return ae(A,'priority_reason',txt(x.priority_reason,'text-zinc-500 text-xs'));}),g:none};
   var step={h:'Next step',tip:'The soonest open task on this account, with its due date (red when late). Click to open it, or to add one.',cls:'cstep',
      a:function(A){return A.x?ae(A,'task',_askStep(A.x.next_step)):(X?_askStep(null):wait);},g:none};
-  var lastAt={h:'Last interaction',tip:'The last real two-way contact: an email from them, or a meeting held. An email we sent with no reply does not count.',
-     a:acc(function(x){return x.last_heard?'<span title="'+esc(x.last_heard_from==='meeting'?'Meeting held':'Email from them')+'">'+esc(_shDate(x.last_heard))+'</span>':'<span class="text-zinc-400 text-xs" title="No email from them in the recent feed and no meeting held">never</span>';}),g:none};
+  var lastAt={h:'Last interaction',tip:'The last real contact: an email or WhatsApp from them, a note written up on the account or one of its contacts, or a meeting held. What we sent with no reply does not count.',
+     a:acc(function(x){return x.last_heard?'<span title="'+esc(_shHeardTip(x.last_heard_from))+'">'+esc(_shDate(x.last_heard))+'</span>':'<span class="text-zinc-400 text-xs" title="No email or WhatsApp from them, no note and no meeting held">never</span>';}),g:none};
   var since={h:'Days since',num:1,tip:'Days since the last interaction; amber past 90',
      a:acc(function(x){return x.last_heard?_askDays(x.last_heard_days,90):'';}),g:none};
   var interests={h:'Funder interests',tip:'What they fund: geography, theme, grade, ticket size. Click to edit.',cls:'ctxt',
@@ -298,7 +301,7 @@ function _shCols(lane,c){
      g:function(R){return R.k==='grant'?ed(R,'decision_date',esc(_shDate(R.g.decision_date))):'';}};
   // Committed: the last interaction as one cell, date and days (Dec 2026).
   var heard={h:'Last interaction',tip:lastAt.tip,
-     a:acc(function(x){return x.last_heard?'<span class="text-zinc-500 text-xs" title="'+esc(x.last_heard_from==='meeting'?'Meeting held':'Email from them')+'">'+esc(_shDate(x.last_heard))+'</span> '+_askDays(x.last_heard_days,90):'<span class="text-zinc-400 text-xs">never</span>';}),g:none};
+     a:acc(function(x){return x.last_heard?'<span class="text-zinc-500 text-xs" title="'+esc(_shHeardTip(x.last_heard_from))+'">'+esc(_shDate(x.last_heard))+'</span> '+_askDays(x.last_heard_days,90):'<span class="text-zinc-400 text-xs">never</span>';}),g:none};
   if(lane==='committed'){
     cols=giving.concat(cols).concat(yearCols()).concat(_ISS_KEYS.map(function(k){return {h:{docs:'Docs',overdue:'Overdue',other:'Other'}[k[0]],num:1,tip:k[1],cls:'giss',
       a:function(A){return _shIss(A.gs.map(function(r){return r.g;}),k[0]);},g:function(R){return R.k==='grant'?_shIss([R.g],k[0]):'';}};}))
