@@ -4782,10 +4782,10 @@ def _looks_like_howto(msg: str) -> bool:
 
 def assistantChat(user, message, accId="", force=""):
     """The always-on general assistant. Resolves any account NAMED in the message and answers
-    grounded in that account's KB (reusing donorChat); if several accounts match, returns
-    candidates to confirm BEFORE answering. With no account named, falls back to the page's
-    account (accId) or the how-to help docs. A read RPC (works for viewers — donorChat is
-    called internally, bypassing its own editor gate).
+    grounded in that account's CRM record (assistant_donor: grants with MoU summaries, gifts,
+    notes, people, meetings, the AI summary); if several accounts match, returns candidates to
+    confirm BEFORE answering. With no account named, falls back to the page's account (accId)
+    or the how-to help docs. A read RPC (works for viewers); it writes nothing.
 
     force='help' skips donor resolution and answers from the help docs — the client's
     "ask the help docs instead" exit chip uses it to recover from a low-confidence donor match."""
@@ -4821,8 +4821,8 @@ def assistantChat(user, message, accId="", force=""):
         nm = next((a.get("account_name") for a in _rows("accounts") if a.get("account_id") == accId), accId)
         chosen = {"id": accId, "name": nm}
     if chosen:
-        r = donorChat(user, chosen["id"], msg)
-        out = {"reply": r.get("reply", ""), "proposed": r.get("proposed"),
+        import assistant_donor
+        out = {"reply": assistant_donor.answer(chosen["id"], msg),
                "account": {"id": chosen["id"], "name": chosen["name"]}}
         if low_conf:                 # weak name match — surface the routing + an exit to the help docs
             out["low_confidence"] = True

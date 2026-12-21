@@ -5,9 +5,11 @@ just ask. It figures out whether you mean a donor or a how-to question.
 
 ## What it's for
 
-- **Name a donor in your question** and it answers from that donor's [knowledge base](page:view-kb)
-  (proposals, MoUs, reports, notes, web research) — and shows you *which* donor it used, so you can
-  see it grounded the right one. "How much has Sample IT committed?", "What's the latest with Sample Finance?".
+- **Name a donor in your question** and it answers from that donor's record in the CRM: its grants
+  (status, amounts, term, each grant's MoU summary, reports due), recent gifts, the pinned note and
+  recent notes, the people at the funder, upcoming meetings, its comms engagements and the AI summary
+  of the relationship. It shows you *which* donor it used, so you can see it grounded the right one.
+  "How much has Sample IT committed?", "What's the latest with Sample Finance?".
 - **Ask about several donors** (an ambiguous name like "Sample Consumer") and it asks which one before
   answering, with buttons to pick.
 - **No donor named** (a how-to question) and it answers from these Learn pages, wherever on a page
@@ -33,13 +35,16 @@ The conversation stays for your session.
 
 ## Watch out
 
-- A donor answer is only as good as that donor's knowledge base — if it's thin, refresh the KB
-  first (see [Knowledge base](page:view-kb)).
+- A donor answer is only as good as that donor's CRM record. If the grants, notes or MoU summaries
+  are thin, so is the answer: fill them in on the [account page](page:view-account-detail).
+- It does not read the donor's documents. For a question about what an agreement, proposal or report
+  actually says ("what does the MoU say about reporting?"), ask the Avanti connector in Claude, which
+  reads the donor's Drive files (see [Editing the CRM from Claude](page:edit-from-claude)).
 - It answers from what's in the CRM and these docs; it won't invent facts. If it doesn't know, it
   says so — or asks you a clarifying question.
 
 ## Related
 
-- [Knowledge base](page:view-kb) — the source a donor answer reads from.
+- [AI summaries](page:ai-summaries) — the relationship summary a donor answer also reads.
 - [Comms engagement](page:view-comms-engagement) — AI-detected comms opportunities per donor.
 - [The account page](page:view-account-detail).

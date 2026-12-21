@@ -3950,8 +3950,8 @@ drag-fill. Two traps worth remembering: the owner dropdown's options ship **in t
 are read at *render* time — an option list built at config time is empty when the fetch returns, and
 an empty `<select>` silently CLEARS the field it was meant to set; and the grid's table id is
 `cg_tbl` (the engine names it `<key>_tbl`).
-**Assistant**: `donorChat` injects the funder's engagement tiles (`_comms_context`) so "next comms
-events for <donor>?" answers from the module, not generic KB.
+**Assistant**: a donor answer (`assistant_donor._comms_lines`) includes the funder's engagement tiles,
+so "next comms events for <donor>?" answers from the module.
 
 ## Donor Files (July 2026)
 
@@ -4048,15 +4048,19 @@ format-pairs, and consolidating photos into one FY-organised folder.
 
 ## The assistant (chat)
 A floating **💬** launcher (`_chat*` in `Preview.html`), app-wide — one box, no mode toggle.
-`assistantChat` resolves a donor NAMED in the message (`_resolve_accounts`) → `donorChat` over that
-KB (with an account chip / disambiguation candidates); else `helpChat` over these Learn pages. A
+`assistantChat` resolves a donor NAMED in the message (`_resolve_accounts`) and answers it with one
+LLM call over that account's CRM record (`assistant_donor.py`, Dec 2026: the account, grants with
+amounts, term, `mou_summary` and reporting due, recent gifts, pinned and recent notes, people at the
+funder, upcoming meetings, comms engagements, and `summaries.context_lines`), with an account chip /
+disambiguation candidates; else `helpChat` over these Learn pages. Notes and the summary go in labelled
+as context, not instructions. It writes nothing and proposes no actions; document-deep questions belong
+to the Claude connector, which reads Drive. Until the KB was retired (21 Dec 2026) it called `donorChat`. A
 `_CRM_OVERVIEW` module map is injected so it can answer feature questions and ask clarifying ones.
 All on Gemini via the web host's GCE service account (`gemini_available()` recognises ADC/metadata).
 Retrieval is a shared embedding index (`_embed_docs`/`_cos`, `text-embedding-004`, content-hash
 cache): help search is semantic; what `helpChat` gives the model is picked by `help_passages.context` (Dec 2026):
 the opening of the top pages plus the passages from **every** page that best match the question (BM25, no model
-call), about 12,000 characters. It used to be the first 2,500 characters of four pages. Donor KB (`_kb_retrieve`) is **hybrid** — keyword ∪ vector fused
-with RRF, chunked passages — falling back to keyword when embeddings are off.
+call), about 12,000 characters. It used to be the first 2,500 characters of four pages.
 
 ## Discord: on-demand only (July 2026, PR-D1)
 **The CRM makes no automated Discord writes.** The grant committed/signed alert
@@ -4182,8 +4186,8 @@ X-Acting-User: owner@example.org             (the connector's OAuth subject)
   name must be free. With an id it is refused (use `agentPatch`).
 - **Notes:** `agentAddNote(target_id, note)` — `ACC-…` → `donor_notes`, `C-…` → `contact_notes`; an
   identical note by the same person on the same record within 24 hours is not added twice.
-- **Reads that write are refused** even though `_READ_OK` lets a website viewer call them:
-  `assistantChat`, `helpChat`, `gradeAccountKB`, `accountForInstitution`, `getDonorPageUrl`, and
+- **Reads that write or spend are refused** even though `_READ_OK` lets a website viewer call them:
+  `assistantChat`, `helpChat` (an LLM call per question), `gradeAccountKB`, `accountForInstitution`, `getDonorPageUrl`, and
   `searchPrivateContacts` (phone numbers). The registry test cannot see these; `DENY_READS` is manual.
 - **Token:** required everywhere except a laptop or tests (`AVANTI_ENV` blank/`local`/`test`) — staging's
   DB is a prod copy with the real `agent_write` flags. It proves "a process running as `mcp` on this
