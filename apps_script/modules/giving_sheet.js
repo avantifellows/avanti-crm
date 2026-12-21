@@ -375,9 +375,13 @@ function _givingSheet(ctx){
     if(!rows.length&&ctx.lanes.length>1)return;
     var accts=_shAccounts(rows,X,ctx.ent,yrs,L.lane),cols=_shCols(L.lane,c);
     // A clicked header sorts the account rows (table_sort.js); each account's grants stay under it.
-    var sk='gsheet:'+L.lane,srt=function(list){return _tsSort(sk,list,function(A,col){
-      if(col==='acct')return A.acct||'';var k=cols[+col];return !k?'':(k.s?k.s(A):_tsText(k.a(A)));});};
-    var th=function(col,label,cls,tip){return _tsTh(sk,col,label,{redraw:'_shRedraw',cls:cls,title:tip});};
+    // The sort columns: Account, then the lane's columns by position (a blank header, the needs
+    // slot, does not sort), each sorting by its s(A), else by the text it shows.
+    var sk='gsheet:'+L.lane,tcols=[{id:'acct',label:'Account',val:function(A){return A.acct||'';},
+      title:'Click to sort; again to reverse; a third time for the sheet\u2019s own order'}].concat(cols.map(function(k,i){
+      return {id:i,label:esc(k.h),cls:(k.num?'text-right':'')+(k.cur?' gcur':''),title:k.tip,
+              val:function(A){return k.s?k.s(A):_tsText(k.a(A));}};}));
+    var srt=function(list){return _tsRows(sk,list,tcols);};
     // Cultivation: being worked first, then the qualified leads (modules/cultivation_split.js). A
     // sort orders each group on its own, so the two headings stay.
     var cs=L.lane==='cultivation'?_cultOrder(accts):null;
@@ -385,9 +389,7 @@ function _givingSheet(ctx){
     window._shLaneAids[L.lane]=accts.map(function(a){return a.aid;}).filter(Boolean);
     var nCol=cols.length+1+(ctx.sel?1:0);
     h+='<div class="card ring-soft mb-4 overflow-hidden"><div class="overflow-x-auto scroll-thin"><table class="modern no-sort gsheet" data-lane="'+L.lane+'" data-freeze="'+(ctx.sel?2:1)+'"><thead><tr>'+
-      (ctx.sel?'<th style="width:26px;"></th>':'')+th('acct','Account','','Click to sort; again to reverse; a third time for the sheet\u2019s own order')+
-      cols.map(function(k,i){var cls=(k.num?'text-right':'')+(k.cur?' gcur':'');
-        return k.h?th(i,esc(k.h),cls,k.tip):'<th class="'+cls+'"></th>';}).join('')+'</tr></thead><tbody>';
+      (ctx.sel?'<th style="width:26px;"></th>':'')+_tsHead(sk,tcols,{redraw:'_shRedraw'})+'</tr></thead><tbody>';
     var nAsk=accts.reduce(function(s,a){return s+a.rs.filter(function(r){return r.k!=='ghost';}).length;},0);
     var exp=_shExpd(),anyOpen=accts.some(function(a){return exp[a.aid];});
     // The stage's name on a line of its own across the table, then its totals on a short Total row:

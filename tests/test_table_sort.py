@@ -163,3 +163,48 @@ def test_money_on_its_way_sorts_by_amount():
     assert by_amt == ["ACC-B", "ACC-C", "ACC-A"], "50,000 > 7,000 > 900 as numbers, not as text"
     assert by_date == ["ACC-C", "ACC-A", "ACC-B"]
     assert by_how[-1] == "ACC-B", "a blank How goes last even sorted descending"
+
+
+# ── One engine for every table ──
+
+def test_money_text_sorts_by_value_with_its_unit():
+    vals = ["₹9.6L", "₹75,000", "₹2.50Cr", "—", "₹45.0L", "$1.3K", "≈₹4.3Cr"]
+    out = _js(f"_tsOrder({json.dumps(vals)},function(v){{return v;}},1)")
+    assert out == ["$1.3K", "₹75,000", "₹9.6L", "₹45.0L", "₹2.50Cr", "≈₹4.3Cr", "—"]
+    assert _js("[_tsNum('4 Pillars Foundation'),_tsNum('2026-12-01'),_tsNum('-3.5'),_tsNum('45,000')]") == [None, None, -3.5, 45000]
+
+
+def _list_engine(expr: str):
+    from conftest import preview_js
+    src = (_STUB + (MODS / "table_sort.js").read_text() + "\n" + preview_js("function _sortArr(")
+           + "\nconsole.log(JSON.stringify(" + expr + "));")
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+        f.write(src)
+    r = subprocess.run(["node", f.name], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_the_list_engine_sorts_through_the_same_rule():
+    rows = [{"n": "a", "v": "1,200"}, {"n": "b", "v": ""}, {"n": "c", "v": 90}, {"n": "d", "v": None}, {"n": "e", "v": "15"}]
+    for d, want in (("asc", ["e", "c", "a", "b", "d"]), ("desc", ["a", "c", "e", "b", "d"])):
+        got = _list_engine(f"_sortArr({json.dumps(rows)},{{sortKey:'v',sortDir:'{d}'}}).map(function(r){{return r.n;}})")
+        assert got == want, (d, "numbers by value, blanks last both ways")
+    assert _list_engine(f"_sortArr({json.dumps(rows)},{{}}).map(function(r){{return r.n;}})") == list("abcde")
+    owner = _list_engine("_sortArr([{o:'T2'},{o:'T1'}],{sortKey:'o',sortDir:'asc'},function(r,k){return {T1:'Zed',T2:'Amy'}[r[k]];})"
+                         ".map(function(r){return r.o;})")
+    assert owner == ["T2", "T1"], "a column's accessor still decides what it sorts by"
+
+
+def test_a_table_declared_by_its_columns():
+    out = _js("(function(){var cols=[{id:'n',label:'Name',val:function(r){return r.n;}},"
+              "{id:'a',label:'Amount',cls:'text-right',val:function(r){return r.a;}},{id:'x',label:''}];"
+              "var rows=[{n:'b',a:5},{n:'a',a:''},{n:'c',a:20}];var o=[];"
+              "o.push(_tsRows('t',rows,cols).map(function(r){return r.n;}));"
+              "window._tsState={t:{col:'a',dir:'desc'}};o.push(_tsRows('t',rows,cols).map(function(r){return r.n;}));"
+              "o.push(_tsHead('t',cols,{redraw:'r'}));return o;})()")
+    assert out[0] == ["b", "a", "c"], "no sort: the rows as given"
+    assert out[1] == ["c", "b", "a"]
+    head = out[2]
+    assert head.count("_tsClick(") == 2, "the column with no label does not sort"
+    assert "Amount" in head and "▾" in head and head.endswith("<th class=\"\"></th>")

@@ -944,8 +944,8 @@ function _renderLearn(slug){
   if((window._learnQ||'').trim().length>=2)_learnSearch(window._learnQ);   // restore an active search after re-render
 }
 
-// ===== Generic sortable-table helper =====
-// Any table can opt in by:
+// ===== Sortable tables: the list engine's and Bank Recon's way in to modules/table_sort.js =====
+// (A NEW table should declare its columns there: _tsHead / _tsRows.) These tables opt in by:
 //   1) Adding data-sk="<field>" on each <th> that should be clickable.
 //   2) Calling _wireSort(tableId, renderFn, state) once after setView().
 //      `renderFn(state)` re-renders the table when sort changes.
@@ -957,23 +957,11 @@ window._sortState = window._sortState || {};
 // valOf(row,key) is an optional accessor — a column whose CELL shows something other than
 // the raw field passes one, so the sort matches what the user is reading. Owner columns need
 // it: the field holds a team_id, so sorting on it orders people by hex id.
+// The order itself is the one table-sort rule (modules/table_sort.js): blanks last, numbers as numbers.
 function _sortArr(arr, state, valOf){
   if(!state || !state.sortKey) return arr.slice();
-  var k=state.sortKey, dir=(state.sortDir==='desc')?-1:1;
-  var out=arr.slice();
-  out.sort(function(a,b){
-    var va=valOf?valOf(a,k):a[k], vb=valOf?valOf(b,k):b[k];
-    if(va==null) va='';
-    if(vb==null) vb='';
-    // Numeric if both look numeric (donation totals, counts, etc.)
-    var na=+String(va).replace(/[^0-9.\-]/g,'');
-    var nb=+String(vb).replace(/[^0-9.\-]/g,'');
-    var aNum=!isNaN(na) && String(va).match(/^\s*[-]?[\d.,$₹\s]+(K|M|B)?\s*$/i);
-    var bNum=!isNaN(nb) && String(vb).match(/^\s*[-]?[\d.,$₹\s]+(K|M|B)?\s*$/i);
-    if(aNum && bNum) return (na-nb)*dir;
-    return String(va).toLowerCase().localeCompare(String(vb).toLowerCase())*dir;
-  });
-  return out;
+  var k=state.sortKey;
+  return _tsOrder(arr,function(r){return valOf?valOf(r,k):r[k];},state.sortDir==='desc'?-1:1);
 }
 function _wireSort(tableId, renderFn, state){
   var tbl=document.getElementById(tableId);
@@ -984,9 +972,7 @@ function _wireSort(tableId, renderFn, state){
       var k=th.getAttribute('data-sk');
       th.style.cursor='pointer';
       th.style.userSelect='none';
-      // Indicator arrow
-      var arrow='';
-      if(state.sortKey===k) arrow=state.sortDir==='desc'?' ▾':' ▴';
+      var arrow=state.sortKey===k?_tsArrow(state.sortDir):'';
       if(!th.dataset.skLabelled){
         th.innerHTML=th.innerHTML+'<span class="sk-arrow text-zinc-400 text-xs">'+arrow+'</span>';
         th.dataset.skLabelled='1';
@@ -1004,16 +990,8 @@ function _wireSort(tableId, renderFn, state){
 }
 // Generic DOM-based sorter — makes EVERY .modern table click-to-sort without
 // per-table wiring. Tables that already use the data-sk re-render sort, or that
-// opt out with class "no-sort", are skipped. Runs after each setView().
-function _autoSortColNum(s){
-  var t=String(s).replace(/,/g,'').trim();
-  if(/^\d{4}-\d{2}-\d{2}/.test(t)) return null;            // ISO date → string-sort (already ordered)
-  if(!/^[-$₹\s]*\d/.test(t)) return null;                  // not a leading number → text
-  var m=parseFloat(t.replace(/[^0-9.\-]/g,'')); if(isNaN(m)) return null;
-  if(/k\b/i.test(t)) m*=1e3; else if(/m\b/i.test(t)) m*=1e6;
-  else if(/cr\b/i.test(t)) m*=1e7; else if(/\dl\b/i.test(t)) m*=1e5;
-  return m;
-}
+// opt out with class "no-sort", are skipped. Runs after each setView(). Cells compare by the one
+// table-sort rule (modules/table_sort.js _tsCmp).
 function _domSortTable(tbl,ci,dir){
   var tb=tbl.tBodies[0]; if(!tb) return;
   var all=[].slice.call(tb.rows);
@@ -1033,15 +1011,9 @@ function _domSortTable(tbl,ci,dir){
   function cell(b){return b.lead.cells[ci];}
   function val(b){var c=cell(b);return (c?c.textContent:'').trim();}
   // Prefer an explicit numeric data-sort (stamped on money cells so a column mixing ₹/$
-  // sorts by real value, not by the rendered digits — see _sortAmt). Fall back to parsing.
-  function dnum(b){var c=cell(b);if(!c)return null;var d=c.getAttribute('data-sort');if(d==null||d==='')return null;var n=parseFloat(d);return isNaN(n)?null:n;}
-  bundles.sort(function(a,b){
-    var da=dnum(a),db=dnum(b);
-    if(da!=null&&db!=null) return (da-db)*dir;
-    var va=val(a),vb=val(b),na=_autoSortColNum(va),nb=_autoSortColNum(vb);
-    if(na!=null&&nb!=null) return (na-nb)*dir;
-    return va.toLowerCase().localeCompare(vb.toLowerCase())*dir;
-  });
+  // sorts by real value, not by the rendered digits — see _sortAmt), else the cell's text.
+  function sv(b){var c=cell(b),d=c&&c.getAttribute('data-sort'),n=d==null||d===''?NaN:parseFloat(d);return isNaN(n)?val(b):n;}
+  bundles=_tsOrder(bundles,sv,dir);
   bundles.forEach(function(b){tb.appendChild(b.lead);b.trail.forEach(function(t){tb.appendChild(t);});});
   foot.forEach(function(r){tb.appendChild(r);});   // keep footer rows at the bottom
 }
@@ -1064,7 +1036,7 @@ function _autoSortable(root){
         _domSortTable(tbl,ci,st.dir);
         for(var k=0;k<ths.length;k++){var o=ths[k].querySelector('.sk-arrow'); if(o)o.remove();}
         var a=document.createElement('span'); a.className='sk-arrow text-zinc-400 text-xs';
-        a.textContent=st.dir>0?' ▴':' ▾'; th.appendChild(a);
+        a.textContent=_tsArrow(st.dir>0?'asc':'desc'); th.appendChild(a);
       });
     })(ths[c],c);}
   })(tables[i]);}

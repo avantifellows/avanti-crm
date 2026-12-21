@@ -131,6 +131,26 @@ centre/donor filters) pushing the page wider than the screen.
   headers · `defaultSort` · `rowCap` · `searchText(r)` · `searchPlaceholder`
   · `rowClick(r)` (omit → non-clickable rows) · `addButton` · `extraHtml(list)` · `emptyMsg`
 
+**Sorting: one engine, `apps_script/modules/table_sort.js`.** Every sortable table in the app
+compares rows by one rule (`_tsCmp`): blanks last in both directions, numbers and number-text
+(`₹4.27Cr`, `$1.3K`, `45,000`) by value with their unit, ISO dates in date order, other text
+case-blind with numbers inside it in number order, ties kept in order. Three ways in:
+the list engine and Bank Recon (`_sortArr` / `_wireSort`, `{sortKey, sortDir}` state, descending
+first); every other `.modern` table (`_autoSortable` reorders the drawn rows; `no-sort` opts out);
+and, for a **new hand-built table drawn from data**, its columns declared once:
+
+```js
+var cols=[{id:'name',label:'Account',val:function(r){return r.name;}},
+          {id:'amt',label:'Amount',cls:'text-right',val:function(r){return r.amount;}}];
+rows=_tsRows('my-table',rows,cols);                         // sorted, or as given
+'<thead><tr>'+_tsHead('my-table',cols,{redraw:'myRedraw'})+'</tr></thead>'
+```
+
+A header click goes ascending → descending → the table's own order and calls `myRedraw`; the
+state is held per table key in `window._tsState`, so it survives redraws and edits. `val` should
+return a number for money and counts and an ISO string for dates, not the formatted cell. The
+Giving sheet and its Money on its way table are built this way. Don't write a fourth sorter.
+
 Row handlers that need the **row object** (not just an id) get a synthetic `_uid`
 (its index in the engine's stored `window._lv_<key>` list) stamped in `extract`, and
 call a small by-`_uid` adapter — robust for rows with no stable id (e.g. tagging rows).

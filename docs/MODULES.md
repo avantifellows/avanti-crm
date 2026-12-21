@@ -1417,15 +1417,17 @@ The Giving page's table is one compact sheet, replacing the per-account organisa
   because Preview.html may only shrink.
 - **Sorting.** The table is `no-sort` for the generic DOM sorter (`_autoSortable`), which would
   scatter the grouped rows and lose its order at the first redraw. It sorts its data instead,
-  through `apps_script/modules/table_sort.js`: `_tsTh(key,col,label,{redraw})` draws a header that
-  cycles ascending → descending → the table's own order, and `_tsSort(key,rows,valOf)` orders the
-  rows before they are drawn, with blanks last in both directions. State is per table in
+  through `apps_script/modules/table_sort.js`, the app's one sort engine (docs/DESIGN.md,
+  Sorting): its columns are declared once (`_tsHead` draws headers that cycle ascending →
+  descending → the table's own order, `_tsRows` orders the rows before they are drawn, blanks
+  last in both directions). State is per table in
   `window._tsState` (`gsheet:<lane>`, `gpending`), so it survives every `_shRedraw`. The sheet sorts
   account rows (grants stay under their account; Cultivation sorts each group under its heading);
   a column's `s(A)` gives its sort value where the cell text would sort wrong (money and counts as
   numbers, dates as ISO strings, stage, priority and likelihood by rank), else the cell's text.
-  The Money on its way table (`_givingPendingPanel`) uses the same helper. Any data-drawn table can
-  use it. Tests: `tests/test_table_sort.py`.
+  The Money on its way table (`_givingPendingPanel`) is declared the same way. The list engine
+  (`_sortArr`), Bank Recon and the DOM auto-sorter compare through the same engine. Tests:
+  `tests/test_table_sort.py`.
 
 Tests: `tests/test_giving_view_render.py` (cells line up on every tab and in select mode; three
 years; one row per grant; gift rows; All stages lanes; edit hooks; no controls at render time;
