@@ -2,6 +2,7 @@
 a gift-only donor's giving by year. Fake data only."""
 import datetime as dt
 
+import account_gifts
 import giving_stages
 
 TODAY = dt.date(2026, 12, 21)          # FY27 for AF India (Apr 2026 to Mar 2027)
@@ -108,3 +109,16 @@ def test_not_renewing_on_a_donor_is_an_editors_logged_change(crm_full):
         n = c.execute("SELECT COUNT(*) FROM changelog WHERE table_name='accounts' AND row_id=? AND field='no_renewal'",
                       (aid,)).fetchone()[0]
     assert n == 2
+
+
+def test_each_grant_row_carries_what_came_in_on_it_by_year():
+    out = {"AF India": {"currency": "INR", "grants": [{"grant_id": "G1"}, {"grant_id": "G2"}]}}
+    d = lambda **k: dict({"account_id": "ACC-ACME", "entity": "AF India", "currency": "INR"}, **k)  # noqa: E731
+    dons = [d(grant_id="G1", date="2026-05-01", amount="60"), d(grant_id="G1", date="2027-02-01", amount="40"),
+            d(grant_id="G1", date="2026-01-10", amount="25"),
+            d(grant_id="G1", date="2026-06-01", amount="999", source=account_gifts.PENDING_SOURCES[0] + "x"),
+            d(grant_id="", date="2026-06-01", amount="7")]
+    giving_stages.received_by_grant(out, dons)
+    g1, g2 = out["AF India"]["grants"]
+    assert g1["rcv"] == {"27": 100.0, "26": 25.0}, "by the year of the gift; a gift still clearing is not received"
+    assert g2["rcv"] == {}, "no gift linked: nothing, not 0"

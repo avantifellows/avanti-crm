@@ -40,8 +40,8 @@ click it and the grant opens **at that box**, outlined in red, with the flag lis
   concern read from the donor's email or Discord, and an overdue account-level report. Its links
   jump down this page, to **Summary** or **Reporting**. An overdue account-level report shows here
   only, not on each grant's page.
-- These are exactly the flags the three counts on [Giving](page:view-giving) add up for the
-  account, so the totals agree. A grant that is not live yet (Cultivation, a concept note,
+- These are exactly the flags behind the account's **Status** on [Giving](page:view-giving), so
+  the two agree. A grant that is not live yet (Cultivation, a concept note,
   Rejected, Paused) has no flags here, as on Giving.
 - A flag someone switched off on its grant with **Don't flag** or **Not needed** is not counted.
   The foot of the box says how many, and opens a list of them with the note, who and when. To

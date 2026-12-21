@@ -22,7 +22,7 @@ _STUBS = ("function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').rep
 
 
 def _run(expr: str):
-    js = (_STUBS + "function _taskIsOpen(){return true;}\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()
+    js = (_STUBS + "function _taskIsOpen(){return true;}\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_status.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()
           + f"\nprocess.stdout.write(JSON.stringify({expr}));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)
@@ -67,7 +67,7 @@ def test_an_account_wide_flag_counts_once_not_once_per_grant():
 
 def test_a_concern_is_labelled_as_the_donor_not_a_crm_fact():
     g = {"grant_id": "A", "flags": [_f("red", "Tranche delayed", "concern")]}
-    assert "Donor: Tranche delayed" in _run(f"_shIss({json.dumps(_tag([g]))},'other')")
+    assert "Donor: Tranche delayed" in _run(f"_gsCell({json.dumps([dict(g, health='red')])})")
     assert "AI read" in _run(f"_issueLines(_issSum({json.dumps(_tag([g]))}).other,false)")
 
 
@@ -99,7 +99,7 @@ def test_needs_landing_patches_cells_instead_of_redrawing_the_page():
 
 def _run_with(extra: str, expr: str):
     js = (_STUBS + "function _taskIsOpen(r){var s=String((r&&r.status)||'').toLowerCase();return s!=='done';}\n" + extra + "\n"
-          + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()
+          + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_status.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()
           + f"\nprocess.stdout.write(JSON.stringify({expr}));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)

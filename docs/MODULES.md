@@ -1436,6 +1436,20 @@ summed into **Up for renewal** / **Last amount**. `grant_renewals.missing` and g
 `renewals_missing` (the faint rows in next year's Pipeline) were removed. Tests:
 `tests/test_giving_stages.py`, `tests/test_giving_view_render.py`.
 
+### Giving sheet columns (`giving_status.js`, 21 Dec 2026)
+The columns per stage follow the Dec 2026 mock-up (`_shCols`): Stage first everywhere, frozen
+beside Account (`data-freeze` 2, or 3 with Select on; `list_grid.js` measures `--fz1`/`--fz2`).
+`giving_status.js` holds the new cells: `_gsCell` (Status: the worst `health` of the account's
+grants, from `compliance.health`, then its flags of rank ≥ 2, red first, deduplicated by label),
+`_gsRecv` (the grey *received · %* line and bar under a committed year), `_gsGrantRcv` (a grant's
+`rcv`, set by `giving_stages.received_by_grant` from gifts linked by `donations.grant_id` that
+`account_gifts.counts`) and `_gsAcctRcv` (the account's gifts that year from giving_history, else
+its grants' `rcv`). Next year's column on Committed shows `_crCol` (committed_renewal.js) when
+nothing is committed. The Docs/Overdue/Other columns and `_shIss` were removed; `_issSum` still
+feeds the line above the sheet and the account page. People-only accounts render in one
+**Individuals** group at the end of each stage (`_shIndToggle`, open by default). Tests:
+`tests/test_giving_view_render.py`, `tests/test_giving_stages.py`.
+
 ### Giving sheet (`apps_script/modules/giving_sheet.js`, December 2026)
 The Giving page's table is one compact sheet, replacing the per-account organisations table, the
 "Organisations that gave — no grant record" panel and the collapsed Individuals section.

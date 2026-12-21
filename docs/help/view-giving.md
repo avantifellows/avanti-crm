@@ -141,31 +141,45 @@ forward) for the year. A grant the Budget app does not carry (an AF USA grant, o
 code) shows the **Utilised** amount and date typed on its grant page instead, marked *entered by
 hand*. A grant with neither shows no line. See [MoU status and utilised amount](page:mou-status-and-utilised).
 
-The tiles share their first columns and then each shows what matters at its stage:
+Every stage starts with **Account** and **Stage**, and then shows what matters at that stage:
 
-| Column | What it holds | Edit in place |
-|---|---|---|
-| **Account** | The funder, and under it the grant's name, or *3 grants · 2 earlier* | — |
-| **Type** | The funder type: CSR, Corporate, Foundation, Individual, Award | — |
-| **FC** | FC or NFC: which FCRA account the money lands in, per grant | Yes, on a grant |
-| **POC / FR owner** | The account's FR POC | Yes |
-| **Stage** | The most advanced live grant, as a pill coloured by group (green Committed, teal Pipeline, blue Cultivation), *+2* when there are more | Yes, on a grant |
-| **FY26 · FY27 · FY28** | The year before the one you picked, that year (shaded), and the year after. On the account, its grants added up | Yes, on a grant |
-| **Giving till date** | On the account: everything it has given this entity so far, across all its grants and gifts (money received; hover for the count and the first and last gift). On a grant: what that grant has committed up to the year you picked A gift paid against one of the account's grants, such as an AF USA transfer against an AFU grant, counts toward that grant, not here | — |
-| **Given FY26 · Given FY27** | What the account gave in the year before the one you picked, and in that year (money received, by the entity's own year). With no gifts recorded, what its won grants committed in that year, marked *grants* | — |
+| Stage | Columns, in order |
+|---|---|
+| **Committed** | Status · Next step · Next step owner · Giving till date · FY26 · FY27 · FY28 · Type · FC · FR POC · Last interaction · open needs |
+| **Renewals** | Next step · Next step owner · FR POC · Ends · Up for renewal · FY26 · FY27 · FY28 · Type · FC · Last interaction · Giving till date |
+| **Pipeline** | Ask FY27 · Weighted · Next step · Next step owner · Decision date · Days since · In stage since · FR POC · Board POC · Priority · Decision maker · Giving till date · Given FY26 · Given FY27 · Ask FY26 · Ask FY28 · FC · Type · Introduced by · Funder interests · Priority reason |
+| **Cultivation** | Priority · Days since · Next step · Next step owner · FR POC · Board POC · In stage since · Giving till date · Potential ask · Priority reason · Decision maker · Given FY26 · Given FY27 · Type · FC · Expected closure · Decision date |
+| **Prospecting** | Priority · Days since · Next step · Next step owner · FR POC · Board POC · Introduced by · In stage since · Funder interests · Priority reason · Type · Giving till date |
+| **Lapsed** | Last gave · Last amount · FR POC · Last interaction · Giving till date · Type · FC · Next step · Next step owner |
 
-Then, per tile:
+(The years shown are for FY27; they follow the year you pick.)
 
-- **Committed**: **Renewal**, for grants that end in the year you picked: **Not started** (amber: no renewal linked yet), **Started** with the renewal's stage (click it to open the renewal), or **Not renewing**. On the account row, the most urgent of its grants, or *1 of 2 not started*. Grants ending in a later year leave it blank. Then **Docs · Overdue · Other**, the issues of the account's grants as three counts
-  (see below), **Last interaction** (when they last wrote to us, on email or WhatsApp, or we met or called them, and days since) and the account's
-  open needs (*6 needs*, click to open the account).
-- **Pipeline**: the same columns as Cultivation, in the same order (see the next section), except
-  that the ask is the three years with **Likely** (High / Medium / Low) after them, in place of one
-  Potential ask.
-- **Cultivation**: see [the next section](#the-cultivation-tile-has-its-own-columns).
+- **Status** (Committed): **Red**, **Amber** or **Green**, the worst health of the account's
+  committed grants (the same rating as the grant page), and then the flags behind it in the same
+  cell, red ones first: an overdue report, a missing MoU, a budget problem, a renewal to start, a
+  concern the donor raised in the channel (marked *Donor:*). Two show; hover for all of them, each
+  with its detail. Click the header to sort red first.
+- **The years on Committed**: the bold number is what is **committed** for that year (funds
+  available), and you can edit it. Under it, in grey, what has **come in** that year and how much
+  of the commitment that is, with a bar: *₹12.0L received · 60%*. On the account row that is the
+  money received from the account in the year; on a grant row, the gifts linked to that grant.
+  Nothing shows when no gift is recorded or linked, rather than a misleading 0%. In next year's
+  column, a grant that ends this year with nothing committed for next year shows where its renewal
+  stands instead: **Not started**, **Started** with its stage, or **Not renewing**.
+- **Weighted** (Pipeline): the ask at its stage's probability of landing, what the Pipeline tile
+  adds up.
+- **Next step** and **Next step owner**: the account's soonest open task (red when late) and who it
+  is assigned to. Click to open the task, or to add one.
+- **FR POC**: the account's fundraising owner. Click to change.
+- **Days since**: days since the last real contact, *never* when there has been none; hover for
+  the date and whether it was an email, WhatsApp, note or meeting.
 
-The sheet is wider than most screens. Scroll it sideways and the **Account** column stays where it
-is, so you always know whose row you are reading (with the select boxes on, they stay too). Every
+**Individuals** sit in one group at the end of each stage, open, with their totals on the group's
+row. Click the group's row to fold them away, and again to bring them back.
+
+The sheet is wider than most screens. Scroll it sideways and the **Account** and **Stage** columns
+stay where they are, so you always know whose row you are reading and where it stands (with the
+select boxes on, they stay too). Every
 list in the CRM does the same. When you save an edit, the sheet stays scrolled where it was; it no longer jumps back to the first column.
 
 **Editing a cell.** Every value reads as plain text. Hover a row and the values you can change
@@ -195,30 +209,23 @@ or *Renewal ask*, and hovering it shows the last gift.
 
 Viewers who cannot edit see the same sheet as text.
 
-## The Cultivation tile has its own columns
+## The fields behind the columns
 
-An ask in Cultivation owes no paperwork yet, so the year columns, Likely and the issue counts say
-little about it. The Cultivation tile (the *chases*) shows the 17 lead fields instead, one column
-each, plus the account's Board POC. The columns the team works a chase from come first, right after **Account**: **Next step**,
-**FR owner**, **Stage**, **Priority**, **Last interaction**, **Days since** and **Board POC**. Then the account's
-giving, then the rest, in this order. Pipeline shows the same fields in the lead sheet's order (the
-giving columns, then Introduced by, FR owner, Next action owner, Stage, Type, FC, Priority, Priority
-reason, Next step, Last interaction, Days since, Funder interests), with the three years and Likely
-where Cultivation has Potential ask:
+Prospecting, Cultivation and Pipeline show the lead fields, one column each. What each holds and
+where you set it:
 
 | Column | What it holds | Where you set it |
 |---|---|---|
 | **Account** | The funder | — |
 | **Next step** | The soonest open task on the account, with its due date (red when late). *none* means nobody has one: click it to add one | Click it: opens the task, or a new one |
-| **FR owner** | The account's FR POC, accountable for moving it | Click it here |
+| **FR POC** | The account's fundraising owner, accountable for moving it | Click it here |
 | **Stage** | Qualified lead, Outreach made, In conversation, Concept note | Click it here |
 | **Priority** | H / M / L | Click it here |
-| **Last interaction** | The last real contact: an email or WhatsApp message **from them**, a note someone wrote up on the account or one of its contacts (a call, a meeting), or a meeting held. Hover the date to see which. What we sent with no reply does not count. *never* when none of these has happened | Worked out |
-| **Days since** | Days since the last interaction, amber past 90 | Worked out |
-| **Board POC** | The board member who sponsors the account (Cultivation only) | Click it here |
+| **Days since** | Days since the last real contact: an email or WhatsApp message **from them**, a note someone wrote up on the account or one of its contacts (a call, a meeting), or a meeting held. Amber past 90; *never* when none of these has happened. Hover it for the date and which kind. What we sent with no reply does not count. Committed, Renewals and Lapsed show it as **Last interaction**, the date and the days | Worked out |
+| **Board POC** | The board member who sponsors the account | Click it here |
 | **Giving till date · Given FY26 · Given FY27** | What the account has given: so far, and in each of the two years (see above) | Worked out |
 | **Introduced by** | Who brought us to them | Click it here |
-| **Next action owner** | Who does the next step: the assignee of the soonest open task | Click it: opens the task |
+| **Next step owner** | Who does the next step: the assignee of the soonest open task | Click it: opens the task |
 | **Type** | CSR / Foundation / Corporate / Individual, per grant | Click it here |
 | **FC** | FC or NFC | Click it here |
 | **Priority reason** | *Size of potential gift*, *Strong fit*, *Warm intro*, *Timing*, *Low fit*, *Unresponsive*, *Small ticket* | Click it here |
@@ -229,9 +236,7 @@ where Cultivation has Potential ask:
 | **Decision maker** | The person tagged *Decision maker* in **Who to talk to** on the account, else its Grant Lead | Click it: pick one of the account's contacts |
 | **In stage since** | The date the stage last changed, and days since (amber past 90). The CRM's history of stage changes starts in June 2026, so an older ask counts from then | Worked out |
 
-On Committed and Pipeline the giving columns come right after **Account**, so a funder's history
-is the first thing you see; on Cultivation they follow the columns a chase is worked from. The sheet is wide: scroll it sideways and the Account column stays in place. Each
-tile's totals sit on the **Total** row under its name.
+Each tile's totals sit on the **Total** row under its name.
 
 Every cell you can set is a click away (editors only): click it, pick or type, and it saves. The
 ones marked *Worked out* follow the mail, the meetings, the stage history and the gifts, so there
@@ -320,21 +325,23 @@ Note that **Type** and the account's own **type** answer different questions: th
 classification; the funder type is what the **money** is. A Corporate account's grant reads
 **Corporate** until finance confirms it as **CSR**.
 
-## Issues: three counts
+## Status and issues
 
-A grant's issues show as three counts, in three narrow columns on the sheet, and the same three
-everywhere else they appear (the line above the sheet, the account Overview, the grant page):
+On the sheet, a committed account's issues are in its **Status** column: Red, Amber or Green,
+then the flags themselves (see [the columns](#the-sheet-one-row-per-account)). Everywhere else
+they appear (the line above the sheet, the account Overview, the grant page), they are grouped as
+three counts:
 
 - **Docs**: documents missing (no signed MoU, no budget document);
 - **Overdue**: reports overdue;
 - **Other**: everything else that needs a look: a Budget-app problem, a report due within 14 days,
   or a concern from the donor's channel.
 
-A blank cell means none. **Hover** a count for the issues behind it. Only committed grants owe
-paperwork, so Pipeline and Cultivation rows are blank. Two kinds of issue belong to the whole
-account and ride on each of its committed grants: a concern from the channel, and a report not
-tied to one grant. Above the sheet and on the account page they count **once**, not once per grant.
-(Until 18 Dec 2026 this column was a red, amber or green health dot.)
+Only committed grants owe paperwork, so other stages have no Status. Two kinds of issue belong to
+the whole account and ride on each of its committed grants: a concern from the channel, and a
+report not tied to one grant. In the Status column, above the sheet and on the account page they
+count **once**, not once per grant. (From 18 to 21 Dec 2026 the sheet showed three count columns,
+Docs, Overdue and Other, in place of Status.)
 
 The last column is the account's **open needs** (tasks and follow-ups), e.g. *6 needs*, on the
 account's first row. They arrive a moment after the rows (they are slow to count) and fill a space
@@ -414,8 +421,10 @@ see.
 
 ### Health
 
-The server still rates each committed grant Red, Amber or OK, but the Giving sheet no longer
-shows the rating: the three counts say *what* is wrong, which a colour did not.
+The server rates each committed grant Red, Amber or OK (Green on the sheet). Red needs an overdue
+report tied to the grant, a red concern from the donor, or problems in two separate areas at once;
+anything else serious is Amber. The Status column shows the worst of the account's grants, and the
+flags after it say *what* is wrong.
 
 ### Two things that are easy to mix up
 

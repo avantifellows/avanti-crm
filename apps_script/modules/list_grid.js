@@ -16,9 +16,10 @@
 //
 // Frozen columns, for any table.modern (Dec 2026). A table with data-freeze="1" keeps its first
 // column in place while the rest scrolls sideways; data-freeze="2" keeps the first two (a select
-// checkbox and the name). The list engine sets it on every table (cfg.freeze:false to opt out),
+// checkbox and the name, or Giving's Account and Stage), "3" the first three (Giving with Select on). The list engine sets it on every table (cfg.freeze:false to opt out),
 // and so does the Giving sheet. The second column's offset is the first column's real width,
-// measured into --fz1 after each draw (freezeCols), since padding makes it differ per table.
+// measured into --fz1 after each draw (freezeCols), since padding makes it differ per table; the
+// third's is the first two's, --fz2.
 // Phones (≤768px) stack rows into cards instead, so nothing is frozen there.
 (function(){
   document.head.insertAdjacentHTML('beforeend','<style>'+
@@ -27,16 +28,18 @@
     'table[data-grid] td .ed:focus,table[data-grid] td select:focus{outline:2px solid #0f766e;outline-offset:1px}'+
     '@media (min-width:769px){'+
     'table[data-freeze] tr{background:#fff}'+
-    'table[data-freeze] tr>:first-child,table[data-freeze="2"] tr>:nth-child(2){position:sticky;left:0;z-index:1;background:inherit}'+
-    'table[data-freeze="2"] tr>:nth-child(2){left:var(--fz1,2rem)}'+
-    'table[data-freeze="1"] tr>:first-child,table[data-freeze="2"] tr>:nth-child(2){box-shadow:inset -1px 0 0 #e4e4e7}'+
-    'table[data-freeze] thead tr>:first-child,table[data-freeze="2"] thead tr>:nth-child(2){z-index:3}'+
+    'table[data-freeze] tr>:first-child,table[data-freeze="2"] tr>:nth-child(2),table[data-freeze="3"] tr>:nth-child(2),table[data-freeze="3"] tr>:nth-child(3){position:sticky;left:0;z-index:1;background:inherit}'+
+    'table[data-freeze="2"] tr>:nth-child(2),table[data-freeze="3"] tr>:nth-child(2){left:var(--fz1,2rem)}'+
+    'table[data-freeze="3"] tr>:nth-child(3){left:var(--fz2,4rem)}'+
+    'table[data-freeze="1"] tr>:first-child,table[data-freeze="2"] tr>:nth-child(2),table[data-freeze="3"] tr>:nth-child(3){box-shadow:inset -1px 0 0 #e4e4e7}'+
+    'table[data-freeze] thead tr>:first-child,table[data-freeze="2"] thead tr>:nth-child(2),table[data-freeze="3"] thead tr>:nth-child(2),table[data-freeze="3"] thead tr>:nth-child(3){z-index:3}'+
     // A first cell spanning several columns (a group's total line, "nothing here") would slide
     // over the cells beside it, so it scrolls with the rest.
     'table[data-freeze] tr>td[colspan]:first-child{position:static;box-shadow:none}}</style>');
   function freezeCols(){
-    [].forEach.call(document.querySelectorAll('table[data-freeze="2"]'),function(t){
-      var c=t.rows[0]&&t.rows[0].cells[0];if(c)t.style.setProperty('--fz1',c.offsetWidth+'px');});}
+    [].forEach.call(document.querySelectorAll('table[data-freeze="2"],table[data-freeze="3"]'),function(t){
+      var r=t.rows[0],c=r&&r.cells[0],d=r&&r.cells[1];if(!c)return;
+      t.style.setProperty('--fz1',c.offsetWidth+'px');if(d)t.style.setProperty('--fz2',(c.offsetWidth+d.offsetWidth)+'px');});}
   var pend=false;
   if(typeof MutationObserver!=='undefined'){        // a browser; the node test harness has none
     new MutationObserver(function(){if(pend)return;pend=true;requestAnimationFrame(function(){pend=false;freezeCols();});})

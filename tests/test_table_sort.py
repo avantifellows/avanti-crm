@@ -112,7 +112,9 @@ def test_the_sheet_sorts_accounts_by_money_as_numbers():
     asc = _order(_render("committed", pre=WITH_HIST + _state("committed", col, "asc")))
     desc = _order(_render("committed", pre=WITH_HIST + _state("committed", col, "desc")))
     assert sorted(asc) == sorted(plain) and asc != plain
-    assert asc[-1] != desc[-1] or len(asc) == 1
+    n = len(re.findall(r'<tr class="gacct[^"]*".*?go\(\'donor\'', _tables(_render("committed", pre=WITH_HIST))[0].split("gindgrp")[0], re.S))
+    orgs = lambda o: o[:n]  # noqa: E731
+    assert orgs(asc) == list(reversed(orgs(desc))) or len(orgs(asc)) == 1, "the organisations reverse"
     assert desc[0] == "ACC-Acme", "Acme holds the most money in the viewed year"
     html = _render("committed", pre=WITH_HIST + _state("committed", col, "asc"))
     assert "▴" in _tables(html)[0].split("</thead>")[0]
@@ -121,8 +123,9 @@ def test_the_sheet_sorts_accounts_by_money_as_numbers():
 def test_the_sheet_sorts_by_account_name_and_keeps_grants_under_their_account():
     expand = "window._shExp={'ACC-Acme':1};"
     html = _render("committed", pre=WITH_HIST + expand + _state("committed", "acct", "desc"))
-    names = re.findall(r'go\(\'donor\',\'[^\']+\'\)">([^<]+)</a>', _tables(html)[0])
-    assert names == sorted(names, key=str.lower, reverse=True)
+    for part in _tables(html)[0].split("gindgrp"):    # the organisations, then the Individuals group
+        names = re.findall(r'go\(\'donor\',\'[^\']+\'\)">([^<]+)</a>', part)
+        assert names == sorted(names, key=str.lower, reverse=True)
     t = _tables(html)[0]
     i = t.index(">Acme</a>")
     nxt = t.find('<tr class="gacct', i)

@@ -30,7 +30,8 @@ THE RULES (the code decides; the page only draws):
 Each grant row also gets `w`, its weighted ask (Budgeted × the stage's probability), for open
 asks only, so each lane's tile adds up its own rows. The old single `weighted` figure counted
 every grant that was not Approved/Signed, which took in ended grants with money in the year
-at 100%.
+at 100%. And `rcv`, what has come in on it by year (gifts linked to the grant), which the
+Committed sheet shows under each year's committed amount.
 """
 from __future__ import annotations
 
@@ -170,10 +171,34 @@ def people_years(out: dict, donations: list, accts: list, back: int = 0) -> None
             r["elsewhere"] = "1" if any((e, aid) in recent for e in out if e != ent) else ""
 
 
+def received_by_grant(out: dict, donations: list) -> None:
+    """Adds `rcv` ({two-digit year: amount}) to every grant row: the gifts linked to the grant
+    (donations.grant_id) that are in the bank (account_gifts.counts, as grant_money's
+    `received`), by the year of the gift, in the entity's currency. `{}` when no gift is linked,
+    which the sheet shows as nothing rather than as 0% received."""
+    by: dict = {}
+    for d in donations:
+        gid = d.get("grant_id") or ""
+        if gid and account_gifts.counts(d):
+            by.setdefault(gid, []).append(d)
+    for ent, E in out.items():
+        cur = E.get("currency") or ("USD" if ent == "AF USA" else "INR")
+        for r in E.get("grants", []):
+            rc: dict = {}
+            for d in by.get(r.get("grant_id") or "", []):
+                dt = _date(d.get("date"))
+                if not dt:
+                    continue
+                yy = str(grant_renewals.year_of(dt, ent))
+                rc[yy] = round(rc.get(yy, 0.0) + fx.convert(d.get("amount"), d.get("currency"), cur), 2)
+            r["rcv"] = rc
+
+
 def attach(out: dict, grants: list, accts: list, donations: list, back: int) -> dict:
     """getPipeline's one call: everything above, in place. Returns `out`."""
     grant_stages(out, grants, accts, back)
     people_years(out, donations, accts, back)
+    received_by_grant(out, donations)
     return out
 
 
