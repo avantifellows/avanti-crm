@@ -312,10 +312,10 @@ function _drawDonor(){
       '</tbody></table></div></details>';}
 
   // ── The rest: the existing cards, each in its own section ──
-  var kb=p.kb||{};var _pin=((p.notes||[]).filter(function(n){return n.pinned==='1';})[0]||{}).note||'';
-  var kbCard='<div class="card ring-soft p-5 mb-4">'+_aHead('KB summary',kb.updated?'KB updated '+esc(String(kb.updated).slice(0,10)):'',_aBtn('go(\'kb\',\''+esc(aid)+'\')','🧠 Open KB'))+
-    (_pin?'<div class="text-sm leading-relaxed mb-3 p-3 rounded-lg bg-amber-50/60 border border-amber-100"><div class="text-xs uppercase tracking-wider font-semibold text-amber-700 mb-1">★ Pinned · steers the KB</div><div class="md">'+md(_pin)+'</div></div>':'')+
-    (kb.facts?aiBadge('AI-written KB summary — steer it by pinning a note')+'<div class="md text-sm leading-relaxed overflow-y-auto pr-1 mt-1" style="max-height:520px">'+md(kb.facts)+'</div>':'<div class="text-sm text-zinc-400">No KB summary yet — <button onclick="go(\'kb\',\''+esc(aid)+'\')" class="text-indigo-700 hover:underline">open the KB</button> and Refresh to build it.</div>')+'</div>';
+  // The pinned note steers the AI summary, so it shows on top of the Summary box. (A KB summary
+  // card sat under the AI summary until the donor KB was retired in Dec 2026.)
+  var _pin=((p.notes||[]).filter(function(n){return n.pinned==='1';})[0]||{}).note||'';
+  var pinCard=(_pin?'<div class="text-sm leading-relaxed mb-3 p-3 rounded-lg bg-amber-50/60 border border-amber-100"><div class="text-xs uppercase tracking-wider font-semibold text-amber-700 mb-1">★ Pinned · steers the summary</div><div class="md">'+md(_pin)+'</div></div>':'');
   var nRep=(p.reporting||[]).length,nMtg=(p.meetings||[]).length+(p.events||[]).length,nComms=(p.comms||[]).length,nFr=((p.fundraisers||{}).count)||0;
   // People holds "+ Contact" and "Assign existing", so an editor always sees it, even on an
   // individual with no contacts yet (hiding it left no way to add the first one from the page).
@@ -339,7 +339,7 @@ function _drawDonor(){
   B+=box('meetings','Meetings and events',_acctMeetingsCard(p.meetings||[],p.grants||[],aid)+_eventsCard(p.events),{group:'relationship',count:n(nMtg)});
   if(showComms)B+=box('comms','Comms',_acctCommsPlanCard(a,p.grants||[],contacts)+_commsCard(a,p.comms||[]),{group:'relationship',count:n(nComms)});
   B+=box('notes','Notes',_notesCard('Donor_Profile','account_id',aid,p.notes),{group:'relationship',count:n((p.notes||[]).length)});
-  B+=box('summary','Summary',_summaryCard('account',aid)+kbCard,{group:'relationship',sub:'AI-written'});
+  B+=box('summary','Summary',pinCard+_summaryCard('account',aid),{group:'relationship',sub:'AI-written'});
   B+=box('activity','Activity',_feedCard(p.feed,true),{group:'relationship',sub:'email, Discord and notes'});
   setView(h+_pgShell(B));
   // Came here for one box (an old tab name, an old key or a deep link): _pgInit scrolls there.

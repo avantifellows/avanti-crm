@@ -110,7 +110,6 @@ DENY_READS = {
     "getDonorPageUrl",        # mints a donor-portal token if none exists
     "accountForInstitution",  # creates an account
     "assistantChat", "helpChat",  # LLM calls (no CRM UI calls them since the in-app chat was removed)
-    "gradeAccountKB",         # rewrites accounts.kb_status
     "searchPrivateContacts",  # a person's private address book, phone numbers included
 }
 

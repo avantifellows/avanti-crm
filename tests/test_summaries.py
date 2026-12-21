@@ -349,7 +349,7 @@ def test_citations_resolve_to_their_messages_notes_and_documents(world):
         c.execute("UPDATE summaries SET body=? WHERE kind='account' AND entity_id='ACC-EXAMPLE'", (json.dumps(body),))
     s = summaries.getSummarySources("t", "account", "ACC-EXAMPLE")
     assert s["E:e2"]["type"] == "discord" and "5 Dec" in s["E:e2"]["text"] and s["E:e2"]["date"] == "2026-11-18"
-    assert s["kb"]["type"] == "doc"
+    assert s["mou"]["type"] == "doc"                                        # the grants' MoU summaries
     note = s["note:2026-11-20 10:00:00"]
     assert note["who"] == "ravi@x" and "43210" not in note["text"]           # phones scrubbed
     assert "No longer in the CRM" in s["E:gone"]["text"]

@@ -18,11 +18,9 @@ Selection is deliberately conservative — a wrong link is worse than a blank fi
 
 Grants left blank are reported, not guessed at.
 
-Writes through the `writeGrantFields` RPC — the same allow-listed partial write the
-doc-dig proposer commits with. (`saveRecord` is the wrong path here: SCHEMA["Grants"]
-is the add/edit *form*, 14 fields, and `mou_link` isn't one of them — a full-record
-saveRecord silently drops it.) writeGrantFields also re-runs the KB completeness check,
-so a grant whose last missing piece was the MoU flips to review_status='ready'.
+Writes through `grant_fields.writeGrantFields`, the allow-listed, change-logged partial
+write. (`saveRecord` is the wrong path here: SCHEMA["Grants"] is the add/edit *form*, and
+`mou_link` isn't one of its fields, so a full-record saveRecord silently drops it.)
 
   ./venv/bin/python mou_link_backfill.py             # dry run — prints the plan
   ./venv/bin/python mou_link_backfill.py --apply
@@ -33,7 +31,7 @@ import argparse
 import re
 import sys
 
-import server
+import grant_fields
 import webdb
 
 MOU_TYPES = ("mou", "agreement / grant letter", "govt mou / permission",
@@ -133,7 +131,7 @@ def build_plan() -> tuple[list[dict], list[dict]]:
 
 def apply_one(user: str, g: dict, url: str) -> dict:
     """Allow-listed partial write — no full-record blanking of the other columns."""
-    return server.writeGrantFields(user, g["grant_id"], {"mou_link": url})
+    return grant_fields.writeGrantFields(user, g["grant_id"], {"mou_link": url})
 
 
 def main() -> int:

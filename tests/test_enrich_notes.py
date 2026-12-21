@@ -50,16 +50,6 @@ def test_set_summary_upserts_pinned_note(crm_full):
     assert server._pinned_note(ACC) == ""
 
 
-def test_dossier_context_feeds_pinned_and_thread(crm_full):
-    server.setSummary(crm_full.user, ACC, "be patient — board intro pending")
-    _note("2026-03-01T00:00:00", "met them at the gala")
-    _acc, ctx = server._dossier_context(ACC)
-    # The pinned note now reaches the prompt as team CONTEXT, not "AUTHORITATIVE — the truth"
-    # (item 4b): the steer still appears, just not labelled as fact.
-    assert "AUTHORITATIVE" not in ctx and "board intro pending" in ctx and "not verified fact" in ctx
-    assert "Recent team notes" in ctx and "met them at the gala" in ctx
-
-
 def test_override_to_pinned_migration_idempotent(crm_full):
     webdb.update_fields("accounts", "account_id", ACC, {"summary_override": "legacy steer"})
     webdb._migrate_override_to_pinned_note()

@@ -325,7 +325,7 @@ def test_staging_without_a_token_is_refused(db, monkeypatch):
 
 def test_reads_that_write_or_leak_are_refused(db):
     _fr()
-    for m in ("assistantChat", "helpChat", "gradeAccountKB"):           # AI: admins only
+    for m in ("assistantChat", "helpChat"):           # AI: admins only
         assert _call(m, headers={**HDR, "X-Acting-User": OTHER}).status_code == 403, m
     assert _call("searchPrivateContacts").status_code == 403           # never, admins included
     assert {m for m in agent_rpc.DENY_READS if m not in agent_rpc.NEVER} <= set(

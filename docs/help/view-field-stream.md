@@ -3,8 +3,8 @@
 Photos and updates from the ground — posted in Discord's field channels
 (#field-photos, #field-visits-and-events, #chalo-school-chalein, the Share category and the
 fundraising channels), mirrored here and matched
-to the centre they're from (and the donors funding it). It's how field evidence reaches a donor's
-KB and your reports.
+to the centre they're from (and the donors funding it). It's how field evidence reaches your
+reports.
 
 ![The Field stream](img/field-stream.png)
 
@@ -22,7 +22,7 @@ automatically connects to Sample Finance, who funds it.
 ## How to use it
 
 1. **Browse / search** the feed by text, author, or centre.
-2. **Filter** to a specific centre or donor (deep-links here from a donor's KB).
+2. **Filter** to a specific centre or donor.
 3. **Retag** a post to the right centre(s) / donor(s) if the auto-match is off.
 4. **Tag a student** — the 🎓 chips under a post are the students it's about; **+ student** adds
    one from the student database, so the post shows up in [Student stories](page:view-student-stories).
@@ -32,7 +32,7 @@ automatically connects to Sample Finance, who funds it.
 
 ## When to use it
 
-- Building a donor report or KB — pull real photos of the centres they fund.
+- Building a donor report — pull real photos of the centres they fund.
 - Spotting recent field activity for a funder before a check-in call.
 
 ## Watch out

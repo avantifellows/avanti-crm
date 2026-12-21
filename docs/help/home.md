@@ -16,8 +16,7 @@ New here? Read these three first — about ten minutes, and the rest of the CRM 
   [Contact → grant funnel](page:funnel) walkthrough. Start here if anything feels confusing.
 - **Views** — a page for every screen in the app: what it's for, how to use it, what links to
   it. From [Giving](page:view-giving) and [Accounts](page:view-accounts) to
-  [Cost Centres](page:view-cost-centres), [Bank Recon](page:view-bank-recon), and the
-  [donor KB](page:view-kb).
+  [Cost Centres](page:view-cost-centres) and [Bank Recon](page:view-bank-recon).
 - **How do I…** — step-by-step recipes for the common jobs:
   [find anything](page:how-search), [add a record](page:how-add-records),
   [start chasing a funder](page:how-mark-outreach), [edit inline](page:how-inline-edit),

@@ -1053,7 +1053,7 @@ def judge(todo: list[dict], skip: list[dict]) -> list[dict]:
 
 
 def link_apply(rows: list[dict], user: str) -> None:
-    import server                                  # deferred: heavy, and only needed to write
+    import grant_fields                            # deferred: only needed to write
     svc = drive()
     linked = 0
     for r in rows:
@@ -1073,13 +1073,13 @@ def link_apply(rows: list[dict], user: str) -> None:
         cur = webdb.one("grants", "grant_id", r["grant_id"]) or {}
         if (cur.get(r["field"]) or "").strip():
             print(f"  = {r['grant_id']}.{r['field']} filled since the plan — left alone"); continue
-        res = server.writeGrantFields(user, r["grant_id"], {r["field"]: url}) or {}
+        res = grant_fields.writeGrantFields(user, r["grant_id"], {r["field"]: url}) or {}
         if res.get("ok"):
             webdb.log("grants", r["grant_id"], "note",
                       f"{r['field']} ← {f.get('name', '')} (typed '{f.get('llm_type')}'; {r['why']})",
                       user)
             linked += 1
-            print(f"  + {r['grant_id']}.{r['field']}  ready={res.get('flipped_ready')}")
+            print(f"  + {r['grant_id']}.{r['field']}")
         else:
             print(f"  !! {r['grant_id']}.{r['field']}: {res.get('error')}")
     print(f"\nlinked {linked}/{len(rows)} field(s)")

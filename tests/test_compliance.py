@@ -157,10 +157,10 @@ def test_write_grant_fields_is_change_logged():
     """A link committed by the doc-dig proposer, doc_sweep or a backfill used to land on a real
     grant with nothing in the Edit log saying who put it there — writeGrantFields updated the row
     but, unlike setInlineField, never logged. One row per field written."""
-    import server
+    import grant_fields
     webdb.insert("accounts", {"account_id": "ACC-A", "account_name": "Donor A"})
     _grant(grant_id="G1")
-    res = server.writeGrantFields("owner", "G1",
+    res = grant_fields.writeGrantFields("owner", "G1",
                                   {"mou_link": "https://drive/mou", "proposal_link": "https://drive/prop"})
     assert res["ok"] and sorted(res["wrote"]) == ["mou_link", "proposal_link"]
     # Per-field structured rows now: field name + the value in `new` (was a flat "k=v" in `new`
@@ -173,8 +173,8 @@ def test_write_grant_fields_is_change_logged():
 
 
 def test_write_grant_fields_logs_nothing_when_it_writes_nothing():
-    import server
+    import grant_fields
     _grant(grant_id="G1")
-    res = server.writeGrantFields("owner", "G1", {"not_a_field": "x"})
+    res = grant_fields.writeGrantFields("owner", "G1", {"not_a_field": "x"})
     assert res["ok"] is False
     assert [c for c in webdb.rows("changelog") if c.get("row_id") == "G1"] == []

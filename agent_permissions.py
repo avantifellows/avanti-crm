@@ -50,10 +50,10 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                        "addNote", "editNote", "pinNote", "setInlineField", "setInlineFields", "setInlineCells",
                        "setSummary", "setTaskStatus", "closeTask", "addFlagTask", "assignContact", "unassignContact", "setAccountInstitution",
                        "setContactInstitution", "setAccountType", "setGivingVehicle", "setVehiclePerson",
-                       "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setGrantReviewStatus", "setCommsTag",
+                       "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setCommsTag",
                        "setCommsTags", "editStory", "setStoryStudent", "tagPostStudent", "removeStoryPhoto",
                        "writeGrantFields", "saveTargetGift", "setTargetGiftStatus", "accountForInstitution",
-                       "resolveQuestion", "appendDonorKBFact", "saveDonorKBFacts"})),
+                       "resolveQuestion"})),
     "contact_photos": ("Contact photos", "Set or replace one contact's photo (only the photo: no other field "
                        "on the contact changes)",
                        frozenset({E, A}), frozenset({"setContactPhoto", "agentSetContactPhoto"})),
@@ -95,12 +95,12 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                      "setContactsSyncLive", "syncMyGoogleTasks", "googleTasksStatus", "saveFundraiser",
                      "setFundraiserStatus", "setFundraiserPhoto", "getFundraiserPitch", "saveFundraiserPitch",
                      "setFundraiserPitchPhoto", "setFundraiserDeck"})),
-    "ai_jobs": ("AI and heavy jobs", "Regenerate summaries and donor reports, KB autofill, "
+    "ai_jobs": ("AI and heavy jobs", "Regenerate summaries, "
                 "calendar/Drive/profile ingest, recomputes, email search, one-shot migrations and seeds",
                 frozenset({A}), frozenset({
-                    "generateSummary", "generateDonorReport", "assistantChat", "helpChat",
-                    "gradeAccountKB", "classifyCommsPosts", "detectCommsEngagements", "flagKbGaps", "kbAutofill",
-                    "proposeGrantDocs", "refreshDonorKB", "ingestCalendar", "ingestContactProfile",
+                    "generateSummary", "assistantChat", "helpChat",
+                    "classifyCommsPosts", "detectCommsEngagements",
+                    "ingestCalendar", "ingestContactProfile",
                     "recomputeEngagement", "recomputeTargetGifts", "startEmailSearch",
                     "syncStudentStories", "addInstruction", "rereadStoryPhotos", "promoteDiscoveries",
                     "reclassifyDonorFiles", "rescreenRejectedContacts", "mergeHighConfidenceDuplicates",

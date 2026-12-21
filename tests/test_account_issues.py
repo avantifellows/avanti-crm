@@ -92,11 +92,6 @@ def test_grants_outside_committed_add_nothing(crm_full):
     import server
     import webdb
     _seed(webdb)
-    codes = server._budget_codes()
-    for gid in ("GR-CULT", "GR-REJ", "GR-PAUSE"):
-        g = webdb.one("grants", "grant_id", gid)
-        assert not server._grant_completeness(g, codes)["ok"], \
-            f"{gid} is incomplete: the old page counted it as Missing on the grant"
     res = grant_view.getAccountIssues(USER, "ACC-EXAMPLE")
     shown = {g["grant_id"] for g in res["groups"]} | {g["grant_id"] for g in res["clear"]}
     assert not shown & {"GR-CULT", "GR-REJ", "GR-PAUSE"}

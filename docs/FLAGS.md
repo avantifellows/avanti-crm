@@ -276,7 +276,7 @@ This catalogue covers grants. These warnings sit on accounts, contacts or settin
 |---|---|---|
 | W-DUPLICATE | Settings › Duplicates | `server._find_duplicates` |
 | W-LOC-REVIEW | Accounts and contacts whose location needs review | `loc_review` = "1" |
-| W-KB-CLEANUP | Accounts with an incomplete knowledge base, and their "KB cleanup" tasks | `accounts.kb_status` = kb_incomplete; `flagKbGaps` |
+| W-KB-CLEANUP | Retired Dec 2026 with the donor KB; the id stays reserved | (none) |
 | W-REPORT-NO-OWNER | Compliance tracker, "No owner" tile | a blank account FR POC |
 | W-RECEIPT-NO-EMAIL | Bank reconciliation, receipt queue | `bank_recon.js:_rqToCell` |
 | W-MAIL-STATUS | Contacts unsubscribed or cleaned from mail | the contact's mail status |

@@ -178,11 +178,11 @@ with their AF USA and AF India gifts and receipt downloads.
   events its contacts were invited to or attended.
 - **Comms**: the comms plan for this funder and its deliverables (visits, fireside chats, student
   stories), with suggested posts. See [Comms engagement](page:view-comms-engagement).
-- **Notes**: the team's notes. A **pinned note** steers what the KB emphasises.
+- **Notes**: the team's notes. A **pinned note** steers the AI summary.
 - **Summary**: the account's AI summary, **Where things stand**: the relationship, the
   open items carried from night to night, next moves, dates, sensitivities. Each line cites the
-  messages, notes or gifts behind it, and **✓ resolved** on an item beats the AI. Under it, the KB
-  summary and **Open KB**. See [AI summaries](page:ai-summaries) and [the KB](page:view-kb).
+  messages, notes or gifts behind it, and **✓ resolved** on an item beats the AI. The pinned note
+  sits on top of it. See [AI summaries](page:ai-summaries).
 - **Activity**: the email and Discord feed the nightly job builds.
 
 On an individual donor's page, **Giving** comes before **Asks**, and sections that are empty for
@@ -196,5 +196,5 @@ one person (People, Reporting, Comms) are left out.
 
 ## Related
 
-- [The grant page](page:view-grant-detail) · [The donor KB](page:view-kb) ·
+- [The grant page](page:view-grant-detail) · [AI summaries](page:ai-summaries) ·
   [The pipeline & funnel](page:pipeline) · [Edit inline](page:how-inline-edit)

@@ -1356,8 +1356,8 @@ present, an explicit **missing** list, and the reporting schedule. `getAgreement
 links and `fr_poc` are edited in the table through **`setInlineField`** (already allow-listed for
 `grant`), so there stays exactly one validated, change-logged write path — no write of its own.
 Bulk-fixing a backlog is `mou_link_backfill.py`. The cadence is deliberately NOT editable: it comes
-from the cash-flow sheet, and a typed-over value would be undone by the next sync. The missing/complete verdict reuses `server._grant_completeness` (late-imported to
-avoid a cycle) so this page and the KB gate can never disagree.
+from the cash-flow sheet, and a typed-over value would be undone by the next sync. (Until Dec 2026 each
+row also carried the donor-KB gate's verdict, `kb_ok`; the gate is retired.)
 
 **A flexible grant DOES need a budget — it may just be one line** (the CRM owner, 2026-09-16, replacing the
 2026-09-08 exemption). The exemption came from "unrestricted money has nothing to allocate in
@@ -1867,8 +1867,8 @@ page hookups that PR 8 could not have, because it merged before PRs 5 and 6.
   `compliance.tracked()` (was `COMMITTED`/`TRACKED_STATUSES`), `grant_renewals.won()` (was
   `COMMITTED`/`RENEWABLE`), `budget_feed.is_feed_status()` (was `_FEED_STATUSES`, also used by
   `budget_api`), `doc_sweep.gap_map`, `mou_link_backfill.build_plan`, `priorities.recent_closed`,
-  `webdb`'s `n_committed` rollup, and in `server.py` the KB gate (was `_GATED_STATUSES`) and
-  `_account_cost_centres`. Left as literals on purpose: `server._GRANT_DEADLINE_DONE` (means
+  `webdb`'s `n_committed` rollup, and in `server.py` `_account_cost_centres` (and the KB gate,
+  was `_GATED_STATUSES`, retired Dec 2026). Left as literals on purpose: `server._GRANT_DEADLINE_DONE` (means
   *decided*, including Rejected), `webdb`'s `committed_status` (an Approved-only legacy field),
   `grant_funnel`'s own defaults, and `giving_sheet.js` `_SH_RANK` (sort order). Tests:
   `tests/test_committed_gate.py`.
@@ -1978,7 +1978,8 @@ attachment is declined rather than guessed at. Uploads land in `<donor>/_From em
 staging folder on purpose, since nobody has filed these by hand and dropping them into the curated
 sections would hide that.
 
-`writeGrantFields` now **change-logs every field it writes**, one row per field, the way
+`writeGrantFields` (`grant_fields.py` since Dec 2026, when it left server.py and stopped re-running
+the retired KB gate) **change-logs every field it writes**, one row per field, the way
 `setInlineField` always has. It didn't, so a link committed by the doc-dig proposer, by this sweep,
 or by `mou_link_backfill.py` landed on a real grant with nothing in the Edit log naming who put it
 there. The sweep adds a second, human-readable row recording provenance — which mailbox and which
@@ -2152,13 +2153,28 @@ attempts failed, or an in-scope summary past its max age + 2 days, raises the al
 applies today's overrides on read, so a click shows at once, and reports `stale` when the
 record's fingerprint has moved since it was written.
 
-## Funder context (`_dossier_context`)
-The retired funder dossier (`enrichAccountDossier` / `recomputeDossiers`, `accounts.dossier`)
-left one live piece: `server._dossier_context(accId)` builds the CRM context the KB Summary, the
-donor report send to Gemini (pinned note, notes thread, emails, grants, gifts,
-people, events, open tasks), and appends `summaries.context_lines(accId)`, the account's AI
-summary labelled as AI. `accounts.dossier` and `accounts.summary` stay in the table (unread) as
-the 30-day rollback.
+## Donor knowledge base (retired Dec 2026)
+From June to December 2026 each funder had a **KB page** (`#kb/<id>`): a Gemini-written summary
+of its Drive documents and CRM record (`donor_kb.facts`), the extracted sources
+(`donor_kb_sources`), a chat (`donor_chat`), a donor history report (`accounts.report`), field
+photos, and a readiness gate (`accounts.kb_status`, `grants.review_status`, the "KB cleanup" tasks)
+with its tooling (`gradeAccountKB`, `kbAutofill`, `proposeGrantDocs`, `flagKbGaps`,
+`/admin/kb-autofill`). By December only 14 accounts had one, refreshed a handful of times a quarter,
+and the AI summaries and the grant page's Documents box had taken over its job, so it was removed
+along with `server._dossier_context`, the funder context it and the report sent to Gemini.
+
+What changed in its place:
+- The AI **account summary** reads each grant's `mou_summary` as its `[doc]` input
+  (`summaries._account_ctx`; citation source `mou`; summaries that still cite `kb` resolve to a
+  "retired" label until they regenerate).
+- `writeGrantFields` lives in `grant_fields.py`, without the gate's re-check.
+- An old `#kb/<id>` link opens the account.
+- `kb_archive.py` (one-shot, then deleted) saved each KB summary as an account note through
+  `addNote`, closed the open KB cleanup tasks as Not needed through `flag_tasks.closeTask`, and
+  wrote the three tables and the retired columns to `gs://$AVANTI_GCS_BUCKET/archive/donor-kb-2026-12/`
+  with a manifest. The tables and columns stay in the database, unread.
+
+`summaries.context_lines(accId)` (the AI summary as labelled context for another model) remains.
 
 **Notes & the pinned steer.** One **Notes** thread per account/contact (`donor_notes` /
 `contact_notes`). Any one note can be **pinned** (★) — the team's standing steer: shown
@@ -3579,8 +3595,8 @@ auth.
 Links are populated by the reorg tool (`reorg/reorg.py wire`), set on the account
 edit form, or **edited inline on the grant page**. Grant-level section links
 (`proposal_link`, `budget_link`, `mou_link`, `reports_link`, `kpi_link`)
-point at individual docs or section folders, and the KB doc-dig tooling
-(`proposeGrantDocs`) can suggest them from Drive. See
+point at individual docs or section folders. (The KB's doc-dig proposer, `proposeGrantDocs`, that
+suggested them from Drive was retired in Dec 2026; `doc_sweep.py` fills them now.) See
 the internal DRIVE_REORG doc for the full reorg story.
 
 ## Email search (ad-hoc, across every authorized inbox)
@@ -3745,10 +3761,8 @@ Rule 2 of the budget-app contract gives line items to the budget app. So:
 - **The committed-budget check moved with it** (a gate until 2026-09-29, a flag since). `grant_guards.budget_codes` reads `grant_allocations`
   (the budget app's own line items, refreshed nightly) and falls back to the frozen sheet only where
   nothing has been ingested. Measured on prod 16 Sep: of 56 committed AF-India grants the frozen
-  sheet knows **37**, the budget app knows **44**. `server._budget_codes` (the KB checklist's
-  advisory `in_mis`) delegates to the same function, so the two cannot tell different stories — and
-  `in_mis` now matches on the grant CODE, case-insensitively, where it used to compare a grant_id
-  against sheet codes and read false for every grant minted since the id/code split.
+  sheet knows **37**, the budget app knows **44**. (`server._budget_codes`, the retired KB
+  checklist's advisory `in_mis`, delegated to the same function until Dec 2026.)
   **The fallback's semantics matter:** a source that cannot be READ returns `None` and disables the
   rule ("can't tell"); an empty or absent one returns an empty set and the gate FIRES. Collapsing
   those two would silently switch the gate off the first time an ingest produced no rows.
@@ -4208,7 +4222,7 @@ X-Acting-User: owner@example.org             (the connector's OAuth subject)
 - **Notes:** `agentAddNote(target_id, note)` — `ACC-…` → `donor_notes`, `C-…` → `contact_notes`; an
   identical note by the same person on the same record within 24 hours is not added twice.
 - **Reads that write are refused** even though `_READ_OK` lets a website viewer call them:
-  `assistantChat`, `helpChat`, `gradeAccountKB`, `accountForInstitution`, `getDonorPageUrl`, and
+  `assistantChat`, `helpChat`, `accountForInstitution`, `getDonorPageUrl`, and
   `searchPrivateContacts` (phone numbers). The registry test cannot see these; `DENY_READS` is manual.
 - **Token:** required everywhere except a laptop or tests (`AVANTI_ENV` blank/`local`/`test`) — staging's
   DB is a prod copy with the real `agent_write` flags. It proves "a process running as `mcp` on this

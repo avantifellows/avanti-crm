@@ -1592,8 +1592,7 @@ _COLUMN_MIGRATIONS = {
     # field-post tagging v2: JSON lists for multiple centres + direct donor tags
     # (legacy single `cost_centre` kept as fallback when `cost_centres` empty).
     "comms_tags": ["cost_centres", "account_ids"],
-    # Enrich v2: donor_kb.detail = the master Detail markdown (Layer 1 RAG corpus);
-    # facts = the voiced Summary (Layer 2).
+    # Retired donor KB (Dec 2026): kept so the archived rows still load; nothing reads it.
     "donor_kb": ["detail"],
 
     # dismissed="1" hides a wrongly-pulled/irrelevant meeting; ingestCalendar's update
@@ -1667,9 +1666,8 @@ _COLUMN_MIGRATIONS = {
                  # board sponsor (also filled by _migrate_board_poc's as_vg→board_poc
                  # rename/fold, which runs after _migrate_columns).
                  "domain", "board_poc",
-                 # KB gate (June 2026): "kb_ready" only once every non-archived grant
-                 # under the account passes the grant-completeness checklist. Empty/NULL
-                 # = kb_incomplete = KB refresh/distill hard-blocks. See _grant_completeness.
+                 # Retired KB gate (June–Dec 2026). The column and its data stay; nothing
+                 # reads or writes it now.
                  "kb_status",
                  # Public donor-portal token (random, revocable) — a shareable /donor/<token>
                  # page. NEVER expose account_id publicly; regenerate to revoke old links.
@@ -1819,9 +1817,9 @@ _COLUMN_MIGRATIONS = {
                 # Backfilled from the FY span by _migrate_grant_term_dates; the gate's
                 # term check reads these. `period` is retired (kept only as legacy data).
                 "start_date", "end_date",
-                # KB gate (June 2026): "ready" once the grant passes _grant_completeness
-                # (amount reconciled to budget_lines, docs present, reporting logged).
-                # Empty/NULL = incomplete = blocks the account's KB.
+                # Retired KB gate (June–Dec 2026): "ready" marked a grant whose records
+                # were complete. The column and its data stay; nothing reads or writes it.
+                # The grant page's Documents box and the docs flags do this job now.
                 "review_status",
                 # Stage model (June 2026): rejection is a grant outcome, not an account
                 # state — free-text reason on a Rejected grant. (Period dates already

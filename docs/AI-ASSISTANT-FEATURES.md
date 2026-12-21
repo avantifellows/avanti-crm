@@ -7,7 +7,7 @@
 Working doc for the CRM's in-app AI assistant (the **💬** chat). Seeded 2026-06-29 from the
 current shipped state. Designer + EA fill the **Proposed** section with the features we brainstormed.
 
-Sources grounding the "today" section: [docs/help/whats-new.md](help/whats-new.md), [docs/help/view-kb.md](help/view-kb.md).
+Sources grounding the "today" section: [docs/help/whats-new.md](help/whats-new.md) and the donor KB Learn page (removed with the KB, Dec 2026).
 
 ---
 

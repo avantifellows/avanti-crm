@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · The donor knowledge base is retired.** The donor **KB** page (🧠 **Open KB** on an account), the **KB summary** card under an account's AI summary, the **donor history report**, and the KB's "grant cleanup" checklist and its **KB cleanup** tasks have been removed. The AI summaries and the grant page's **Documents** box do that job now, and few donors had a KB in use. Nothing is lost: each donor's last KB summary was saved as a note on its account, where it shows under **Notes** and the AI summary reads it, and the KB's records were archived. The AI account summary now reads the **MoU summary** on each of the funder's grants instead of the KB, so keep a grant's MoU summary filled in (grant page, **Details**). For questions that need the documents themselves, ask Claude with the Avanti connector, which reads the grant's files in Drive. An old link to a KB page now opens the account. See [AI summaries](page:ai-summaries) and [The account page](page:view-account-detail).
+
 **21 Dec 2026 · The CRM's chat is gone: use Claude.** The **💬 AI Chat** button in the top bar, the round 💬 button in the corner and the **Chat** box on each donor's knowledge-base page have been removed. Everyone on the team has Claude with the Avanti connector, which reads the same records, summaries and knowledge base, and can make changes too. Ask it there: "What did we last propose to Example Foundation?" or "How do I add a grant?". The Learn pages and their search stay, and so does the "+" add button on a phone. See [Edit the CRM from Claude](page:edit-from-claude).
 
 **21 Dec 2026 · A tidier Tasks header, and Tasks opens faster.** The top of the Tasks page is one short line now: **List / Grid**, **↻ Google Tasks** and **+ Task** sit side by side at the same size, and **+ Task** no longer breaks onto two lines. The longer explanation is in a tooltip on that line and behind **How it works**. The tab is now just **Suggestions** (hover it to see what is on it). On a phone the buttons sit under the title and the tabs wrap instead of running off the screen. The page also loads faster when others are using the CRM: the task list is worked out once and shared, so opening Tasks while someone opens Giving no longer makes both wait for the same list to be built twice. See [Tasks](page:view-tasks).
@@ -1634,8 +1636,7 @@ features now, so it can point you to the right place.
 
 **Donor chat & search got sharper.**
 The donor knowledge-base chat now retrieves with **both** keywords (for exact things like grant
-codes, "80G", "FY26") and meaning (for paraphrases), so answers are better grounded. See
-[Knowledge base](page:view-kb).
+codes, "80G", "FY26") and meaning (for paraphrases), so answers are better grounded.
 
 **Morning Discord digests paused.**
 The daily team-priorities post and per-owner DMs are off while we rework them. The **grant
@@ -1667,7 +1668,7 @@ across all its grants. Cadences and dates come from the sheet. See
 [The grant page](page:view-grant-detail) and [The account page](page:view-account-detail).
 
 **Knowledge base + chat fixed.**
-Refresh KB, donor chat and the donor report work again on the web app. See [Knowledge base](page:view-kb).
+Refresh KB, donor chat and the donor report work again on the web app.
 
 **Grant committed → a Discord ping.**
 When a grant moves to Approved or Signed, a note is posted to the finance channel.

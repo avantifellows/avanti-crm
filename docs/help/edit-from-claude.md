@@ -46,7 +46,7 @@ What each can do to start with:
 | What Claude may do | Editors (FR) | Finance | Admins |
 |---|---|---|---|
 | Everyday edits (notes, fields, creates, tasks, events) | yes | | yes |
-| Other website edits (inline and grid edits, target asks, KB facts) | yes | | yes |
+| Other website edits (inline and grid edits, target asks) | yes | | yes |
 | WhatsApp links to any contact | yes | | yes |
 | Contact photos (set or replace one contact's photo, nothing else) | yes | | yes |
 | Grant money (amounts, carry-forwards, entity, currency) | yes | yes | yes |
@@ -55,7 +55,7 @@ What each can do to start with:
 | Imports and adjustments (donation imports, deposit adjustments, budget feeds) | | yes | yes |
 | Clean-up (merges, duplicates, bulk edits, deletes) | yes | | yes |
 | Outbound (calendar invites, Mailchimp, mailing lists, donor-page links, fundraiser pages) | yes | | yes |
-| AI and heavy jobs (summaries, donor reports, KB autofill, re-reads, migrations) | | | yes |
+| AI and heavy jobs (summaries, re-reads, migrations) | | | yes |
 | Admin settings (dropdown lists, sync status, the AI-summary switch) | | | yes |
 
 Two rows are fixed. **Reading** is open to everyone who can use the connector. **Never** is shut for

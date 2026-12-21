@@ -20,7 +20,7 @@ after you authorise it. It's read-only and privacy-bounded.
 
 ## Why it's worth doing
 
-Without it, a donor's **Activity** feed and **KB** are thin — the system can't see the
+Without it, a donor's **Activity** feed and **AI summary** are thin — the system can't see the
 correspondence that actually moves the relationship. Connecting it is the single biggest upgrade to
 how much the CRM does for you.
 

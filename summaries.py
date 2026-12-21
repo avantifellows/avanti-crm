@@ -12,13 +12,13 @@ Three records, three readers:
 Code owns every number, check and colour; the AI writes only prose around what it is given.
 Every input line carries a short reference (`msg3`, `note2`, `gift1`, `doc`, `profile`) that
 the stored summary maps back to the real record (`E:<event id>`, `note:<ts>`, `gift:<id>`,
-`kb`), and every AI claim must cite the references behind it. Citations that point at nothing
+`mou`), and every AI claim must cite the references behind it. Citations that point at nothing
 shown are dropped, a claim citing nothing is left out, and numbers in AI prose that appear nowhere in the input are listed under
 `_checks.unsupported_numbers` so a reviewer can see them.
 
 Worked example, account ACC-X on the nightly run:
   1. `scope_accounts` puts ACC-X in scope (it has a committed grant).
-  2. `_account_ctx` builds the prompt (notes, grants, gifts, people, meetings, KB facts, the
+  2. `_account_ctx` builds the prompt (notes, grants, gifts, people, meetings, MoU summaries, the
      90-day activity log) and the fingerprint parts (grant statuses and amounts, note
      timestamps, latest event id, gift ids, overdue reporting rows, overrides). It carries no
      AI-written field and no pipeline overlay, so the AI never reads its own output back.
@@ -287,7 +287,6 @@ class Data:
             e = events.get(a.get("event_id"))
             if e and a.get("contact_id"):
                 self.attendance[a["contact_id"]].append({**a, "event": e})
-        self.kb = {r["account_id"]: r for r in webdb.rows("donor_kb")}
         self.asks = defaultdict(str)
         for tg in webdb.rows("target_gifts"):
             st = tg.get("status") or ""
@@ -444,7 +443,7 @@ def _corrections_text(ov: dict) -> str:
 
 def _account_ctx(d: Data, aid: str) -> dict:
     a = d.accounts[aid]
-    refs = {"doc": "kb"}
+    refs = {"doc": "mou"}
     ind = (a.get("type") or "") == "Individual"
     prior = _prior_items(d, aid)
     ov = _overrides(d, "account", aid)
@@ -471,7 +470,11 @@ def _account_ctx(d: Data, aid: str) -> dict:
         people.append(f"- {p.get('role', '')}: {c.get('full_name', '')} ({_clip(c.get('job_title'), 80)})")
     meetings = [f"- {m.get('scheduled_on', '')[:10]} {_clip(m.get('title'), 120)}"
                 for m in sorted(d.meetings.get(aid, []), key=lambda m: m.get("scheduled_on") or "")[:5]]
-    kb = _clip((d.kb.get(aid) or {}).get("facts"), 4000)
+    # What the signed agreements say, from each grant's MoU summary (the donor KB fed this
+    # section until it was retired in Dec 2026).
+    mou = _clip("\n".join(f"- {g['grant_id']} {g.get('grant_name', '')}: {(g.get('mou_summary') or '').strip()}"
+                          for g in sorted(grants, key=lambda g: g["grant_id"])
+                          if (g.get("mou_summary") or "").strip()), 4000)
     ev = d.events.get(aid)
     about_ok = concern_subjects(grants, gifts, d.today)
     prior_txt = "\n".join(f"[{i['id']}] (since {i.get('since', '')}, last mentioned "
@@ -491,7 +494,7 @@ def _account_ctx(d: Data, aid: str) -> dict:
                                      "so flag nothing"),
         "PEOPLE AT THE FUNDER:\n" + ("\n".join(people) or "(none)"),
         "UPCOMING MEETINGS:\n" + ("\n".join(meetings) or "(none)"),
-        f"FROM THE DOCUMENTS [doc]:\n{kb or '(none)'}",
+        f"FROM THE SIGNED AGREEMENTS (MoU summaries) [doc]:\n{mou or '(none)'}",
         f"ACTIVITY LOG (oldest first):\n{_log(ev, refs)}",
     ])
     fp_parts = {"grants": [(g["grant_id"], g.get("status"), g.get("fy26_amount"), g.get("fy27_amount"),
@@ -503,7 +506,7 @@ def _account_ctx(d: Data, aid: str) -> dict:
                                     [r for g in grants for r in d.reporting_by_grant.get(g["grant_id"], [])], d.today),
                 "people": sorted((p.get("contact_id"), p.get("role")) for p in d.people.get(aid, [])),
                 "meetings": sorted(str(m.get("meeting_id")) for m in d.meetings.get(aid, [])),
-                "kb": (d.kb.get(aid) or {}).get("facts_updated_at", ""),
+                "mou": sorted((g["grant_id"], (g.get("mou_summary") or "").strip()) for g in grants),
                 "overrides": ov}
     active = ev is not None and not ev[ev["ts"].astype(str).str[:10] >=
                                        (date.fromisoformat(d.today) - timedelta(days=7)).isoformat()].empty
@@ -1187,9 +1190,9 @@ def getSummary(user, kind: str, entity_id: str) -> dict:
 
 
 def context_lines(aid: str) -> list[str]:
-    """The account summary as context for the KB Summary, the donor report and donor chat
-    (server._dossier_context), with today's human overrides applied and labelled as AI, so a
-    later model does not take it for a CRM fact."""
+    """The account summary as context for another model, with today's human overrides applied
+    and labelled as AI, so a later model does not take it for a CRM fact. (Its readers, the
+    donor KB, report and chat, were retired in Dec 2026.)"""
     r = _row("account", aid)
     if not r.get("body"):
         return []
@@ -1290,7 +1293,10 @@ def _cited(v, out: list) -> list:
     return out
 
 
-FIXED_SOURCES = {"kb": ("doc", "Documents", "This funder’s knowledge base (MoUs, proposals, reports) on the Documents tab"),
+FIXED_SOURCES = {"mou": ("doc", "MoU summaries", "The MoU summary on each of this funder’s grants"),
+                 # Summaries written before the KB was retired (Dec 2026) cite it; they regenerate
+                 # on the next run, since the fingerprint no longer carries the KB.
+                 "kb": ("doc", "Documents", "This funder’s knowledge base (retired Dec 2026)"),
                  "profile": ("profile", "Profile", "The profile on this page: work history, education, summary"),
                  "talking_point": ("profile", "Talking point", ""),
                  "gmail": ("email", "Gmail", "Recent email with this person, read from Gmail when it was written")}

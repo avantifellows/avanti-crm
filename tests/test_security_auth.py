@@ -151,7 +151,6 @@ def test_tokenless_routes_refused_when_env_unset(monkeypatch):
     assert server._admin_ok(types.SimpleNamespace(headers={})) is False
     c = TestClient(server.app)
     assert c.post("/admin/refresh").status_code == 403
-    assert c.post("/admin/kb-autofill", json={"apply": True}).status_code in (403, 503)   # login-gated too
     assert c.get("/api/budget/grants").status_code == 403
     assert agent_rpc.token_ok(None, False) is False
     monkeypatch.setenv("AVANTI_ENV", "local")

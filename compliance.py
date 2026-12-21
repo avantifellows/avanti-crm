@@ -42,7 +42,7 @@ DOC_FIELDS = [
     ("Reports", "reports_link"),
 ]
 # Surfaced but never counted as missing: KPI links are captured on ~4 of 172 grants,
-# and the KPIs live inside the reports anyway (same call as _grant_completeness).
+# and the KPIs live inside the reports anyway.
 OPTIONAL_FIELDS = [("KPIs", "kpi_link"), ("Drive folder", "folder_link")]
 
 
@@ -84,8 +84,6 @@ def getAgreements(user, include_pipeline: bool = False):
     which have no paperwork yet by definition — off by default so the table is the
     CFO's live book, not the pipeline.
     """
-    from server import _grant_completeness   # late import: server imports this module
-
     _f = grant_funnel.funnel()
     _want = {"committed"} | ({"pipeline"} if include_pipeline else set())
     by_grant, by_acct = _reporting_index()
@@ -130,9 +128,6 @@ def getAgreements(user, include_pipeline: bool = False):
             "missing": missing,
             "n_missing": len(missing),
             "complete": not missing,
-            # The KB gate's own verdict, so this page and the grant page never disagree.
-            "review_status": g.get("review_status") or "",
-            "kb_ok": _grant_completeness(g)["ok"],
             "cadence": _cadence(g),
             "next_due": (nxt or ("", {}, False))[0],
             "next_type": ((nxt or ("", {}, False))[1] or {}).get("report_type", ""),

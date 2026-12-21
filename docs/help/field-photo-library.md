@@ -49,7 +49,7 @@ Chit-chat photos (memes in the Share channels) are kept but not described.
   where a student is recognisable. Click a photo for the full-size original. You need to be signed in
   to the CRM; if the link lands you on the home page after signing in, click it again. (Claude itself
   can look at a photo only if you have **Can edit from Claude** on the Team page.)
-- **In the CRM**, click any photo in the Field stream, a donor's KB or Student stories: it now opens
+- **In the CRM**, click any photo in the Field stream or Student stories: it now opens
   the full-size original through the CRM (you must be signed in), not in Google Drive.
 
 ## Watch out
