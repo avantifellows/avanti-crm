@@ -1,16 +1,12 @@
 """flag_engine: every rule reports fired, clear or unknown; the gate is the funnel bucket; and
-counts() is the browser's Issues rule.
+counts() is the Issues rule Giving, the grant page and the account page share.
 
 All data is fake (Example Foundation, Acme Trust, EXF-ORG).
 """
 from __future__ import annotations
 
-import json
 import os
-import shutil
-import subprocess
 import tempfile
-from pathlib import Path
 
 os.environ.setdefault("AVANTI_DATASTORE", "sqlite")
 os.environ.setdefault("AVANTI_SQLITE_PATH", os.path.join(tempfile.mkdtemp(), "crm.sqlite"))
@@ -284,24 +280,7 @@ def _rows():
     return rows
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-def test_counts_match_the_issues_js_rule():
-    rows = _rows()
-    js = ((Path(__file__).resolve().parent.parent / "apps_script" / "modules" / "issues.js").read_text()
-          + f"\nvar b=_issueBuckets({json.dumps(rows)});"
-          "process.stdout.write(JSON.stringify({docs:b.docs.length,overdue:b.overdue.length,"
-          "other:b.other.length,keys:Object.keys(b).map(function(k){return b[k].map(function(e){"
-          "return k+':'+(e.g.grant_id||'')+':'+(e.f.label||'');});})}));")
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
-        f.write(js)
-    out = subprocess.run(["node", f.name], capture_output=True, text=True)
-    assert out.returncode == 0, out.stderr
-    want = json.loads(out.stdout)
-    got = E.buckets(rows)
-    assert E.counts(rows) == {"docs": want["docs"], "overdue": want["overdue"], "other": want["other"]}
-    assert [[f"{k}:{g.get('grant_id') or ''}:{f.get('label') or ''}" for g, f in got[k]]
-            for k in E.ISSUE_KEYS] == want["keys"]
-    assert all(want[k] for k in ("docs", "overdue", "other"))       # every bucket exercised
+# The parity with the browser's old rule lives in tests/test_giving_issue_counts.py.
 
 
 def test_counts_take_engine_results_and_skip_what_did_not_fire():

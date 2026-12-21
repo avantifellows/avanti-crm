@@ -29,7 +29,7 @@ PAGE = (MODS / "account_page.js").read_text()
 # Helpers that live in Preview.html or other modules. Each stub returns a marker so the test can
 # see where a card landed without running it.
 _STUB_NAMES = (
-    "_tasksCard _notesCard _acctMeetingsCard _eventsCard _reportingCard _acctCommsPlanCard _commsCard "
+    "_taskOpen _addTaskFor _routeKeep _notesCard _acctMeetingsCard _eventsCard _reportingCard _acctCommsPlanCard _commsCard "
     "_feedCard _summaryCard _targetGiftsBlock _stageSelect _inlineSel _inlineSelKV _inlineArea _inlineGeo "
     "_engBadge _engRows _stageChip _archBadge statusPill _gbChips _gtypeCell _frTabBody _frCameVia "
     "_acctRoleChips _acctRoleCell _acctPeopleCard _unarchiveBtn _giftPlatform _giftTag _giftReceiptCell _donTarget "
@@ -63,7 +63,7 @@ var document={getElementById:function(){return null;},querySelector:function(){r
 var GBOXES=[['documents','Documents','delivery'],['reporting','Reporting','delivery'],['budget','Budget and utilisation','money']];
 """
 
-_REAL = ("issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js")
+_REAL = ("issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js")
 
 
 def _stubs() -> str:
@@ -216,7 +216,7 @@ def test_actions_sit_in_their_boxes():
     assert "_openGivingPage(" in _box(v, "giving")
     header = v[:v.index('id="gMain"')]
     assert "_addContactFor(" not in header and "_grantQuickCreate(" not in header
-    assert "[_tasksCard]" in _box(v, "tasks"), "the task card (id dTasks) has its own box"
+    assert 'data-tl="dTasks"' in _box(v, "tasks"), "the account's task list (task_list.js) has its own box"
 
 
 def test_details_holds_the_old_rail_fields():
@@ -253,8 +253,32 @@ def test_old_tab_names_and_keys_jump_to_their_box():
     assert _render(ORG, "overview")["jumped"] == []
 
 
-def test_task_card_keeps_the_id_task_done_redraws_on():
-    assert "_tasksCard(p.todos,a.account_name,true,'dTasks')" in PAGE
+def test_tasks_box_lists_the_accounts_own_tasks_and_points_at_the_grants():
+    """Cleanup PR: the account page lists tasks tied to no live grant, through task_list.js; a
+    grant's tasks are on its grant page, and one line names each grant with its count."""
+    p = json.loads(json.dumps(ORG))
+    p["todos"]["items"] = [
+        {"store": "account_tasks", "task_id": "AT-1", "text": "Call Test Donor", "status": "open"},
+        {"store": "tasks", "task_id": "T-1", "text": "Chase the MoU", "grant": "School labs", "status": "Open"},
+        {"store": "reporting", "task_id": "R-1", "text": "Q3 report", "grant_id": "G1", "status": "open"},
+        {"store": "tasks", "task_id": "T-2", "text": "Thank-you call", "grant": "", "status": "Open"},
+        {"store": "tasks", "task_id": "T-3", "text": "Old grant task", "grant": "A grant since archived", "status": "Open"}]
+    tasks = _box(_render(p)["view"], "tasks")
+    for t in ("Call Test Donor", "Thank-you call", "Old grant task"):
+        assert t in tasks, t
+    assert "Chase the MoU" not in tasks and "Q3 report" not in tasks
+    assert "3 open" in tasks and "+ Task on this account" in tasks
+    assert "On grant pages:" in tasks and "School labs</a> · 2" in tasks and "go('grant','G1','#tasks')" in tasks
+    assert 'aria-label="Mark done"' in tasks       # the reconcile's account task ticks here too
+
+
+def test_grants_table_shows_received_and_pending_from_the_money_summary():
+    p = json.loads(json.dumps(ORG))
+    p["grants"][0]["money"] = {"currency": "INR", "received": 200000, "pending": 300000, "approx": True}
+    grants = _box(_render(p)["view"], "grants")
+    assert "<th" in grants and "Received" in grants and "Pending" in grants
+    assert "INR 200000" in grants and "INR 300000" in grants and "≈" in grants
+    assert grants.count("text-zinc-300\">—") >= 2 or grants.count('text-zinc-300">—') >= 2   # G2 has no money
 
 
 # --- "Given" (FR call, 21 Dec 2026): gifts, else Granted, else Not given yet -----------------
@@ -276,3 +300,17 @@ def test_given_says_not_given_yet_with_nothing():
     p["grants"] = [_grant("G2", "Girls in STEM", "Concept note")]
     v = _render(p)["view"]
     assert "Not given yet" in v and "Given —" not in v
+
+
+def test_get_todos_carries_a_manual_tasks_grant(crm_full):
+    """The account page splits its own tasks from its grants' by this field, so getTodos must send
+    it (a manual task stores its grant by name, as the Tasks form does)."""
+    import server
+    import webdb
+    now = webdb.now_iso()
+    for tid, grant in (("T-G", "FY27"), ("T-A", "")):
+        webdb.insert("tasks", {"task_id": tid, "title": "Example task " + tid, "account": "Example Foundation",
+                               "grant": grant, "assignee": "AS", "deadline": "", "status": "Open",
+                               "created_by": "test", "created_at": now})
+    got = {t["task_id"]: t for t in server.getTodos(crm_full.user)["items"] if t["store"] == "tasks"}
+    assert got["T-G"]["grant"] == "FY27" and got["T-A"]["grant"] == ""

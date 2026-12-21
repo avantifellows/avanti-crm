@@ -92,6 +92,13 @@ def bucket(status, f: dict | None = None) -> str:
     return LEGACY_BUCKET.get(k, "")
 
 
+def is_committed(status, f: dict | None = None) -> bool:
+    """Is this status a committed (won) grant? The one answer to "Approved or Signed?", which
+    used to be a hand-kept tuple in compliance, grant_renewals, server and the feeds: a status
+    an admin adds to the committed list counts everywhere at once."""
+    return bucket(status, f) == "committed"
+
+
 def grant_phase(status) -> str:
     """'committed' (Approved/Signed), 'proposal' (any pipeline-bucket status — Sent, Renewal
     due, Final stages), or '' (neither). The one place the Giving funnel and the Cost Centres

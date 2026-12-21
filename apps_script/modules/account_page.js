@@ -87,6 +87,28 @@ function _aBtn(onc,label,primary,title){
 // A grant's total over every year column, and its term as year labels on its own entity's
 // calendar (AF USA = CY, AF India = FY: _yLabel), e.g. "FY26–FY27".
 var _A_YS=[21,22,23,24,25,26,27,28,29,30,31,32];
+// {items, elsewhere}: the open todos tied to no live grant, and a line naming the grants that
+// hold the rest. A row is a grant's when its grant_id is a live grant, or, for a manual task,
+// when its Grant field holds a live grant's id or name (the Tasks form stores the name).
+function _aAccountTasks(todos,grants){
+  var by={},named={};(grants||[]).forEach(function(g){by[g.grant_id]=g;if(g.grant_name)named[g.grant_name]=g;});
+  var items=[],per={};
+  (todos||[]).forEach(function(t){
+    var g=by[t.grant_id]||(t.store==='tasks'?(by[t.grant]||named[t.grant]):null);
+    if(!g){items.push(t);return;}
+    (per[g.grant_id]=per[g.grant_id]||{g:g,n:0}).n++;});
+  var gs=Object.keys(per).map(function(k){return per[k];});
+  var elsewhere=gs.length?'<div class="mt-2 text-sm text-zinc-500">On grant pages: '+gs.map(function(x){
+      return '<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'grant\',\''+esc(x.g.grant_id)+'\',\'#tasks\')">'+
+        esc(x.g.grant_name||x.g.grant_code||'grant')+'</a> · '+x.n;}).join('<span class="text-zinc-300 mx-1">|</span>')+'</div>':'';
+  return {items:items,elsewhere:elsewhere};}
+
+// One figure of a grant's money summary (grant_money.summary on getDonorFull's grants), in the
+// page's currency: "≈" when a gift was converted, a faint dash for none.
+function _aMoneyCell(g,k,cur,conv){var m=g.money||{},v=+m[k]||0;
+  if(!v)return '<span class="text-zinc-300">—</span>';
+  return (m.approx&&k==='received'?'<span class="text-zinc-400" title="Includes a gift converted from another currency">≈</span>':'')+
+    esc(money(conv({currency:m.currency||g.currency},v),cur(g)));}
 function _gtotal(g){var s=0;_A_YS.forEach(function(y){s+=gnum(g['fy'+y+'_amount']);});return s;}
 function _gterm(g){var fys=_A_YS.map(function(y){return {y:y,v:gnum(g['fy'+y+'_amount'])};}).filter(function(x){return x.v>0;});return fys.length?(fys.length===1?_yLabel(g.entity,fys[0].y):(_yLabel(g.entity,fys[0].y)+'–'+_yLabel(g.entity,fys[fys.length-1].y))):'—';}
 
@@ -160,7 +182,12 @@ function _drawDonor(){
   // ── Needs attention (first), grouped by grant; then the account's tasks ──
   var attSec=_acctIssuesHtml(iss,function(gid){var g=gActive.filter(function(x){return x.grant_id===gid;})[0];if(!g)return '';
     var t=_gtotal(g);return [t?money(_gconv(g,t),_gcur(g)):'',_gterm(g)!=='—'?_gterm(g):''].filter(Boolean).join(' · ');});   // modules/account_issues.js
-  var tasksSec=_tasksCard(p.todos,a.account_name,true,'dTasks');   // id dTasks: a ✓ Done redraws this page (_taskDone)
+  // Tasks: the account's own, the ones tied to no live grant (task_list.js, as on the grant page).
+  // A grant's tasks are on its grant page (plan section 8, FR team, 21 Dec 2026); one line says
+  // how many each grant has and opens it.
+  var acctT=_aAccountTasks(todos,gActive);
+  var tasksSec=taskList({key:'dTasks',items:acctT.items,addTask:function(){_addTaskFor(a.account_name);},
+    addLabel:'+ Task on this account',go:_taskOpen,onChange:_routeKeep})+acctT.elsewhere;
 
   // ── Details: what was the right rail ──
   function grp(title,rows){return '<div><div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400 mb-0.5">'+title+'</div>'+rows+'</div>';}
@@ -235,6 +262,10 @@ function _drawDonor(){
     {label:'Status',kind:'mark',cell:function(g){return statusPill(g.status,g.grant_type);}},
     {label:'Term',cls:'text-zinc-500 whitespace-nowrap',cell:function(g){return esc(_gterm(g));}},
     {label:'Total',kind:'num',cell:function(g){var t=_gtotal(g);return t?esc(money(_gconv(g,t),_gcur(g))):'—';}},
+    // Received and Pending: grant_money.summary, the grant page's Committed and received box
+    // (cleanup PR). Display only: money is written by the RPCs that own it, never from here.
+    {label:'Received',kind:'num',cell:function(g){return _aMoneyCell(g,'received',_gcur,_gconv);}},
+    {label:'Pending',kind:'num',cell:function(g){return _aMoneyCell(g,'pending',_gcur,_gconv);}},
     {label:'FY27 available',kind:'num',cls:'font-semibold',cell:function(g){var v=_gavail(g);return v?esc(money(_gconv(g,v),_gcur(g))):'<span class="text-zinc-300 font-normal">—</span>';}},
     {label:'Flags',cell:function(g){return _acctGrantFlags(iss,g.grant_id);}},   // modules/account_issues.js
     {label:'',kind:'acts',cell:function(g){return '<button onclick="go(\'grant\',\''+esc(g.grant_id||'')+'\')" class="px-2.5 py-1 rounded-lg border border-teal-600 text-teal-700 text-xs font-medium hover:bg-teal-50 whitespace-nowrap">Open grant →</button>';}}
@@ -293,7 +324,7 @@ function _drawDonor(){
   var B='',n=function(x){return x||'';};
   if(gActive.length||iss.total)B+=box('attention','Needs attention',attSec,{group:'top',count:iss.total||0,
     sub:(iss.groups||[]).length?'by grant · each line opens the grant at the box where it is fixed':''});
-  B+=box('tasks','Tasks',tasksSec,{group:'top',count:todos.length});
+  B+=box('tasks','Tasks',tasksSec,{group:'top',count:acctT.items.length});
   B+=box('details','Details',det,{group:'top'});
   if(showPeople)B+=box('people','People',peopleSec,{group:'top',count:n(contacts.length)});
   // An individual: past gifts first, then the ask. An organisation: the asks and grants first.

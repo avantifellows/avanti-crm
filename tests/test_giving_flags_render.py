@@ -34,8 +34,14 @@ def _f(sev, label, fam="docs", rank=None):
             "rank": rank or {"red": 3, "amber": 2, "info": 1}[sev]}
 
 
+def _tag(grants):
+    """What the server sends: each grant row with its Issues items (flag_engine.issue_items)."""
+    import flag_engine
+    return [dict(g, issues=flag_engine.issue_items(g)) for g in grants]
+
+
 def _counts(grants) -> dict:
-    return {k: len(v) for k, v in _run(f"_issueBuckets({json.dumps(grants)})").items()}
+    return {k: len(v) for k, v in _run(f"_issSum({json.dumps(_tag(grants))})").items()}
 
 
 def test_issues_fall_into_three_buckets():
@@ -61,8 +67,8 @@ def test_an_account_wide_flag_counts_once_not_once_per_grant():
 
 def test_a_concern_is_labelled_as_the_donor_not_a_crm_fact():
     g = {"grant_id": "A", "flags": [_f("red", "Tranche delayed", "concern")]}
-    assert "Donor: Tranche delayed" in _run(f"_shIss([{json.dumps(g)}],'other')")
-    assert "AI read" in _run(f"_issueLines(_issueBuckets([{json.dumps(g)}]).other,false)")
+    assert "Donor: Tranche delayed" in _run(f"_shIss({json.dumps(_tag([g]))},'other')")
+    assert "AI read" in _run(f"_issueLines(_issSum({json.dumps(_tag([g]))}).other,false)")
 
 
 def test_open_needs_sit_in_a_fixed_slot_that_opens_the_account():

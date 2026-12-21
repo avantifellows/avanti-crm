@@ -23,10 +23,14 @@ import grant_funnel
 import webdb
 
 RENEW_WINDOW_DAYS = 183          # six months' notice before a grant ends
-# What Start renewal accepts and suggestRenewalLinks offers: a grant we won. Not the flag gate:
-# needs_renewal asks grant_funnel.bucket(), like every other "is it committed?" question.
-COMMITTED = ("Approved", "Signed")
-RENEWABLE = COMMITTED + ("Grant Complete / Ended",)
+# What Start renewal accepts and suggestRenewalLinks offers: a grant we won, i.e. committed
+# (grant_funnel.bucket, like every other "is it committed?" question) or already ended.
+ENDED = "Grant Complete / Ended"
+
+
+def won(status, f: dict | None = None) -> bool:
+    """A grant we won: committed, or ended. Pass `f` (a grant_funnel.funnel()) in a loop."""
+    return grant_funnel.is_committed(status, f) or str(status or "").strip() == ENDED
 
 
 def _live(g) -> bool:
@@ -187,7 +191,7 @@ def startRenewal(user, grant_id):
     import server
     _editor(user)
     g = _grant(grant_id)
-    if (g.get("status") or "") not in RENEWABLE:
+    if not won(g.get("status")):
         raise ValueError(f"only a grant we won can be renewed (this one is {g.get('status') or 'blank'})")
     taken = [x for x in webdb.rows("grants") if _live(x) and x.get("renews_grant_id") == grant_id]
     if taken:
@@ -240,6 +244,7 @@ def suggestRenewalLinks(user):
     earlier grants ranked by shared words in their name and cost centre. A person confirms each
     pair (setRenews); nothing is written here."""
     grants = [g for g in webdb.rows("grants") if _live(g)]
+    fz = grant_funnel.funnel()
     out = []
     for r in grants:
         if (r.get("status") or "") != "Renewal due" or r.get("renews_grant_id"):
@@ -248,7 +253,7 @@ def suggestRenewalLinks(user):
         cands = []
         for g in grants:
             if g is r or (g.get("account") or "") != (r.get("account") or "") \
-                    or (g.get("status") or "") not in COMMITTED + ("Grant Complete / Ended",):
+                    or not won(g.get("status"), fz):
                 continue
             score = _shared(rw, _words((g.get("grant_name") or "") + " " + (g.get("cost_centre") or "")))
             cands.append({"grant_id": g.get("grant_id"), "grant_name": g.get("grant_name") or "",

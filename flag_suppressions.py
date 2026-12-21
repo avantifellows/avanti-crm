@@ -10,7 +10,9 @@ stays visible with who set it and when.
 
 THE TABLES (all TEXT, created on first write; reads never create them).
 
-    flag_suppressions  one row per Don't flag / Not needed on ONE grant:
+    flag_suppressions  one row per Don't flag / Not needed on ONE grant, or (grant_id blank)
+                       on one whole account: the AI concern's "Not a concern" (cleanup PR, Dec
+                       2026, concern_tasks.dismissConcern):
                        suppression_id, grant_id, account_id, flag_code, item (the document,
                        field or row it covers; blank = the whole flag), kind ("dont_flag" |
                        "not_needed"), note (required), until (optional YYYY-MM-DD; past it the
@@ -288,14 +290,37 @@ def _switch_off(user, grant_id, code, item, note, kind, until="") -> dict:
     note = _note(note)
     r = _rule(code)
     g = _grant(grant_id)
-    item, until = _s(item), _until(until)
+    return _write(user, g["grant_id"], _account_id(g), r.code, _s(item), note, kind, _until(until))
+
+
+def account_switch_off(user, account_id, code, note, until="", what="switching a flag off") -> dict:
+    """A switch-off on a whole account (grant_id blank, item = the account id): the AI concern's
+    "Not a concern". Editor, note required, the same row and history as a grant's."""
+    _editor(user)
+    note = _note(note, what)
+    r = _rule(code)
+    aid = _s(account_id)
+    if not aid or not webdb.one("accounts", "account_id", aid):
+        raise UserError(f"Account {aid or '(blank)'} not found.")
+    return _write(user, "", aid, r.code, aid, note, DONT_FLAG, _until(until))
+
+
+def account_rows(account_id: str, live_only: bool = True) -> list[dict]:
+    """The whole-account switch-offs on one account, newest first."""
+    today = _today()
+    rows = [r for r in webdb.rows("flag_suppressions", "account_id=?", (_s(account_id),))
+            if not _s(r.get("grant_id")) and (not live_only or _live(r, today))]
+    return sorted(rows, key=lambda r: _s(r.get("set_at")), reverse=True)
+
+
+def _write(user, grant_id, account_id, code, item, note, kind, until) -> dict:
     ensure_tables()
     ts = webdb.now_iso()
-    row = {"suppression_id": webdb.new_id("FS"), "grant_id": g["grant_id"], "account_id": _account_id(g),
-           "flag_code": r.code, "item": item, "kind": kind, "note": note, "until": until,
+    row = {"suppression_id": webdb.new_id("FS"), "grant_id": grant_id, "account_id": account_id,
+           "flag_code": code, "item": item, "kind": kind, "note": note, "until": until,
            "set_by": user, "set_at": ts, "lifted_by": "", "lifted_at": "", "lift_note": ""}
     replaced = [x for x in webdb.rows("flag_suppressions", "grant_id=? AND flag_code=? AND item=? "
-                                      "AND IFNULL(lifted_at,'')=''", (g["grant_id"], r.code, item))]
+                                      "AND IFNULL(lifted_at,'')=''", (grant_id, code, item))]
     with webdb._conn() as c:
         for old in replaced:
             _lift(c, "flag_suppressions", "suppression_id", old["suppression_id"], user, "Replaced", ts)
@@ -306,7 +331,7 @@ def _switch_off(user, grant_id, code, item, note, kind, until="") -> dict:
         webdb.log_change("flag_suppressions", old["suppression_id"], "lift", user,
                          [{"field": "lift_note", "old": "", "new": "Replaced"}])
     _log("flag_suppressions", row["suppression_id"], "create", user, row,
-         ("grant_id", "flag_code", "item", "kind", "note", "until"))
+         ("grant_id", "account_id", "flag_code", "item", "kind", "note", "until"))
     return {"ok": True, "suppression": row, "replaced": [o["suppression_id"] for o in replaced]}
 
 
@@ -339,6 +364,9 @@ def liftSuppression(user, id, note=""):  # noqa: A002 — the RPC's argument nam
     with webdb._conn() as c:
         _lift(c, table, pk, sid, user, note, ts)
     webdb.log_change(table, sid, "lift", user, [{"field": "lift_note", "old": "", "new": note}])
+    if table == "flag_suppressions" and not _s(row.get("grant_id")) and _s(row.get("flag_code")) == "CONCERN":
+        import summaries          # "Not a concern" undone: the AI concern shows again everywhere
+        summaries.set_concern_dismissal(user, _s(row.get("account_id")))
     return {"ok": True, "id": sid, "lifted_by": user, "lifted_at": ts, "lift_note": note}
 
 

@@ -753,12 +753,13 @@ def reconcile_allocations(fy: str) -> dict:
 
     fy_col = f"fy{int(fy.split('-')[0]) % 100 + 1}_amount"      # '2026-27' -> fy27_amount
     missing, donors = [], {}
+    fz = __import__("grant_funnel").funnel()
     for g in webdb.rows("grants"):
         if budget_feed._archived(g.get("archived")):
             continue
         if (g.get("entity") or "").strip() != "AF India":
             continue
-        if (g.get("status") or "").strip() not in budget_feed._FEED_STATUSES:
+        if not budget_feed.is_feed_status(g.get("status"), fz):
             continue
         code = (g.get("grant_code") or "").strip()
         if not code or code.upper() in have:

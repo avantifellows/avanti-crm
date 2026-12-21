@@ -189,8 +189,10 @@ def gap_map():
     """{account: {"grants":[…], "domains":[…], "acc_id":…}} for every ACTIVE grant with a hole."""
     fields = ["proposal_link", "budget_link", "reports_link", "mou_link"]
     out: dict[str, dict] = {}
+    import grant_funnel
+    fz = grant_funnel.funnel()
     for g in webdb.rows("grants"):
-        if str(g.get("archived") or "").strip() or (g.get("status") or "") not in ("Approved", "Signed"):
+        if str(g.get("archived") or "").strip() or not grant_funnel.is_committed(g.get("status"), fz):
             continue
         missing = [f for f in fields if not (g.get(f) or "").strip()]
         if not missing:

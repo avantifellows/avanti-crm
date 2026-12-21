@@ -90,7 +90,10 @@ grant** (the grant's entity and donor type). The second switches the flag off fo
 that kind, as **Not needed**. Those grants show *Not needed (default for AF USA · Foundation)*,
 and only an admin can undo it. A switch-off on one grant wins over the default for its kind.
 
-## Not yet
+## The whole account's flags
 
-- The account page keeps its section chips for now; it moves to this layout later.
-- The **AI read** concern about a donor is still account-wide, set from the account page.
+- The **AI read** concern about a donor belongs to the whole account. If it is not a real concern,
+  mark it **Not a concern…** on the account's [AI summary](page:ai-summaries) card, with a note.
+- A report the funder owes for the whole account, not for one grant, shows on the
+  [account page](page:view-account-detail) when it is overdue, not on each grant's page. Giving
+  still counts it once for the account.

@@ -117,10 +117,14 @@
     if(c.level&&c.level!=='none'&&!c.dismissed_until){
       var red=c.level==='red';
       h+='<div class="mb-3 p-2.5 rounded-lg '+(red?'bg-rose-50 border border-rose-200':'bg-amber-50 border border-amber-200')+'"><div class="text-sm font-medium '+(red?'text-rose-800':'text-amber-800')+'">'+(red?'● ':'◐ ')+esc(c.headline||c.level)+src(c.evidence)+
-        (ed?btn('hide 30 days','Not a concern: hide it for 30 days','_sumAct('+K+','+I+',\'dismiss_concern\',\'\',\''+inDays(30)+'\')'):'')+'</div>'+
+        (ed?btn('Not a concern…','Say why it is not a concern; it hides for 30 days and the note is kept','_sumConcernOff('+K+','+I+')'):'')+'</div>'+
         (c.why?'<div class="text-xs '+(red?'text-rose-700':'text-amber-700')+' mt-0.5">'+
           (KIND[c.kind]?'<span class="font-medium">'+KIND[c.kind]+(c.about?' · '+esc(c.about==='gifts'?'their giving':c.about):'')+'.</span> ':'')+
           esc(c.why)+'</div>':'')+'</div>';
+    }else if(c.dismissed_until&&c.dismissed){   // "Not a concern", with who said so and why (flag_suppressions row)
+      var x=c.dismissed;
+      h+='<div class="mb-3 text-xs text-zinc-500">AI concern: not a concern until '+dShort(c.dismissed_until)+(x.note?'. “'+esc(x.note)+'”':'')+
+        ' · '+esc([x.by||'',dShort(x.at)].filter(Boolean).join(', '))+(ed&&x.id?' · <a class="text-teal-700 hover:underline cursor-pointer" onclick="_flagUndo('+aesc(JSON.stringify(x.id))+')">Undo</a>':'')+'</div>';
     }
     var s=b.standing||{};
     if(s.text)h+='<div class="text-sm leading-relaxed text-zinc-800">'+esc(s.text)+src(s.cite)+'</div>';
@@ -161,6 +165,27 @@
 
   window._sumAct=function(kind,id,action,item,until,text){
     run('setSummaryOverride',[kind,id,action,item||'',until||'',text||''],function(r){draw(kind,id,r);_toast('Saved — the summary keeps this from now on');});
+  };
+  // "Not a concern…": a note is required (concern_tasks.dismissConcern stores it as a flag_suppressions row).
+  window._sumConcernOff=function(kind,id){
+    var ov=_modal('Not a concern',
+      '<div class="space-y-3 text-sm"><label class="block"><span class="text-xs text-zinc-500">Why it is not a concern <span class="text-rose-600">(required, shown to everyone)</span></span>'+
+      '<textarea data-note rows="3" maxlength="2000" class="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 focus:border-teal-500 outline-none" placeholder="For example: spoke to them on Monday, the tranche is on its way"></textarea></label>'+
+      '<label class="block"><span class="text-xs text-zinc-500">Hide it until</span><br><input data-until type="date" value="'+inDays(30)+'" class="mt-1 px-3 py-2 rounded-lg border border-zinc-300"></label>'+
+      '<div data-err class="text-rose-700" role="alert" hidden></div>'+
+      '<div class="flex justify-end gap-2"><button data-no class="px-3 py-2 rounded-lg border border-zinc-200">Cancel</button><button data-ok class="px-4 py-2 rounded-lg bg-teal-700 text-white font-medium">Save</button></div></div>');
+    var q=function(s){return ov.querySelector(s);},err=q('[data-err]'),note=q('[data-note]');
+    var showErr=function(m){err.textContent=m;err.hidden=!m;};
+    q('[data-no]').onclick=function(){ov.remove();};
+    q('[data-ok]').onclick=function(){
+      var t=note.value.trim();
+      if(!t){showErr('A note is required: say why this is not a concern, so everyone can see it.');note.focus();return;}
+      var b=q('[data-ok]');b.disabled=true;showErr('');
+      runF('dismissConcern',[id,t,q('[data-until]').value||''],function(r){ov.remove();_toast('Saved: not a concern',false,true);
+        if(window._routeKeep)_routeKeep();else draw(kind,id,r.summary);},
+        function(e){b.disabled=false;showErr((e&&e.message)||String(e||'Could not save'));});
+    };
+    setTimeout(function(){note.focus();},0);
   };
   window._sumFix=function(kind,id){var e=document.getElementById(hid(kind,id)+'-fix');if(e){e.classList.toggle('hidden');var t=e.querySelector('textarea');if(t&&!e.classList.contains('hidden'))t.focus();}};
   window._sumFixSave=function(kind,id){var e=document.getElementById(hid(kind,id)+'-fix');var t=e&&e.querySelector('textarea');var v=t?t.value.trim():'';

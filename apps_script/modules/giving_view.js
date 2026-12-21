@@ -4,7 +4,7 @@
 // Reworked Nov 2026 (gs://avantifellows-avanti-crm/local-state/repo-scrub-2026-12/docs/GIVING-REVIEW-2026-11.md):
 // a row answers "how much, and does it need me?" in one line. Dec 2026: the per-account tables
 // and the Individuals section became one sheet, and the ▸ drawer gave way to the grant and
-// account pages (issues.js). Open needs land after the rows (getNeedsCounts is slow), so they
+// account pages. Open needs land after the rows (getNeedsCounts is slow), so they
 // go in a fixed-width slot that _dshPatchNeeds fills in place, so the page does not jump.
 
 // The four filters a fundraiser actually slices by stay visible; the rest sit behind "More".
@@ -172,7 +172,7 @@ function _dashView(d){
   // ── One status line: the three issue counts (issues.js; click one to list it), budget feed ──
   if(isCmt||isAll){
     var cg=[];gCmtGrp.forEach(function(grp){cg=cg.concat(grp.grants);});
-    var part=cg.length?[_issueCounts(_issueBuckets(cg),'dIss',{showGrant:true}),
+    var part=cg.length?[_issueCounts(_issSum(cg),'dIss',{showGrant:true}),
       '<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'agreements\')">Fix paperwork on Agreements →</a>']:[];
     var feed=_budgetFeedLine(d.budget_feed);
     if(part.length||feed)h+='<div class="mb-3 px-1"><div class="flex items-center gap-x-3 gap-y-1 flex-wrap text-sm text-zinc-600">'+part.join('<span class="text-zinc-300">·</span>')+'<div class="flex-1"></div>'+feed+'</div><div id="dIss_list"></div></div>';

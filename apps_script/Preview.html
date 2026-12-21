@@ -3204,7 +3204,7 @@ function _feedCard(feed,open){
 // ----- Tasks card (open tasks for an account; used on account + contact pages) -----
 // `id` names the card so a ✓ Done can tell WHICH card it just changed (the account page's
 // card has other counts around it that have to follow — see _taskDone).
-function _tasksCard(todos, acctName, open, id){
+function _tasksCard(todos, acctName){   // the contact page's Tasks card
   // A task marked done is flagged in the cached payload rather than spliced out (so `_uid`-style
   // indexes stay valid) — so the card must read the flag, or a done task comes back on the next
   // redraw. That is what "the UI removes them but they come back when I toggle back" was.
@@ -3213,7 +3213,7 @@ function _tasksCard(todos, acctName, open, id){
   items.sort(function(a,b){var ad=a.deadline||'',bd=b.deadline||'';if(!ad&&!bd)return 0;if(!ad)return 1;if(!bd)return -1;return ad<bd?-1:ad>bd?1:0;});
   var add='<button onclick="event.stopPropagation();_addTaskFor('+aesc(JSON.stringify(acctName||''))+')" class="px-2.5 py-1 rounded-lg border border-zinc-200 text-xs hover:bg-zinc-50">+ Task</button>';
   var sum='<summary class="cursor-pointer list-none flex items-center justify-between"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Tasks<span data-tc-count class="text-zinc-400 font-normal normal-case">'+(items.length?' · '+items.length+' open':'')+'</span></div><div class="flex items-center gap-2">'+add+'<span class="text-zinc-400 text-sm">▸</span></div></summary>';
-  var shell=function(body){return '<details'+(id?' id="'+esc(id)+'"':'')+' class="card ring-soft p-5 mb-4"'+(open?' open':'')+'>'+sum+'<div class="mt-3" data-tc-body>'+body+'</div></details>';};
+  var shell=function(body){return '<details class="card ring-soft p-5 mb-4">'+sum+'<div class="mt-3" data-tc-body>'+body+'</div></details>';};
   if(!items.length) return shell(_TC_EMPTY);
   var rows=items.map(function(it,i){
     window._tcF=window._tcF||{}; window._tcF[i]=it;
@@ -5427,16 +5427,7 @@ function _taskDone(store,id,ev){
   var row=el&&el.closest&&el.closest('tr,.task-row');
   var card=row&&row.closest&&row.closest('details');
   var mine=function(r){return String(r.task_id||'')===String(id)&&String(r.store||'')===String(store);};
-  var done=function(){
-    // Mark it done in the caches a redraw reads, not just in the DOM: the account page's Tasks
-    // tab redraws from the cached getDonorFull payload, so a row removed from the DOM alone came
-    // back the moment you switched tabs — with the card still claiming "8 open" over an empty list.
-    var cached=((window._dP&&_dP.todos&&_dP.todos.items)||[]).filter(mine);
-    cached.forEach(function(r){r.status='done';});
-    // The account page's card sits next to two other counts off that same list (the Tasks tab
-    // count, the Next-action tile), so redraw it from the now-current cache — client-side, no
-    // RPC — keeping the scroll position so ticking down a list doesn't jump to the top.
-    if(card&&card.id==='dTasks'&&cached.length){var y=window.scrollY||0;_drawDonor();window.scrollTo(0,y);return;}
+  var done=function(){   // (the account page ticks through task_list.js since Dec 2026)
     if(_lvDrop(row,mine))return;                            // a list view: re-filter, counts follow
     if(!row){route();return;}                               // nothing to remove — fall back to a reload
     row.style.transition='opacity .15s';row.style.opacity='0';

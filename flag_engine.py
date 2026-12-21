@@ -24,9 +24,9 @@ THE PARTS.
               marks each result a Don't flag / Not needed covers with `switched_off`. The result
               stays in the list, but is_open() is False for it, so fired_only() and counts()
               skip it and the health rating and Issues counts drop it together.
-  counts()    the Issues rule (three counts), ported from apps_script/modules/issues.js
-              `_issueBuckets`. The browser still runs the JS until the grant page moves to
-              the server (PR 4 of docs/PLAN-grant-page-redesign.md); a test holds the two equal.
+  counts()    the Issues rule (three counts), ported from the browser's `_issueBuckets`, which
+              the cleanup PR (Dec 2026) deleted. Giving gets each grant's counted flags from
+              issue_items() and only counts distinct keys, so it never re-derives the rule.
 
 THE GATE. A rule applies when `grant_funnel.bucket(status)` is in its stages. Before this, the
 gate was a hand-kept ("Approved", "Signed") pair, so a committed status an admin added in
@@ -226,14 +226,14 @@ def fired_only(results) -> list[dict]:
     return hits
 
 
-# --- the Issues counts (port of apps_script/modules/issues.js _issueBuckets) ----------------
+# --- the Issues counts (the rule the browser's _issueBuckets held until Dec 2026) -------------
 
 ISSUE_KEYS = ("docs", "overdue", "other")
 _OVERDUE = re.compile("overdue", re.I)
 
 
 def issue_bucket(f: dict) -> str:
-    """Which of the three counts a flag lands in (issues.js `_issueBucket`)."""
+    """Which of the three counts a flag lands in."""
     if f.get("family") == "docs":
         return "docs"
     if f.get("family") == "reporting" and _OVERDUE.search(f.get("label") or ""):
@@ -253,8 +253,37 @@ def is_account_wide(f: dict) -> bool:
         f.get("family") == "reporting" and "account-level" in (f.get("detail") or ""))
 
 
+def _counted(f: dict) -> bool:
+    """Open (fired, not switched off) and red or amber: an Issue. Info flags (rank < 2) stay out."""
+    return is_open(f) and (f.get("rank") or 0) >= 2
+
+
+def _wide_key(g: dict, f: dict) -> str:
+    """The key an account-wide flag is counted once by: the account, then what the flag says."""
+    return "|".join([_js(g.get("account_id") or g.get("account") or ""), _js(f.get("family")),
+                     _js(f.get("label")), _js(f.get("detail"))])
+
+
+def issue_items(g: dict) -> list[dict]:
+    """The Issues one grant row adds, for Giving: each counted flag as {family, severity, rank,
+    label, detail, issue, key}. `issue` is its count (docs | overdue | other). `key` is the same
+    for the same account-wide flag on every grant of the account, and unique to this grant
+    otherwise. So the counts of ANY set of rows are the distinct keys per `issue`, which equals
+    counts(rows): Giving filters its rows in the browser, and this lets it sum them without
+    knowing the rule (tests/test_giving_issue_counts.py holds the two equal)."""
+    gid = _js(g.get("grant_id"))
+    out = []
+    for i, f in enumerate(g.get("flags") or ()):
+        if not _counted(f):
+            continue
+        out.append({"family": f.get("family"), "severity": f.get("severity"), "rank": f.get("rank"),
+                    "label": f.get("label"), "detail": f.get("detail"), "issue": issue_bucket(f),
+                    "key": ("acct:" + _wide_key(g, f)) if is_account_wide(f) else f"grant:{gid}#{i}"})
+    return out
+
+
 def buckets(rows) -> dict[str, list]:
-    """{docs, overdue, other} -> [(row, flag)], as `_issueBuckets` builds them.
+    """{docs, overdue, other} -> [(row, flag)]: the pairs the three counts are made of.
 
     `rows` are grants as the page holds them: each with `account_id` (or `account`) and `flags`,
     either today's flag dicts or engine results (only fired ones count). Info flags (rank < 2)
@@ -264,11 +293,10 @@ def buckets(rows) -> dict[str, list]:
     seen: set[str] = set()
     for g in rows or ():
         for f in g.get("flags") or ():
-            if not is_open(f) or (f.get("rank") or 0) < 2:
+            if not _counted(f):
                 continue
             if is_account_wide(f):
-                k = "|".join([_js(g.get("account_id") or g.get("account") or ""), _js(f.get("family")),
-                              _js(f.get("label")), _js(f.get("detail"))])
+                k = _wide_key(g, f)
                 if k in seen:
                     continue
                 seen.add(k)

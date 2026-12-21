@@ -6,7 +6,7 @@
 //   _GP.flags[box]  every flag result in a box, with `open`, `suppressible` and `switched_off`
 // Nothing here works out whether something is a flag or how many there are: the server does, so
 // this list, the red boxes, the rail and the Giving counts agree (replaces _grantIssuesHtml and its
-// count buttons in issues.js; Giving and the account page keep issues.js until PR 8).
+// count buttons in issues.js; Giving sums the server's tagged issues with issues.js since Dec 2026).
 //
 // The dialog writes through PR 3's RPCs (flag_suppressions.py): dontFlag, setNotNeeded,
 // setFlagDefault (admins: every grant of this kind) and liftSuppression (Undo). It cannot be

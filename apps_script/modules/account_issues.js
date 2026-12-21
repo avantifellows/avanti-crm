@@ -69,9 +69,10 @@ function _acctIssuesHtml(iss,meta){
   if(off.length)
     foot.push('<details class="inline"><summary class="inline cursor-pointer text-teal-700">'+off.length+' flag'+(off.length===1?'':'s')+' not flagged on purpose</summary>'+
       '<ul class="mt-1 space-y-1">'+off.map(function(s){
-        var head=s.source==='default'?'Not needed (default for '+(s.default_for||'this kind of grant')+')':(s.kind==='not_needed'?'Not needed':'Not flagged');
+        var head=s.source==='default'?'Not needed (default for '+(s.default_for||'this kind of grant')+')':(s.source==='account'?'Not a concern':(s.kind==='not_needed'?'Not needed':'Not flagged'));
         var who=[s.by_name||s.by||'',String(s.at||'').slice(0,10)].filter(Boolean).join(', ');
-        return '<li><a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'grant\','+aesc(JSON.stringify(String(s.grant_id||'')))+','+aesc(JSON.stringify('#'+(s.page_box||'details')))+')">'+esc(s.grant_name||s.grant_id)+'</a>: '+
+        var to=s.grant_id?'go(\'grant\','+aesc(JSON.stringify(String(s.grant_id)))+','+aesc(JSON.stringify('#'+(s.page_box||'details')))+')':'_pgJump(\'summary\')';   // a whole-account one: the AI summary card
+        return '<li><a class="text-teal-700 hover:underline cursor-pointer" onclick="'+to+'">'+esc(s.grant_name||s.grant_id)+'</a>: '+
           esc(head)+', '+esc(s.label||s.code)+(s.note?'. “'+esc(s.note)+'”':'')+(who?' · '+esc(who):'')+'</li>';}).join('')+'</ul></details>');
   if(foot.length)h+='<div class="mt-3 text-sm text-zinc-500 space-y-1">'+foot.map(function(f){return '<div>'+f+'</div>';}).join('')+'</div>';
   return h;}

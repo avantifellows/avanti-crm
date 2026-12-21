@@ -123,8 +123,9 @@ def _gift_rows(g: dict) -> list[dict]:
     return sorted(out, key=lambda r: r["date"])
 
 
-def view(grant, today: str | None = None) -> dict:
-    """Everything the money box draws, from one read of each source: summary, by_year, rows."""
+def view(grant, today: str | None = None, *, with_linkable: bool = True) -> dict:
+    """Everything the money box draws, from one read of each source: summary, by_year, rows,
+    and the gifts that could be linked (left out with with_linkable=False, for summary())."""
     import fx
     import grant_disbursements
     g = _grant(grant)
@@ -173,7 +174,8 @@ def view(grant, today: str | None = None) -> dict:
     acct = webdb.one("accounts", "account_name", g.get("account") or "") if g.get("account") else None
     aid = (acct or {}).get("account_id") or ""
     return {"grant_id": g["grant_id"], "entity": g.get("entity") or "", "account_id": aid,
-            "summary": summary, "by_year": years, "rows": rows, "linkable": linkable(g, aid)}
+            "summary": summary, "by_year": years, "rows": rows,
+            "linkable": linkable(g, aid) if with_linkable else []}
 
 
 def linkable(g: dict, account_id: str, limit: int = 50) -> list[dict]:
@@ -191,7 +193,8 @@ def linkable(g: dict, account_id: str, limit: int = 50) -> list[dict]:
 
 
 def summary(grant, today: str | None = None) -> dict:
-    return view(grant, today)["summary"]
+    """The four figures alone: the account page's Received and Pending columns (cleanup PR)."""
+    return view(grant, today, with_linkable=False)["summary"]
 
 
 def rows(grant, today: str | None = None) -> list[dict]:

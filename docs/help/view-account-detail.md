@@ -37,13 +37,15 @@ click it and the grant opens **at that box**, outlined in red, with the flag lis
 
 - **Whole account**, the last group, holds what belongs to the funder rather than to one grant: a
   concern read from the donor's email or Discord, and an overdue account-level report. Its links
-  jump down this page, to **Summary** or **Reporting**.
+  jump down this page, to **Summary** or **Reporting**. An overdue account-level report shows here
+  only, not on each grant's page.
 - These are exactly the flags the three counts on [Giving](page:view-giving) add up for the
   account, so the totals agree. A grant that is not live yet (Cultivation, a concept note,
   Rejected, Paused) has no flags here, as on Giving.
 - A flag someone switched off on its grant with **Don't flag** or **Not needed** is not counted.
   The foot of the box says how many, and opens a list of them with the note, who and when. To
-  turn one back on, open its grant: see [Flags on the grant page](page:grant-flags).
+  turn one back on, open its grant: see [Flags on the grant page](page:grant-flags). An AI concern
+  marked **Not a concern** on the summary card is in the same list, under *Whole account*.
 - The foot of the box also says how many live grants have nothing open.
 
 The *N needs* count on [Giving](page:view-giving) opens this page. The box is left out when the
@@ -51,8 +53,15 @@ account has no live grants and nothing open.
 
 ## Tasks
 
-The account's open tasks and follow-ups, with **+ Task**. **✓ Done** clears one and updates the
-count in **On this page** and the *Next* line in the header.
+The account's **own** open tasks and follow-ups: the ones not tied to one of its grants. A grant's
+tasks are on its grant page; the line under the list names each grant with open tasks and how
+many, and opens that grant at its **Tasks** box.
+
+The list works like the one on the [grant page](page:grant-tasks): tick a task done and it drops
+out, with **Undo** for five seconds. A task made with **+ Task** also has its owner and due date
+in the row, **Edit** for the full form and **Close…** to close it with a note. A follow-up, an
+AI-raised task or a concern from the AI summary is ticked the same way (a follow-up or concern
+with no Undo), and **Open** takes you to it. **+ Task on this account** adds one.
 
 ## Details
 
@@ -125,8 +134,10 @@ first and makes it when you confirm. Every change is in the account's history.
 
 Every grant and target gift on the account, with **+ Add ask** (a grant, or an individual gift
 to AF India or AF USA). Each grant row shows its code and entity, its status, term, total, what it
-has available in FY27 (budgeted plus carry forward), and its **Flags**: a red or teal dot with how
-many are open, which jumps up to Needs attention. **Click the grant's name,
+has available in FY27 (budgeted plus carry forward), **Received** and **Pending** (the same figures
+as the grant's [Committed and received](page:committed-and-received) box; ≈ marks a converted
+amount, — means none), and its **Flags**: a red or teal dot with how many are open, which jumps up
+to Needs attention. On a phone each grant is a card. **Click the grant's name,
 or Open grant →, to open its [grant page](page:view-grant-detail)**: that is where its stage,
 money, documents and reporting are edited.
 

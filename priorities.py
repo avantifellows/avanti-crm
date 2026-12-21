@@ -239,9 +239,11 @@ def pipeline_totals() -> dict:
 
 
 def recent_closed(days: int = 7) -> list[dict]:
-    """New deals: grants whose status moved to Approved/Signed in the last `days`
-    (from the changelog). Latest event per grant, newest first."""
+    """New deals: grants whose status moved into the committed bucket (grant_funnel.bucket:
+    Approved, Signed, or a committed status an admin added) in the last `days`, from the
+    changelog. Latest event per grant, newest first."""
     import webdb
+    fz = grant_funnel.funnel()
     cutoff = (date.today() - timedelta(days=days)).isoformat()
     id2name = {g.get("grant_id"): (g.get("account") or g.get("grant_name") or g.get("grant_id"))
                for g in server._rows("grants")}
@@ -249,7 +251,7 @@ def recent_closed(days: int = 7) -> list[dict]:
     for r in sorted(webdb.rows("changelog"), key=lambda x: str(x.get("ts") or ""), reverse=True):
         if (r.get("table_name") or "").lower() not in ("grants", "grant"):
             continue
-        if (r.get("field") or "") != "status" or (r.get("new") or "") not in ("Approved", "Signed"):
+        if (r.get("field") or "") != "status" or not grant_funnel.is_committed(r.get("new"), fz):
             continue
         if str(r.get("ts") or "")[:10] < cutoff:
             continue

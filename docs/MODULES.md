@@ -1797,10 +1797,62 @@ from the grant page. Learn page: `docs/help/grant-tasks.md`.
   Due → `bulkTaskAction('reassign' | 'due')`; Edit → `openForm('Tasks')`; Close… → `closeTask`, note
   required in the dialog too. Meeting and deadline rows get **Go ↓**, no tick. `_flagTaskLink(r)` /
   `_flagTask(code, item)` draw and run **+ Task** (or **Task ↓** once the flag has its task) in
-  Needs attention and the box banners (`box.js`). Built to be reused by the account page (PR 8).
+  Needs attention and the box banners (`box.js`). The account page's Tasks box uses it too (cleanup PR
+  below): `TL_DONE` maps each store to the call that ticks it (`tasks` → `setTaskStatus`, `account_tasks`
+  → `setAccountTaskStatus`, both with Undo; `followup` → `resolveQuestion`, `concern` →
+  `resolveConcern`, no Undo), and rows of other stores get **Open** through `o.go`.
 - **Keyed by grant name.** Flag tasks find their grant by name and account, as the Tasks form stores
   every manual task, so they follow a grant rename exactly as manual tasks do (`agent_rpc` carries
   tasks across a rename made from chat).
+
+### Grant page redesign: the cleanup PR (December 2026)
+The last PR of `docs/PLAN-grant-page-redesign.md` (section 6, "What gets removed"), plus the account
+page hookups that PR 8 could not have, because it merged before PRs 5 and 6.
+
+- **Account page Tasks** (`account_page.js` `_aAccountTasks`): the account's own tasks, the ones tied
+  to no live grant, drawn by `task_list.js` (`key:'dTasks'`). A grant's tasks stay on its grant page;
+  a line under the list names each grant with open tasks and how many, linking to its `#tasks` box.
+  It tells them apart by `grant_id` (reporting rows) and, for a manual task, by `grant`, the grant's
+  name, which `getTodos` now sends on `tasks` rows.
+  `Preview.html`'s `_taskDone` no longer patches the account page; `_tasksCard` is the contact page's.
+- **Account page money**: `getDonorFull` adds `money = grant_money.summary(g)` to each grant (the
+  PR 6 numbers, `view(..., with_linkable=False)` so no gift scan per grant) and the grants table
+  shows **Received** and **Pending** with `fmt.js`, stacking on phones through `ui_table.js`. Display
+  only: nothing on the page writes money.
+- **Giving's issue counts are the server's.** `flag_engine.issue_items(row)` tags each counted flag
+  with its Issues bucket (`docs` / `overdue` / `other`) and a dedupe key (`acct:<account>|<family>|<label>|<detail>`
+  for account-wide ones, `grant:<id>#<n>` otherwise); `compliance.decorate` sends them as
+  `row.issues`. `issues.js` `_issSum(grants)` only adds up distinct keys, so the browser holds no
+  counting rule and switch-offs drop out exactly as in `flag_engine.counts()`, `getGrantPage` and
+  `getAccountIssues`. `_issueBucket` / `_issueBuckets` and the dead *Open needs* helpers
+  (`_needItems`, `_needLines`) are deleted. `tests/test_giving_issue_counts.py` freezes the old
+  browser rule's output on the flag fixtures and checks the new sum equals it, and equals
+  `flag_engine.counts()`, minus what is switched off.
+- **"Is it committed?" has one answer: `grant_funnel.is_committed(status, f=None)`** (the funnel's
+  committed bucket, so a status an admin adds to the committed list counts everywhere). Converted:
+  `compliance.tracked()` (was `COMMITTED`/`TRACKED_STATUSES`), `grant_renewals.won()` (was
+  `COMMITTED`/`RENEWABLE`), `budget_feed.is_feed_status()` (was `_FEED_STATUSES`, also used by
+  `budget_api`), `doc_sweep.gap_map`, `mou_link_backfill.build_plan`, `priorities.recent_closed`,
+  `webdb`'s `n_committed` rollup, and in `server.py` the KB gate (was `_GATED_STATUSES`) and
+  `_account_cost_centres`. Left as literals on purpose: `server._GRANT_DEADLINE_DONE` (means
+  *decided*, including Rejected), `webdb`'s `committed_status` (an Approved-only legacy field),
+  `grant_funnel`'s own defaults, and `giving_sheet.js` `_SH_RANK` (sort order). Tests:
+  `tests/test_committed_gate.py`.
+- **An account-level overdue report shows on the account page only.** `grant_view.account_only(r)`
+  (reporting family and account-wide) keeps REP-OVERDUE-ACCT out of a grant page's boxes and Needs
+  attention; `getGrantPage.counts` still includes it, so Giving's row counts do not change.
+- **The AI concern is dismissed with a note.** `concern_tasks.dismissConcern(account_id, note,
+  until)` (editors; note required, HTTP 400 without; `until` defaults to `DISMISS_DAYS` = 30 days)
+  writes a `flag_suppressions` row on the whole account (`account_switch_off`: `grant_id` blank,
+  `item` = the account id, code CONCERN) and sets the summary's dismissal
+  (`summaries.set_concern_dismissal`), which is what hides it on Giving, Tasks and the pages.
+  `getAccountIssues.switched_off` lists it (`source: 'account'`), the summary card shows it as a
+  grey line with the note and **Undo**, and `liftSuppression` on it clears the summary's dismissal
+  too. `setSummaryOverride(..., 'dismiss_concern')` (no note) is refused. `dismissConcern` is in
+  `agent_permissions.NEVER`, like `dontFlag`.
+- **`python -m flag_tasks --dry-run | --apply`** is unchanged and still not in cron or the pipeline:
+  dry-run it on prod and read the list first. `tests/test_flag_tasks.py` covers the command line.
+- Removed: a second, shadowed `server._grant_amount` (largest year) that was never called.
 
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
 The Giving page's three adjacent flag cells — Docs, Budget, and the ⚠ open-needs count — are one

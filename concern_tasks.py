@@ -113,3 +113,28 @@ def resolveConcern(user, taskId):
                          "resolved_by": user or "", "resolved_at": now})
     webdb.log(TABLE, aid, "resolved", c.get("headline") or "", user)
     return {"ok": True, "resolution_id": rid}
+
+
+DISMISS_DAYS = 30     # "Not a concern" hides it this long unless a date is given (as the card did)
+
+
+def dismissConcern(user, account_id, note="", until=""):
+    """"Not a concern": hide the account's AI concern, with the reason (grant page redesign,
+    cleanup PR, Dec 2026). Before this it was a bare "hide 30 days" on the summary card, with no
+    note, so nobody could see why a concern had gone. Now it is stored like a grant's Don't flag
+    (flag_suppressions, PR 3): a row on the whole account with the note, who and when, kept when
+    lifted. The summary's own dismissal (summaries.set_concern_dismissal) still does the hiding,
+    so Giving, the Tasks lane, the grant and account pages and the card all drop it together.
+    Undo is liftSuppression(id, note), which brings the concern back everywhere.
+
+    A blank note is refused (HTTP 400); an editor only (403). `until` defaults to 30 days."""
+    import datetime as _dt
+
+    import flag_suppressions as fs
+    import summaries
+    aid = str(account_id or "").strip()
+    days = (_dt.date.today() + _dt.timedelta(days=DISMISS_DAYS)).isoformat()
+    row = fs.account_switch_off(user, aid, "CONCERN", note, until or days, what="dismissing the AI concern")
+    summaries.set_concern_dismissal(user, aid, row["suppression"]["until"], row["suppression"]["note"],
+                                    row["suppression"]["suppression_id"])
+    return dict(row, summary=summaries.getSummary(user, "account", aid))

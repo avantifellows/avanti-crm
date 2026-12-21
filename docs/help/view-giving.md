@@ -396,7 +396,9 @@ grant page, each grant shows its own reasons.
 **Closing a concern.** Every live concern is also a task on [Tasks](page:view-tasks), under the
 **Concern** tab, owned by the account's FR POC. Once the team has dealt with it, mark that task
 done (or mark the item **✓ resolved** on the account's summary card): the **Donor:** flag leaves
-this page and the task leaves Tasks, and the AI cannot reopen that item. It comes back only if a
+this page and the task leaves Tasks, and the AI cannot reopen that item. If it is not a real concern,
+use **Not a concern…** on the summary card instead, with a note saying why (see
+[AI summaries](page:ai-summaries)). It comes back only if a
 message dated **after** you closed it raises the problem again, which is what you would want to
 see.
 

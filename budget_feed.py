@@ -47,7 +47,13 @@ import webdb
 # FY_START_YEAR+1. Bump on the annual rollover (same cycle as webdb's FY-scoped syncs).
 FY_START_YEAR = 2026
 
-_FEED_STATUSES = ("Approved", "Signed")
+
+
+def is_feed_status(status, f: dict | None = None) -> bool:
+    """A grant the feed carries: committed (grant_funnel.bucket), so a committed status an admin
+    adds in Settings → Lists is fed like Approved and Signed. Pass `f` (a funnel()) in a loop."""
+    import grant_funnel
+    return grant_funnel.is_committed(status, f)
 
 # The carry-forward INTO the feed's FY (funds available =
 # fyNN_amount + fyNN_carry, both on the grant). For FY_START_YEAR=2026 that is
@@ -120,7 +126,9 @@ def _grant_updated_at() -> dict[str, str]:
 
 
 def grants_feed() -> dict:
-    """The full feed: one row per live AF-India Approved/Signed grant."""
+    """The full feed: one row per live AF-India committed grant (is_feed_status)."""
+    import grant_funnel
+    fz = grant_funnel.funnel()
     # Live accounts only, and never let a later duplicate/archived row displace a
     # live one — a wrong crm_account_id would be persisted budget-side as a
     # never-re-derived join key.
@@ -135,7 +143,7 @@ def grants_feed() -> dict:
     for g in webdb.rows("grants"):
         if (g.get("entity") or "").strip() != "AF India":
             continue
-        if (g.get("status") or "").strip() not in _FEED_STATUSES:
+        if not is_feed_status(g.get("status"), fz):
             continue
         if _archived(g.get("archived")):
             continue

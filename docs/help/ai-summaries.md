@@ -66,7 +66,12 @@ message, note, gift or document supports.
 If you can edit, each card gives you these controls:
 - **✓ resolved** on an open item. It moves to *Recently resolved* as "marked resolved by you",
   and the AI cannot reopen it. **reopen** undoes it.
-- **hide 30 days** on an open item or on the concern, when it is not a real issue right now.
+- **hide 30 days** on an open item, when it is not a real issue right now.
+- **Not a concern…** on the concern, when it is not one. Say why: the note is required, and it is
+  shown to everyone. The concern is hidden for 30 days (or until the date you pick) on this card,
+  on [Giving](page:view-giving), on Tasks and on the account page. The card then shows one grey
+  line with the note, who and when, and **Undo**, which asks why it should show again. The account
+  page's Needs attention lists it with the other flags switched off on purpose.
 - **✎ This is wrong**: write the fact the summary got wrong ("The FY28 renewal was approved on
   20 Nov"). It is kept and given to every later rewrite as always true. It is listed under
   *Corrections given*.

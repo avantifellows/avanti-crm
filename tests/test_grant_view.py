@@ -176,3 +176,23 @@ def test_get_grant_page_is_a_read_a_viewer_may_make(crm_full):
     r = asyncio.run(server.run_rpc("getGrantPage", ["GR-EXF"], USER))
     body = r if isinstance(r, dict) else json.loads(r.body)
     assert body["result"]["grant"]["grant_id"] == "GR-EXF"
+
+
+def test_an_account_level_overdue_report_shows_on_the_account_page_not_the_grant(crm_full):
+    """Cleanup PR (Dec 2026): a report tied to the account and no grant is overdue. It rides on
+    every committed grant, so it shows once, under Whole account on the account page, and in no
+    grant page's boxes or Needs attention. Giving's grant row still counts it, and so does the
+    page's (undrawn) `counts`, which stays equal to Giving's."""
+    import webdb
+    _seed(webdb)
+    webdb.insert("reporting_timelines", {"reporting_id": "RT-ACCT", "grant_id": "", "account_id": "ACC-EXAMPLE",
+                                         "report_type": "Board update", "report_format": "", "deadline": LATE,
+                                         "status": "open"})
+    page = grant_view.getGrantPage(USER, "GR-OTHER")
+    every = [r for rs in page["flags"].values() for r in rs]
+    assert "REP-OVERDUE-ACCT" not in {r["code"] for r in every}
+    assert "REP-OVERDUE-ACCT" not in {r["code"] for r in page["attention"]}
+    assert page["counts"] == flag_engine.counts([_giving_row("GR-OTHER")])
+    assert page["counts"]["overdue"] == 1
+    acct = grant_view.getAccountIssues(USER, "ACC-EXAMPLE")
+    assert [i["code"] for i in acct["account"]["issues"]].count("REP-OVERDUE-ACCT") == 1

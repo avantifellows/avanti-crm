@@ -373,3 +373,18 @@ def test_a_sync_failure_is_shown_on_the_page_not_swallowed(crm_full, monkeypatch
     p = grant_view.getGrantPage(USER, "GR-EXF")
     assert "change log unreadable" in p["tasks"]["sync"]["error"]
     assert any("flag task sync failed" in r.message and r.exc_info for r in caplog.records), "logged with its stack"
+
+
+def test_the_command_line_dry_run_lists_and_writes_nothing(crm_full, capsys):
+    """`python -m flag_tasks --dry-run` is the read before a nightly sync is switched on (a bulk
+    auto-writer runs as a dry run on prod first). It prints what --apply would do and changes no
+    task; a missing or unknown flag is a usage error, not a silent run."""
+    import webdb
+    _seed(webdb)
+    tid = ft.addFlagTask(USER, "GR-EXF", "DOC-MOU", "mou_link")["task_id"]
+    _set_mou("https://drive.example.org/mou")
+    assert ft.main(["--dry-run"]) == 0
+    out = capsys.readouterr()
+    assert f"GR-EXF\t{tid}\tDOC-MOU\tclose" in out.out and "would change" in out.err
+    assert _task(webdb, tid)["status"] != "Done"
+    assert ft.main([]) == 2 and ft.main(["--now"]) == 2

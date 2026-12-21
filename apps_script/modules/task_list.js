@@ -1,6 +1,8 @@
 // Tasks handled from the page (grant page redesign, PR 5, Dec 2026). The fundraising team asked to
 // mark tasks done, edit them and close them from the grant page, without going to the Tasks page.
-// The account page (PR 8) uses the same list.
+// The account page uses the same list for the account's own tasks, the ones tied to no grant
+// (cleanup PR, Dec 2026): getTodos rows, so besides 'tasks' and 'reporting' it ticks the
+// reconcile's account tasks, follow-ups and the AI concern, each through its own RPC (TL_DONE).
 //
 // taskList(o) returns the list's HTML. o:
 //   key        a page-unique id for this list (handlers and the Undo bar find it by key)
@@ -59,13 +61,21 @@ function _tlDueCell(key,i,r){
   return '<input type="date" aria-label="Due" value="'+aesc(d)+'" class="text-sm border border-zinc-200 rounded px-1 py-0.5 '+
     (late?'text-rose-700':'')+'" onchange="_tlDue('+aesc(JSON.stringify(key))+','+i+',this)">';}
 
-function _tlTickable(r){return r.store==='tasks'||r.store==='reporting';}
+// How a tick closes each kind of row: [rpc, args, undo args or null]. A store not listed (an ask,
+// a tagging question, a meeting) is not ticked here: its row opens with o.go.
+var TL_DONE={
+  tasks:function(r,prev){return ['setTaskStatus',[r.task_id,'Done'],[r.task_id,prev]];},
+  account_tasks:function(r,prev){return ['setAccountTaskStatus',[r.task_id,'done'],[r.task_id,prev]];},
+  followup:function(r){return ['resolveQuestion',[r.task_id,''],null];},
+  concern:function(r){return ['resolveConcern',[r.task_id],null];}};
+function _tlTickable(r){return r.store==='reporting'||!!TL_DONE[r.store];}
 
 function _tlActs(key,i,r){
   var k=aesc(JSON.stringify(key)),b='class="text-xs px-2 py-0.5 border border-zinc-300 rounded-md bg-white text-zinc-700 hover:bg-zinc-50"';
   if(!_tlTickable(r))return _tl(key).go?'<a class="text-xs text-teal-700 hover:underline cursor-pointer whitespace-nowrap" onclick="_tlGo('+k+','+i+')">Go ↓</a>':'';
   if(!_canEdit())return '';
   if(r.store==='reporting')return '<button type="button" '+b+' onclick="_tlEdit('+k+','+i+')">Open report</button>';
+  if(r.store!=='tasks')return _tl(key).go?'<a class="text-xs text-teal-700 hover:underline cursor-pointer whitespace-nowrap" onclick="_tlGo('+k+','+i+')">Open</a>':'';
   return '<span class="inline-flex gap-1 whitespace-nowrap"><button type="button" '+b+' onclick="_tlEdit('+k+','+i+')">Edit</button>'+
     '<button type="button" '+b+' onclick="_tlClose('+k+','+i+')">Close…</button></span>';}
 
@@ -129,14 +139,15 @@ function _tlStillFires(key,i,f){
   var off=ov.querySelector('[data-off]');if(off)off.onclick=function(){ov.remove();o.dontFlag(r.flag_code,r.flag_item||'');};
   return ov;}
 
-// Done, with a 5-second Undo that puts the old status back.
+// Done, with a 5-second Undo that puts the old status back (where the store can take it back).
 function _tlDone(key,i){
-  var o=_tl(key),r=o.items[i],prev=r.status||'Open';
-  run('setTaskStatus',[r.task_id,'Done'],function(res){
+  var o=_tl(key),r=o.items[i],prev=r.status||(r.store==='tasks'?'Open':'open'),c=TL_DONE[r.store](r,prev);
+  run(c[0],c[1],function(res){
     if(res&&res.error){_toast(res.error,true);return;}
-    r.status='Done';_tlHide(key,i,true);_tlUndoBar(key,i,prev);});}
+    r.status='Done';_tlHide(key,i,true);
+    if(c[2])_tlUndoBar(key,i,prev,c[0],c[2]);else _toast('Done',false,true);});}
 
-function _tlUndoBar(key,i,prev){
+function _tlUndoBar(key,i,prev,rpc,undoArgs){
   var o=_tl(key),r=o.items[i],root=_tlRoot(key);if(!root)return;
   var box=root.querySelector('[data-tl-undo]'),bar=document.createElement('div');
   bar.className='flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-zinc-900 text-white text-sm';
@@ -145,7 +156,7 @@ function _tlUndoBar(key,i,prev){
   var gone=false,t=setTimeout(function(){gone=true;bar.remove();},TL_UNDO_MS);
   bar.querySelector('button').onclick=function(){
     if(gone)return;clearTimeout(t);gone=true;bar.remove();
-    run('setTaskStatus',[r.task_id,prev],function(res){
+    run(rpc||'setTaskStatus',undoArgs||[r.task_id,prev],function(res){
       if(res&&res.error){_toast(res.error,true);return;}
       r.status=prev;_tlHide(key,i,false);});};
   box.appendChild(bar);

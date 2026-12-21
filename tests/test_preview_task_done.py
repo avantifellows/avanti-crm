@@ -3,9 +3,9 @@
 The optimistic in-place removal only ever touched the DOM row. Everything the page can
 re-render FROM still held the task:
 
-  * the account page's Tasks tab redraws from the cached `getDonorFull` payload, so a task
-    ticked off came back as soon as you switched tabs ("the UI removes them but they come
-    back when I toggle back");
+  * the account page redraws from the cached `getDonorFull` payload, so a task ticked off came
+    back on the next redraw ("the UI removes them but they come back when I toggle back"). It
+    ticks through task_list.js now, which marks the cached row itself;
   * the card's "TASKS · 8 open" header was a rendered string — it kept saying 8 over an
     emptied list;
   * a list view re-renders from `window._lv_<key>` on the next keystroke or tab click, and
@@ -102,13 +102,14 @@ def test_done_marks_the_cached_payload_and_the_engine_skips_gone_rows():
     i = html.find("function _taskDone(")
     assert i > 0
     body = html[i:i + 2200]
-    assert "r.status='done'" in body, "a done task must be marked in the cached donor payload"
-    assert "_drawDonor()" in body, "the account page's tab count + Next-action tile must redraw"
     assert "_lvDrop(row,mine)" in body and "_tcSync(card)" in body
     assert "if(r._lvGone)return false;" in html, "the list engine must skip rows removed in place"
     # the card reads the same open-flag, or a done task returns on the next redraw
     j = html.find("function _tasksCard(")
     assert j > 0 and "filter(_taskIsOpen)" in html[j:j + 900]
+    # The account page ticks through task_list.js (cleanup PR, Dec 2026). Its rows ARE the cached
+    # getDonorFull todos, and a tick marks the row itself done, so a redraw keeps it closed.
     acct = (PREVIEW.parent / "modules" / "account_page.js").read_text()
-    assert "_tasksCard(p.todos,a.account_name,true,'dTasks')" in acct, \
-        "the account page's card must be identifiable to _taskDone"
+    tl = (PREVIEW.parent / "modules" / "task_list.js").read_text()
+    assert "taskList({key:'dTasks',items:acctT.items" in acct and "_aAccountTasks(todos," in acct
+    assert "r.status='Done';_tlHide(key,i,true);" in tl

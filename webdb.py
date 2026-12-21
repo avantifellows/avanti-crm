@@ -3478,6 +3478,8 @@ def export_canonical_to_parquet(push: bool = False) -> dict:
     resolve = _name_resolver(acc)
 
     # --- grant rollups per account_id ---
+    import grant_funnel                    # late: grant_funnel imports list_admin, which imports webdb
+    _fz = grant_funnel.funnel()
     roll: dict[str, dict] = {}
     for _, g in grn.iterrows():
         aid = resolve(g.get("account"))
@@ -3494,10 +3496,10 @@ def export_canonical_to_parquet(push: bool = False) -> dict:
             r["ccs"].add(cc)
         if str(g.get("status") or "").strip().lower() == "approved":
             r["committed"] = True
-        # Approved OR Signed — the app's committed vocabulary (compliance.COMMITTED). Separate
-        # from `committed_status` above, which predates Signed and counts Approved only; the
-        # pipeline's concerns step needs the real set (MSDF is Signed-only).
-        if str(g.get("status") or "").strip() in ("Approved", "Signed"):
+        # Committed as grant_funnel.bucket() says (Approved, Signed, or an admin-added committed
+        # status). Separate from `committed_status` above, which predates Signed and counts
+        # Approved only; the pipeline's concerns step needs the real set.
+        if grant_funnel.is_committed(g.get("status"), _fz):
             r["n_committed"] += 1
 
     def _s(v):

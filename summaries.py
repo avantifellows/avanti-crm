@@ -753,9 +753,12 @@ def apply_overrides(body: dict, ov: dict, today: str) -> dict:
             keep.append(it)
     body["open_items"], body["open_more"], body["dismissed"] = keep[:MAX_OPEN], keep[MAX_OPEN:], hidden
     body["concern"] = _concern(keep)                 # an item resolved here takes its concern with it
-    cd = (ov.get("concern") or {}).get("dismissed_until")
+    oc = ov.get("concern") or {}
+    cd = oc.get("dismissed_until")
     if body.get("concern", {}).get("level") not in (None, "none") and _d(cd) >= today:
         body["concern"]["dismissed_until"] = cd
+        # who dismissed it and why (concern_tasks.dismissConcern), for the card's grey line
+        body["concern"]["dismissed"] = {k: oc.get(k) or "" for k in ("by", "at", "note", "id")}
     return body
 
 
@@ -1202,21 +1205,24 @@ def context_lines(aid: str) -> list[str]:
     return L
 
 
-OVERRIDE_ACTIONS = ("resolve", "dismiss", "reopen", "correct", "dismiss_concern")
+OVERRIDE_ACTIONS = ("resolve", "dismiss", "reopen", "correct")
 
 
 def setSummaryOverride(user, kind: str, entity_id: str, action: str, item_id: str = "",
                        until: str = "", text: str = "") -> dict:
     """A person's word on a summary, which every later run keeps:
       - resolve / dismiss (until a date) / reopen an account's open item,
-      - dismiss_concern until a date,
       - correct: "this is wrong" text, fed to every later run as always true.
-    Marks the record dirty, so the 10-minute refresh rewrites it with the correction."""
+    Marks the record dirty, so the 10-minute refresh rewrites it with the correction.
+    Dismissing the AI concern is concern_tasks.dismissConcern: it needs a note (cleanup PR, Dec 2026)."""
+    if action == "dismiss_concern":
+        from apierrors import UserError
+        raise UserError("Dismissing the AI concern needs a note: use Not a concern… on the account.")
     if kind not in KINDS or action not in OVERRIDE_ACTIONS:
         raise ValueError(f"kind in {KINDS}, action in {OVERRIDE_ACTIONS}")
     if action in ("resolve", "dismiss", "reopen") and (kind != "account" or not item_id):
         raise ValueError("resolve / dismiss / reopen take an account open item id")
-    if action in ("dismiss", "dismiss_concern") and not _d(until):
+    if action == "dismiss" and not _d(until):
         raise ValueError("dismiss needs an until date (YYYY-MM-DD)")
     if action == "correct" and not str(text or "").strip():
         raise ValueError("a correction needs its text")
@@ -1228,18 +1234,34 @@ def setSummaryOverride(user, kind: str, entity_id: str, action: str, item_id: st
         ov.setdefault("items", {})[item_id] = {"status": "dismissed", "until": _d(until), "by": user, "at": now}
     elif action == "reopen":
         ov.get("items", {}).pop(item_id, None)
-    elif action == "dismiss_concern":
-        ov["concern"] = {"dismissed_until": _d(until), "by": user, "at": now}
     else:
         ov.setdefault("corrections", []).append({"text": _clip(text, 600), "by": user, "at": now})
-    with webdb._conn() as c:
-        c.execute("INSERT INTO summaries (kind, entity_id, human_overrides, dirty_at, attempts) VALUES (?,?,?,?,0) "
-                  "ON CONFLICT(kind, entity_id) DO UPDATE SET human_overrides=excluded.human_overrides, "
-                  "dirty_at=excluded.dirty_at", (kind, entity_id, json.dumps(ov), now))
+    _save_overrides(kind, entity_id, ov, now)
     webdb.log_change("summaries", f"{kind}:{entity_id}", f"summary-{action}", user,
                      [{"field": item_id or action, "old": "", "new": (_clip(text, 200) if action == "correct"
                                                                     else _d(until) or action)}])
     return getSummary(user, kind, entity_id)
+
+
+def _save_overrides(kind: str, entity_id: str, ov: dict, now: str) -> None:
+    with webdb._conn() as c:
+        c.execute("INSERT INTO summaries (kind, entity_id, human_overrides, dirty_at, attempts) VALUES (?,?,?,?,0) "
+                  "ON CONFLICT(kind, entity_id) DO UPDATE SET human_overrides=excluded.human_overrides, "
+                  "dirty_at=excluded.dirty_at", (kind, entity_id, json.dumps(ov), now))
+
+
+def set_concern_dismissal(user, account_id: str, until: str = "", note: str = "", sid: str = "") -> None:
+    """Hide (until a date) or, with no `until`, bring back the account's AI concern. Called only
+    by concern_tasks.dismissConcern and flag_suppressions.liftSuppression, which keep the note,
+    who and when in flag_suppressions (`sid` is that row); the card shows the note from here."""
+    now = webdb.now_ts()
+    r = _row("account", account_id)
+    ov = json.loads(r.get("human_overrides") or "{}")
+    if until:
+        ov["concern"] = {"dismissed_until": _d(until), "by": user, "at": now, "note": _clip(note, 600), "id": sid}
+    else:
+        ov.pop("concern", None)
+    _save_overrides("account", account_id, ov, now)
 
 
 def generateSummary(user, kind: str, entity_id: str) -> dict:

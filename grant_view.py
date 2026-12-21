@@ -20,7 +20,10 @@ meetings, comms, pickers), plus:
                   title        what the rule means, in a line
                 and switched_off (PR 3) with `by_name` added, when a switch-off covers it.
   attention     the open results, most severe first: the "Needs attention" list
-  counts        flag_engine.counts: the same three Issues numbers Giving and the account page show
+  counts        flag_engine.counts: the same three Issues numbers Giving shows on the grant's row.
+                Not drawn on the page. It includes an overdue report tied only to the account,
+                which `flags` and `attention` leave out: that one shows once, on the account page
+                (account_only, cleanup PR, Dec 2026).
   switch_offs   flag_suppressions.history: every switch-off on the grant, lifted ones included
   tasks         {items, done, sync}: this grant's tasks only (FR team, 21 Dec 2026); PR 5 adds
                 the closed ones and runs the flag-task sync on read (grant_tasks)
@@ -79,6 +82,14 @@ PAGE_BOX = {"renewal": "details", "ai_read": "ai", "budget": "budget",
 
 def page_box(r: dict) -> str:
     return PAGE_BOX.get(r.get("box") or "", r.get("box") or "details")
+
+
+def account_only(r: dict) -> bool:
+    """An overdue report tied to the account and no grant (REP-OVERDUE-ACCT). It rides on every
+    committed grant of the account, so it is shown once, on the account page (getAccountIssues'
+    Whole account group), and not on each grant page (cleanup PR, Dec 2026). The AI concern is
+    also account-wide, but where it shows is Akshay's open call, so it stays."""
+    return r.get("family") == "reporting" and flag_engine.is_account_wide(r)
 
 
 def counts_as_flag(r: dict) -> bool:
@@ -196,10 +207,11 @@ def getGrantPage(user, grant_id):
     g = p["grant"]
     snap = flag_suppressions.snapshot()
     results = flags_for(g, dict(flag_engine.context(), suppress=snap))
+    shown = [r for r in results if not account_only(r)]     # the account-level report: account page
     by_box: dict[str, list] = {}
-    for r in results:
+    for r in shown:
         by_box.setdefault(r["page_box"], []).append(r)
-    attention = [r for r in flag_engine.fired_only(results) if r["open"]]
+    attention = [r for r in flag_engine.fired_only(shown) if r["open"]]
     p.update(
         bucket=grant_funnel.bucket(g.get("status")),
         flags=by_box,
@@ -290,6 +302,13 @@ def account_issues(account: dict, grants: list[dict], ctx: dict | None = None) -
                             "by": s.get("by") or "",
                             "by_name": _who(s.get("by"), people), "at": s.get("at") or "",
                             "default_for": s.get("default_for") or ""})
+    for s in (flag_suppressions.account_rows(aid) if aid else ()):     # the AI concern's "Not a concern"
+        people = _names_by_email() if people is None else people
+        r = flag_engine.rule(s.get("flag_code"))
+        off.append({"grant_id": "", "grant_name": "Whole account", "code": r.code, "label": "AI concern",
+                    "page_box": "summary", "kind": s.get("kind"), "source": "account", "id": s.get("suppression_id"),
+                    "note": s.get("note") or "", "by": s.get("set_by") or "", "by_name": _who(s.get("set_by"), people),
+                    "at": s.get("set_at") or "", "until": s.get("until") or "", "default_for": ""})
 
     counts = flag_engine.counts(rows)
     whole = ordered(whole)

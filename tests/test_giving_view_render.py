@@ -94,6 +94,8 @@ DATA = {"pipeline": {"AF India": {
     "counts": {"ACC-Acme": 4}}
 DATA["pipeline"]["AF India"]["individuals"][0]["grant_cur"] = 90      # Pat's money IS grant G8
 DATA["pipeline"]["AF India"]["grants"][7]["account_id"] = "ACC-P1"
+for _g in DATA["pipeline"]["AF India"]["grants"]:          # what compliance.decorate sends
+    _g["issues"] = __import__("flag_engine").issue_items(_g)
 
 
 def _render(tab: str, sel: bool = False, lapsed: bool = False, pre: str = "") -> str:

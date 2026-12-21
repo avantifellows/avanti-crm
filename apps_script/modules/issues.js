@@ -1,34 +1,26 @@
-// Issues and needs, as counts you click to see (18 Dec 2026).
+// Issues, as counts you click to see (18 Dec 2026; the rule moved to the server in the grant page
+// redesign's cleanup PR, Dec 2026).
 //
-// A grant's flags (compliance.py: docs / reporting / budget / concern) are summed into THREE
-// counts everywhere they show: documents missing, reports overdue, and other issues. The same
-// rule (_issueBuckets) feeds the Giving summary line and the Giving sheet's three count columns.
-// The grant page (grant_view.getGrantPage) and the account page (grant_view.getAccountIssues)
-// get the same counts from the server (flag_engine.counts), so the numbers agree wherever you read them.
+// A grant's flags are summed into THREE counts everywhere they show: documents missing, reports
+// overdue, and other issues. The SERVER decides which flag lands in which count and which flags
+// are account-wide (flag_engine.issue_items): each Giving grant row carries `issues`, one item per
+// counted flag with its count (`issue`) and a `key`. The browser only counts distinct keys
+// (_issSum), so Giving's summary line and its three count columns, the grant page
+// (getGrantPage.counts) and the account page (getAccountIssues.counts) all read one rule.
+// Switched-off flags (Don't flag / Not needed) are not in `issues`, so they are not counted.
 //
 // The ▸ drawer on Giving was removed in favour of this: a grant row opens the grant page and a
-// donor row the account page, where the counts and the account's open needs (getTodos) sit at
-// the top, one line each, and a click on a line shows its detail.
+// donor row the account page.
 
-// The three buckets. Info flags ("No reporting dates", "due in 9d" is amber, not info) stay out.
-// Two kinds of flag are ACCOUNT-level and ride on every committed grant of the account: the AI
-// concern (concerns.py) and an overdue report not tied to a grant. Each is counted once per
-// account, not once per grant, or one untied row would read as "×6".
 var _ISS_KEYS=[['docs','Documents missing','document missing'],['overdue','Reports overdue','report overdue'],['other','Other issues','other issue']];
 // "1 report overdue", "3 reports overdue".
 function _issLabel(k,n){return n===1?k[2]:k[1].toLowerCase();}
-function _issueBucket(f){
-  if(f.family==='docs')return 'docs';
-  if(f.family==='reporting'&&/overdue/i.test(f.label||''))return 'overdue';
-  return 'other';}
-function _issueBuckets(grants){
+// {docs, overdue, other} -> [{g, f}] for a set of Giving grant rows: their server-made items, an
+// account-wide one (same key on every grant of the account) once.
+function _issSum(grants){
   var out={docs:[],overdue:[],other:[]},seen={};
-  (grants||[]).forEach(function(g){(g.flags||[]).forEach(function(f){
-    if((f.rank||0)<2)return;                                   // red and amber only
-    var acctWide=f.family==='concern'||(f.family==='reporting'&&/account-level/.test(f.detail||''));
-    var k=acctWide?[g.account_id||g.account||'',f.family,f.label,f.detail].join('|'):'';
-    if(k){if(seen[k])return;seen[k]=1;}
-    out[_issueBucket(f)].push({g:g,f:f});});});
+  (grants||[]).forEach(function(g){(g.issues||[]).forEach(function(f){
+    if(!out[f.issue]||seen[f.key])return;seen[f.key]=1;out[f.issue].push({g:g,f:f});});});
   return out;}
 
 // Three counts as buttons. A zero reads as a faint 0, so the three always line up. Clicking a
@@ -62,33 +54,3 @@ function _issueLines(items,showGrant){
       '</div></div>';}).join('');}
 // The start of the grant's name: what people call it. The code is for the budget app.
 function _issGrantName(g){var n=String(g.grant_name||'').trim();return n||g.grant_code||'grant';}
-
-// ── Open needs: the account's tasks, follow-ups and AI suggestions (getTodos) ──
-// One line each, its own tasks first ("To do", the Tasks page's My focus lane) and the AI
-// suggestions after. Click a line for the evidence, Open and ✓ Done (the Tasks card's own
-// handlers, so a Done updates the same cached list the account page counts from).
-function _needItems(todos){
-  return ((todos&&todos.items)||[]).filter(function(t){return _taskIsOpen(t)&&t.near_term!==false&&t.store!=='concern';});}
-function _needLines(items,gid){
-  window._NF=window._NF||[];
-  var focus=items.filter(function(t){return t.lane==='focus';}),sug=items.filter(function(t){return t.lane!=='focus';});
-  var line=function(t){var i=window._NF.push(t)-1,late=t.overdue;
-    var mine=gid&&t.grant_id===gid?'<span class="text-[10px] uppercase tracking-wide text-teal-700 mr-1">this grant</span>':'';
-    return '<div class="task-row border-t border-zinc-100 first:border-0">'+
-      '<div class="flex items-start gap-2 py-1.5 cursor-pointer" onclick="var d=this.nextSibling;d.hidden=!d.hidden">'+
-        '<div class="flex-1 min-w-0 text-zinc-800">'+mine+esc(t.text||'')+'</div>'+
-        (t.deadline?'<span class="text-xs whitespace-nowrap '+(late?'text-rose-700 font-medium':'text-zinc-500')+'">'+(late?'overdue · ':'due ')+esc(String(t.deadline).slice(0,10))+'</span>':'')+
-      '</div><div hidden class="pb-2 pl-1 text-xs text-zinc-600">'+
-        (t.evidence?'<div class="mb-1 whitespace-pre-wrap">'+esc(String(t.evidence).slice(0,600))+'</div>':'')+
-        '<div class="flex items-center gap-3 text-zinc-500">'+esc(_who(t.owner)||'Unassigned')+(t.source?' · '+esc(t.source):'')+
-          '<a class="text-teal-700 hover:underline cursor-pointer" onclick="_taskOpen(window._NF['+i+'])">Open</a>'+
-          (_canEdit()?'<a class="text-teal-700 hover:underline cursor-pointer" onclick="_taskDone('+aesc(JSON.stringify(t.store||'account_tasks'))+','+aesc(JSON.stringify(t.task_id||''))+',event)">✓ Done</a>':'')+
-        '</div></div></div>';};
-  var h='';
-  if(focus.length)h+='<div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 mt-1">To do · '+focus.length+'</div>'+focus.map(line).join('');
-  if(sug.length)h+='<div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 mt-3">Suggested from email and Discord (AI) · '+sug.length+'</div>'+sug.map(line).join('');
-  return h||'<div class="text-zinc-400">Nothing open.</div>';}
-
-
-// The grant page has its own list since PR 4 of the redesign (Dec 2026): Needs attention, in
-// modules/flag_ui.js, from getGrantPage.

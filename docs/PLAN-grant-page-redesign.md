@@ -108,15 +108,17 @@ One PR each, merged to `main`, then staging, then prod (Akshay runs prod). Each 
 
 ## 6. What gets removed
 
-- The section chip strip and the localStorage collapse state.
-- The Budget by year box (amounts by year move to "Edit amounts by year…" in Committed and received).
-- The standalone disbursement box.
-- The hand-kept `("Approved", "Signed")` gates in `compliance.py` and `grant_renewals.py`.
-- The browser-side issue bucketing in `issues.js`.
-- Raw-digit money in inline fields.
-- The three-colour `statusPill`.
+All done by 21 Dec 2026.
 
-Net, `server.py` and `Preview.html` get shorter. Each PR's description reports the line counts before and after.
+- ~~The section chip strip and the localStorage collapse state.~~ Done in PR 4 (grant page) and PR 8 (account page).
+- ~~The Budget by year box (amounts by year move to "Edit amounts by year…" in Committed and received).~~ Done in PR 6.
+- ~~The standalone disbursement box.~~ Done in PR 6.
+- ~~The hand-kept `("Approved", "Signed")` gates in `compliance.py` and `grant_renewals.py`.~~ Done in the cleanup PR: every "is it committed?" check now asks `grant_funnel.is_committed()`, including the ones in `budget_feed`, `budget_api`, `doc_sweep`, `mou_link_backfill`, `priorities`, `webdb` and `server.py` (see `docs/MODULES.md`, "the cleanup PR", for what was left and why).
+- ~~The browser-side issue bucketing in `issues.js`.~~ Done in the cleanup PR: the server tags each flag (`flag_engine.issue_items`) and `issues.js` only adds them up.
+- ~~Raw-digit money in inline fields.~~ Done in PR 1 (`fmt.js`).
+- ~~The three-colour `statusPill`.~~ Done in PR 1 (`status_ui.js`).
+
+Net, `server.py` and `Preview.html` get shorter. Each PR's description reports the line counts before and after. The cleanup PR: `server.py` 10,493 → 10,478, `Preview.html` 7,238 → 7,229.
 
 ## 7. Tests
 

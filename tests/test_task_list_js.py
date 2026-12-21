@@ -180,3 +180,26 @@ process.stdout.write(JSON.stringify({h:h,calls:CALLS}));""")
     assert got["h"].count("Go ↓") == 2 and "meeting" in got["h"] and "submission deadline" in got["h"]
     assert "+ Task on this account" in got["h"], "the account page (PR 8) names its own add link"
     assert ["go", ["meeting"]] in got["calls"]
+
+
+@needs_node
+def test_the_account_pages_own_stores_tick_through_their_own_rpcs():
+    """Cleanup PR (Dec 2026): the account page lists getTodos rows, so a reconcile account task
+    ticks through setAccountTaskStatus (its Undo puts the old status back), a follow-up through
+    resolveQuestion and the concern through resolveConcern (neither can be undone). An ask has no
+    tick: its row opens (o.go)."""
+    got = _run(r"""
+var items=[{store:'account_tasks',task_id:'AT-1',text:'Call Test Donor',status:'open'},
+  {store:'followup',task_id:'Q-1',text:'Reply to Acme Trust',status:'open'},
+  {store:'concern',task_id:'CN-1',text:'Donor: update asked',status:'open'},
+  {store:'target_gift',task_id:'TG-1',text:'Annual ask',status:'open'}];
+var GONE=[];var html=taskList({key:'aT',items:items,go:function(r){GONE.push(r.task_id);}});
+_tlTick('aT',0,null);TIMERS.length=0;
+var undo=ROOT.q['[data-tl-undo]'].kids[0];undo.querySelector('button').onclick();
+_tlTick('aT',1,null);_tlTick('aT',2,null);_tlGo('aT',3);
+process.stdout.write(JSON.stringify({calls:CALLS,ticks:(html.match(/Mark done/g)||[]).length,gone:GONE,
+  undos:ROOT.q['[data-tl-undo]'].kids.length,toasts:TOASTS}));""")
+    assert got["calls"] == [["setAccountTaskStatus", ["AT-1", "done"]], ["setAccountTaskStatus", ["AT-1", "open"]],
+                            ["resolveQuestion", ["Q-1", ""]], ["resolveConcern", ["CN-1"]]]
+    assert got["ticks"] == 3 and got["gone"] == ["TG-1"]
+    assert got["undos"] == 1 and got["toasts"].count(["Done", False]) == 2

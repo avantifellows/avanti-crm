@@ -1387,7 +1387,7 @@ def exportGivingView(user, entity="AF India", back=0, grant_ids=None, tab=""):
             g, phase, _funds_available(g, _CC_FY_YEAR), _xbc, _xbcm)
         _compliance.decorate(row, g, _xhc)
         row["flags"] = "; ".join(f"{f['severity']}: {f['label']}" for f in row["flags"])
-        row.pop("budget_flags", None)
+        row.pop("budget_flags", None), row.pop("issues", None)
         rows.append(row)
     # Rank by funds available too, for the same reason: sorting on the budgeted half buried
     # one grant's Rs 1.79 cr at row 159 of 211, which is how "it never got exported" looks.
@@ -2931,18 +2931,6 @@ _KB_READ_CAP = 20   # API reads (export/convert/PDF) per refresh; rest pulled ne
 # ---------------------------------------------------------------------------
 
 # Per-grant checklist. Each entry: (key, label, predicate(grant, has_budget_lines)).
-def _grant_amount(g):
-    """Largest fyNN amount on the grant (the committed figure), 0 if none/blank."""
-    best = 0.0
-    for k, v in g.items():
-        if k.startswith("fy") and k.endswith("_amount"):
-            try:
-                best = max(best, float(v or 0))
-            except (TypeError, ValueError):
-                pass
-    return best
-
-
 def _budget_codes():
     """Set of grant codes the BUDGET APP holds line items for — the same source the
     committed-budget gate reads (grant_guards.budget_codes), so the KB checklist's advisory
@@ -3030,9 +3018,6 @@ def _asks(accId):
     return out
 
 
-_GATED_STATUSES = ("Approved", "Signed")  # only committed grants gate the KB
-
-
 def _recompute_kb_status(accId):
     """When the KB is unlocked. The checklist only vouches for *committed* (Approved/
     Signed) grants, so an account is kb_ready unless it has committed grants that aren't
@@ -3046,7 +3031,7 @@ def _recompute_kb_status(accId):
     if not accId:
         return False
     acc = webdb.one("accounts", "account_id", accId) or {}
-    committed = [g for g in _grants_for_account(accId) if (g.get("status") or "") in _GATED_STATUSES]
+    committed = [g for g in _grants_for_account(accId) if grant_funnel.is_committed(g.get("status"))]
     ready = (acc.get("type") or "") == "Individual" \
         or all((g.get("review_status") or "") == "ready" for g in committed)
     webdb.update_fields("accounts", "account_id", accId, {"kb_status": "kb_ready" if ready else "kb_incomplete"})
@@ -3108,7 +3093,7 @@ def proposeGrantDocs(user, accId, summarize=True):
     missing checks. Reuses the live Drive/Gemini plumbing (_drive_source_files,
     _classify_source, _read_source_extract). NO writes — review, then commit via
     writeGrantFields."""
-    grants = [g for g in _grants_for_account(accId) if (g.get("status") or "") in _GATED_STATUSES]
+    grants = [g for g in _grants_for_account(accId) if grant_funnel.is_committed(g.get("status"))]
     if not grants:
         return {"account_id": accId, "proposals": [], "note": "no committed grants"}
     svc, files = _drive_source_files(accId)
@@ -3224,8 +3209,7 @@ def flagKbGaps(user, apply=False):
     existing = {(t.get("title") or "") for t in webdb.rows("tasks", "1=1", ())}
     plan = []
     for a in accts:
-        grants = [g for g in _grants_for_account(a.get("account_id"))
-                  if (g.get("status") or "") in _GATED_STATUSES]
+        grants = [g for g in _grants_for_account(a.get("account_id")) if grant_funnel.is_committed(g.get("status"))]
         for g in grants:
             miss = _grant_completeness(g)["missing"]
             if not miss:
@@ -3963,7 +3947,7 @@ def getTodos(user, accId=""):
             "tasks", task_id=t.get("task_id"), account_name=t.get("account", ""),
             owner=task_owner.resolve(t.get("assignee"), name2poc.get(t.get("account"), "")),
             text=t.get("title", ""), deadline=t.get("deadline", ""),
-            evidence=t.get("notes", ""), source="manual", status=t.get("status", "")))
+            evidence=t.get("notes", ""), source="manual", status=t.get("status", ""), grant=t.get("grant", "")))
     # Tracked follow-ups (from the daily summary) surfaced as web tasks.
     import open_questions
     try:
@@ -4511,8 +4495,8 @@ def getDonorFull(user, accId):
     p = getDonorProfile(user, accId)
     # Same two budget-app warnings the Giving list carries, on the account's own grant rows.
     _bc, _bcm = grant_budget_flags.context(_CC_FY)
-    p["grants"] = [dict(g, budget_flags=grant_budget_flags.flags(
-        g, _grant_phase(g.get("status")), _funds_available(g, _CC_FY_YEAR), _bc, _bcm))
+    p["grants"] = [dict(g, budget_flags=grant_budget_flags.flags(   # money: Received and Pending (grant_money)
+        g, _grant_phase(g.get("status")), _funds_available(g, _CC_FY_YEAR), _bc, _bcm), money=grant_money.summary(g))
         for g in p.get("grants", [])]
     p["todos"] = getTodos(user, accId)
     p["activity"] = getActivity(user, accId)
@@ -5511,7 +5495,8 @@ def getDuplicateContacts(user):
 
 
 def _grant_amount(g) -> float:
-    """A grant's total committed amount across the FY columns."""
+    """A grant's total committed amount across the FY columns (the only definition: a shadowed
+    "largest year" copy near the KB checklist was never called, removed Dec 2026)."""
     tot = 0.0
     for k in ("fy26_amount", "fy27_amount", "fy28_amount", "fy29_amount",
               "fy30_amount", "fy31_amount", "fy32_amount"):
@@ -8264,12 +8249,12 @@ def getCostCentreFunding(user):
 
 def _account_cost_centres(account_name):
     """Distinct cost centres this account's live grants fund (matched to the
-    budget table). confirmed = the funding grant is Approved or Signed."""
+    budget table). confirmed = the funding grant is committed (grant_funnel.bucket)."""
     if not account_name:
         return []
     budgets = _cost_centre_budgets()
     bnorm = {_cc_norm(b["cost_centre"]): b["cost_centre"] for b in budgets if _cc_norm(b["cost_centre"])}
-    out = {}
+    out, fz = {}, grant_funnel.funnel()
     for g in _rows("grants"):
         if str(g.get("archived") or "").strip() or (g.get("account") or "") != account_name:
             continue
@@ -8278,7 +8263,7 @@ def _account_cost_centres(account_name):
             continue
         gstr = _cc_norm(raw)
         seg = {_cc_norm(t) for t in raw.split(",")}
-        confirmed = str(g.get("status", "")).strip().lower() in ("approved", "signed")
+        confirmed = grant_funnel.is_committed(g.get("status"), fz)
         for nb, disp in bnorm.items():
             if (len(nb) >= 6 and nb in gstr) or nb in seg:
                 e = out.setdefault(disp, {"name": disp, "confirmed": False})
@@ -9388,7 +9373,7 @@ RPC = {f.__name__: f for f in [
     getActivity, getTodos, getDonorProfile, getDonorFull, getContactProfile, getContactFull, getGrantFull, grant_view.getGrantPage, grant_view.getAccountIssues,
     getResearch, getDuplicateAccounts, getDuplicateContacts, getDuplicateGrants, listGrants, listBudgetLines, getInstitutions, getInstitutionFull, getFormConfig, saveRecord, assignContact, unassignContact, setArchived, mergeAccount, mergeContact, mergeInstitution, mergeGrant, setAccountInstitution, setContactInstitution, ignoreDuplicate, createTask, setTaskStatus,
     addReporting, addReportingSeries, updateReporting, updateReportingSeries, setReportingStatus, deleteReporting, deleteReportingSeries, reporting_inputs.setReportingInputs, account_domains.undoLearntDomains, contact_rescreen.rescreenRejectedContacts,
-    setAccountTaskStatus, setAccountTaskOwner, concern_tasks.resolveConcern, getGrantMeetings, saveMeeting, setMeetingStatus, setMeetingDismissed, sendCalendarInvite, getTeam, saveTeamMember, suggestDiscordLinks, linkDiscordId,
+    setAccountTaskStatus, setAccountTaskOwner, concern_tasks.resolveConcern, concern_tasks.dismissConcern, getGrantMeetings, saveMeeting, setMeetingStatus, setMeetingDismissed, sendCalendarInvite, getTeam, saveTeamMember, suggestDiscordLinks, linkDiscordId,
     addNote, addInstruction, getChangelog, getUsage, listEvents, getEventFull,
     getDonations, getContactDonations, mapDonation, setTxnStatus, cleanWorkplaceMatches,
     getReconciliation, getBankRecon, importBenevityCSV, importFidelityCSV,
@@ -10380,7 +10365,7 @@ def _kb_autofill(apply=False, only=None):
     accts = webdb.rows("accounts", "1=1", ())
     name2id = {a.get("account_name"): a.get("account_id") for a in accts}
     grants = [g for g in webdb.rows("grants", "1=1", ()) if not str(g.get("archived") or "").strip()]
-    live = [g for g in grants if (g.get("status") or "") in _GATED_STATUSES]
+    live = [g for g in grants if grant_funnel.is_committed(g.get("status"))]
     if only:
         live = [g for g in live if name2id.get(g.get("account")) == only]
     fills = []

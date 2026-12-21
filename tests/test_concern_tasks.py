@@ -86,3 +86,44 @@ def test_bulk_done_routes_a_concern_to_its_own_close(crm_full, monkeypatch):
     server.bulkTaskAction(crm_full.user, "done", [{"store": "concern", "id": "CONCERN-ACC-ACMECAP"}])
     webdb.rows_cache_clear()
     assert called == [] and _concern_tasks(crm_full.user) == []
+
+
+def test_not_a_concern_needs_a_note_keeps_it_and_undo_brings_it_back(crm_full):
+    """Dismissing the AI concern (grant page redesign cleanup, Dec 2026): a note is required, it is
+    stored like a Don't flag (flag_suppressions, whole account), it hides the concern everywhere,
+    and lifting it brings the concern back. The old note-less dismiss_concern is refused."""
+    import pytest
+
+    import flag_suppressions
+    import grant_view
+    from apierrors import UserError
+    user, aid = crm_full.user, "ACC-EXAMPLE"
+    _set_concerns((aid, "amber", YESTERDAY))
+    assert _concern_tasks(user, aid)
+
+    with pytest.raises(UserError):
+        server.RPC["dismissConcern"](user, aid, "   ")
+    with pytest.raises(UserError):
+        server.RPC["setSummaryOverride"](user, "account", aid, "dismiss_concern", "", "2099-01-01", "")
+    assert _concern_tasks(user, aid) and not flag_suppressions.account_rows(aid)
+
+    r = server.RPC["dismissConcern"](user, aid, "Spoke to them; the documents went on Monday")
+    webdb.rows_cache_clear()
+    s = r["suppression"]
+    assert s["grant_id"] == "" and s["account_id"] == aid and s["flag_code"] == "CONCERN"
+    assert s["until"] == (date.today() + timedelta(days=concern_tasks.DISMISS_DAYS)).isoformat()
+    assert _concern_tasks(user, aid) == []
+    assert aid not in compliance.health_context()["concern"]
+    card = summaries.getSummary(user, "account", aid)["body"]["concern"]
+    assert card["dismissed_until"] == s["until"]
+    assert card["dismissed"]["note"].startswith("Spoke to them") and card["dismissed"]["id"] == s["suppression_id"]
+    off = [o for o in grant_view.getAccountIssues(user, aid)["switched_off"] if o["source"] == "account"]
+    assert len(off) == 1 and off[0]["code"] == "CONCERN" and off[0]["id"] == s["suppression_id"]
+
+    flag_suppressions.liftSuppression(user, s["suppression_id"], "They wrote again")
+    webdb.rows_cache_clear()
+    assert _concern_tasks(user, aid)
+    assert not flag_suppressions.account_rows(aid)
+    assert "dismissed_until" not in summaries.getSummary(user, "account", aid)["body"].get("concern", {})
+    lifted = webdb.one("flag_suppressions", "suppression_id", s["suppression_id"])
+    assert lifted["lifted_by"] == user and lifted["lift_note"] == "They wrote again"

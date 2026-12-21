@@ -212,9 +212,9 @@ function _shUtilTip(g){if(!g||g.utilised_pct===''||g.utilised_pct==null)return '
     (g.utilised_source==='budget_app'?'actuals through '+mon+', Budget app':'as of '+(g.utilised_through||'—')+', entered by hand')+')';}
 function _shMoney(v,cur,cls,tip){return v?'<span class="'+(cls||'')+'"'+(tip?' title="'+esc(tip)+'"':'')+'>'+esc(money(v,cur))+'</span>':'<span class="text-zinc-300">—</span>';}
 
-// The three issue counts of a set of grants (issues.js owns the rule).
+// The three issue counts of a set of grants: the server tags each flag (flag_engine.issue_items), issues.js sums.
 function _shIss(grants,key){
-  var b=_issueBuckets(grants),k=_ISS_KEYS.filter(function(x){return x[0]===key;})[0],it=b[key],n=it.length;
+  var b=_issSum(grants),k=_ISS_KEYS.filter(function(x){return x[0]===key;})[0],it=b[key],n=it.length;
   if(!n)return '';
   var tip=it.map(function(e){return (e.f.family==='concern'?'Donor: ':'')+e.f.label+(grants.length>1?' ('+_issGrantName(e.g)+')':'');}).join('\n');
   return '<span title="'+esc(tip)+'" class="'+(key==='other'?'text-zinc-700':'text-amber-700 font-medium')+'">'+n+'</span>';}

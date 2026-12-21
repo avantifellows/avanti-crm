@@ -30,10 +30,9 @@ from flag_rules_delivery import REPORT_SOON_DAYS
 from flag_rules_delivery import cadence as _cadence
 from flag_rules_docs import GIVING_DOCS  # noqa: F401  (re-exported: the two docs Giving flags)
 
-# The Compliance tracker's tracked statuses start from this pair (TRACKED_STATUSES below). It is
-# NOT the flag gate: flags() and health() ask grant_funnel.bucket(), so a committed status an
-# admin adds in Settings → Lists gets flags like Approved and Signed do.
-COMMITTED = ("Approved", "Signed")
+# "Is it committed?" is always grant_funnel.bucket(): flags(), health() and the tracker's
+# tracked() ask it, so a committed status an admin adds in Settings → Lists counts like Approved
+# and Signed do. (A hand-kept ("Approved", "Signed") pair stood here until Dec 2026.)
 
 # label -> grant column, in the order the CFO reads them.
 DOC_FIELDS = [
@@ -289,11 +288,14 @@ def why(flags_: list[dict], health_: str, budget_flags: list | None = None) -> s
 
 
 def decorate(row: dict, g: dict, ctx: dict) -> None:
-    """Attach `flags` + `health` to a Giving row that already carries `budget_flags`.
+    """Attach `flags`, `issues` + `health` to a Giving row that already carries `budget_flags`.
     Set explicitly on the row, never through GIVING_GRANT_FIELDS — that tuple is a raw
     grant-column passthrough and would write "" over these."""
     fl = flags(g, row.get("budget_flags") or [], ctx)
     row["flags"] = fl
+    # The Issues counts' items (flag_engine.issue_items): Giving's three count columns and its
+    # summary line count these, so the rule stays on the server.
+    row["issues"] = flag_engine.issue_items(dict(row, flags=fl))
     row["health"] = health(g, fl)
     row["why"] = why(fl, row["health"], row.get("budget_flags"))
 
@@ -319,7 +321,14 @@ def decorate(row: dict, g: dict, ctx: dict) -> None:
 # (constants.DEAD_GRANT_STATUS); older rows may still carry it, and their final UC / audit is owed.
 _ENDED = "Grant Complete / Ended"
 _ENDED_KEYS = {"grant complete / ended", "closed"}
-TRACKED_STATUSES = {s.lower() for s in COMMITTED} | _ENDED_KEYS
+
+
+def tracked(status, f: dict | None = None) -> bool:
+    """A grant whose obligations the tracker lists: committed (grant_funnel.bucket), or ended
+    (it still owes its final UC and audit). Pass `f` (a grant_funnel.funnel()) in a loop."""
+    return (grant_funnel.is_committed(status, f)
+            or str(status or "").strip().lower() in _ENDED_KEYS)
+
 
 # Cadence words in a report type — the fallback for rows not created as a series.
 _TYPE_CADENCE = (("Half-yearly", _re.compile(r"half[- ]?year|semi[- ]?annual", _re.I)),
@@ -402,6 +411,7 @@ def getComplianceTracker(user):
     accts = {(a.get("account_id") or ""): a for a in webdb.rows("accounts")}
     acct_by_name = {(a.get("account_name") or ""): a for a in accts.values()}
     poc_map = _acct_poc_map()
+    _fz = grant_funnel.funnel()
 
     out = []
     for r in all_rows:
@@ -412,7 +422,7 @@ def getComplianceTracker(user):
             if not g or str(g.get("archived") or "").strip():
                 continue                                  # orphan / binned grant
             gstatus = str(g.get("status") or "").strip().lower()
-            if gstatus not in TRACKED_STATUSES:
+            if not tracked(gstatus, _fz):
                 continue                                  # pipeline / rejected: nothing owed yet
             if gstatus in _ENDED_KEYS and task_states.is_closed(st):
                 continue                                  # closed grant, settled item

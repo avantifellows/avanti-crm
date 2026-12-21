@@ -103,9 +103,11 @@ def _eligible(f: dict) -> bool:
 
 
 def build_plan() -> tuple[list[dict], list[dict]]:
+    import grant_funnel
+    fz = grant_funnel.funnel()
     grants = [g for g in webdb.rows("grants")
               if not str(g.get("archived") or "").strip()
-              and (g.get("status") or "") in ("Approved", "Signed")
+              and grant_funnel.is_committed(g.get("status"), fz)
               and not (g.get("mou_link") or "").strip()]
     files_by_grant: dict[str, list[dict]] = {}
     for f in webdb.rows("donor_files"):
