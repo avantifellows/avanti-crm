@@ -1403,7 +1403,9 @@ config: each column has `h`, `tip`, `num`, `cur`, `a(A)` (the account row's cell
 row's cell; `R.k` is `grant` for a live grant in this lane, `hist` for one in another lane or an
 earlier one (`R.live` when it is still in play elsewhere: shown in full colour, and counted on the
 account's line as "1 other stage"), `ghost` for a renewal not started) and `t(rows)` (the lane total). Committed adds the issue counts (`_shIss`, over
-`_issueBuckets`), Last interaction and the needs slot. Cultivation is the 17 fields of the
+`_issueBuckets`), Last interaction and the needs slot. The Cultivation lane lists accounts being
+worked before qualified leads (every ask at *Qualified lead*), under a heading row each, and its tile
+counts the two apart (`modules/cultivation_split.js`). Cultivation is the 17 fields of the
 "Cultivation lead fields" sheet, one column each and in its order (`intro`, `owner`, `actor`, `stage`,
 `type`, `fc`, `pri`, `why`, `step`, `lastAt`, `since`, `interests`, `ask`, `close`, `decision`, `dm`,
 `inStage`); Pipeline is the same list in the same order, with `yearCols()` and Likely in place of

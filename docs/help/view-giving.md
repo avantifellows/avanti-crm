@@ -14,9 +14,13 @@ stages** from there. **All stages** puts every stage on one sheet, Committed fir
 then Cultivation, each with its own totals.
 
 - **Cultivation** — the early chases being worked, before a proposal is out (*Qualified lead →
-  Concept note*), including blank-amount asks from **Mark for outreach**. Shows a **count of
-  chases**, not a money total — these usually have no amount yet. This is where a funder you've
-  just started pursuing (e.g. a fresh *Qualified lead* grant) shows up.
+  Concept note*), including blank-amount asks from **Mark for outreach**. Shows **counts of
+  accounts**, not a money total — these usually have no amount yet — split in two: how many are
+  **being worked** (at least one ask at *Outreach made*, *In conversation* or *Concept note*) and
+  how many are **qualified leads, no outreach yet** (every ask still at *Qualified lead*). The
+  sheet lists them in the same two groups, the ones being worked first. A funder you've just
+  started pursuing (a fresh *Qualified lead* grant) shows up as a lead, and moves up to *Being
+  worked* once you set its ask to *Outreach made*.
 - **Pipeline (weighted)** — open asks with a live proposal out (*Sent* / *Final stages*), each
   counted at its stage's probability of landing. So a proposal that's *Sent* counts more than one
   at *Concept note*. The small **raw** figure beneath is the unweighted sum (every open ask at face

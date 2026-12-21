@@ -61,7 +61,7 @@ function _dashView(d){
   var aPipe=gAny.filter(function(g){return _shLane(g)==='pipeline';});
   var aCmt=gAny.filter(function(g){return _shLane(g)==='committed';});
   var aCult=gAny.filter(function(g){return _shLane(g)==='cultivation';});
-  var gPipe=aPipe.filter(_noInd), gCmt=aCmt.filter(_noInd), gCult=aCult.filter(_noInd);
+  var gPipe=aPipe.filter(_noInd), gCmt=aCmt.filter(_noInd);
   // Headline totals are taken before the needs/search filters (below, from these copies).
   var aPipeAll=aPipe, aCmtAll=aCmt;
   // Needs / search / filter narrowing, written ONCE for the tables and the export alike.
@@ -71,12 +71,14 @@ function _dashView(d){
     if(CUR_DSH_Q)list=list.filter(_gq);
     if(_dshActive().length)list=list.filter(_dshMatch);
     return list;};
-  gPipe=_dshNarrow(gPipe);gCmt=_dshNarrow(gCmt);gCult=_dshNarrow(gCult);
+  gPipe=_dshNarrow(gPipe);gCmt=_dshNarrow(gCmt);
   aPipe=_dshNarrow(aPipe);aCmt=_dshNarrow(aCmt);aCult=_dshNarrow(aCult);
   gPipe.sort(function(a,b){return (b.amount||0)-(a.amount||0);});
   gCmt.sort(function(a,b){return (b.amount||0)-(a.amount||0);});
-  gCult.sort(function(a,b){return ((b.amount||0)-(a.amount||0))||(a.account||'').localeCompare(b.account||'');});
-  var gPipeGrp=_grpByAcct(gPipe), gCmtGrp=_grpByAcct(gCmt), gCultGrp=_grpByAcct(gCult);
+  var gPipeGrp=_grpByAcct(gPipe), gCmtGrp=_grpByAcct(gCmt);
+  // Cultivation's tile keeps the qualified leads apart from the accounts being worked. It counts the
+  // rows the sheet lists (aCult, individuals' asks included), so the tile and the sheet's headings agree.
+  var cultT=_cultTile(_cultSplit(aCult));
   // Renewal due (an existing donor's next grant, still to initiate) is its own phase on the server
   // (getPipeline 'Renewal'); count its orgs on the Pipeline tile so next year's renewals show.
   var nRenDue=_nAccts(_grpByAcct(gPipe.filter(function(g){return String(g.status||'').toLowerCase()==='renewal due';})));
@@ -130,7 +132,7 @@ function _dashView(d){
     '</div></div></div>';
   function subBtn(k,label,big,sub){var on=CUR_DTAB===k;return '<button onclick="_dshSetTab(\''+k+'\')" class="flex-1 px-4 py-2.5 text-left rounded-lg '+(on?'bg-teal-700 text-white':'bg-white border border-zinc-200 hover:bg-zinc-50')+'"><div class="text-xs uppercase tracking-wider font-semibold '+(on?'opacity-80':'text-zinc-500')+'">'+label+'</div><div class="num text-xl font-semibold mt-0.5">'+esc(big)+'</div>'+(sub?'<div class="text-xs mt-0.5 '+(on?'opacity-75':'text-zinc-500')+'">'+esc(sub)+'</div>':'')+'</button>';}
   h+='<div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4">'+
-    subBtn('cultivation','Cultivation', gCultGrp.length+(gCultGrp.length===1?' chase':' chases'), 'being worked, before a proposal')+
+    subBtn('cultivation','Cultivation', cultT.big, cultT.sub)+
     subBtn('pipeline','Pipeline', money(pipeWeighted,cur)+' weighted', 'raw '+money(pipeTotal,cur)+' · '+_nAccts(gPipeGrp)+' orgs'+(nRenDue?' ('+nRenDue+' renewal due)':'')+' · '+indPipe.length+' renewal'+(indPipe.length===1?'':'s'))+
     subBtn('committed','Committed', money(cmtTotal,cur), (_nAccts(gCmtGrp)+instCmt.length)+' orgs · '+indCmt.length+' people')+
     subBtn('all','All stages', (aCmt.length+aPipe.length+aCult.length)+' grants', 'every stage on one sheet')+

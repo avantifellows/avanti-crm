@@ -36,7 +36,7 @@ if(typeof document!=='undefined'&&document.head)document.head.insertAdjacentHTML
   'table.gsheet tr.gkid td{padding-top:3px;padding-bottom:3px;font-size:12px;border-bottom-color:#f4f4f5}'+
   'table.gsheet tr.gkid td.gname{max-width:14rem;padding-left:2rem;background-image:linear-gradient(#d4d4d8,#d4d4d8)!important;background-size:1px 100%!important;background-repeat:no-repeat!important;background-position:15px 0!important}'+
   'table.gsheet .gterm{font-size:11px;color:#a1a1aa;margin-left:6px}'+
-  'table.gsheet .gcur{background:#f6f6f2}table.gsheet tr.gtotal td{background:#fafaf7;font-size:12px;font-weight:600;color:#52525b;padding-top:4px;padding-bottom:6px}table.gsheet tr.glane td{background:#fafaf7;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#71717a;padding-top:9px;padding-bottom:7px}'+
+  'table.gsheet .gcur{background:#f6f6f2}table.gsheet tr.gtotal td{background:#fafaf7;font-size:12px;font-weight:600;color:#52525b;padding-top:4px;padding-bottom:6px}table.gsheet tr.glane td{background:#fafaf7;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#71717a;padding-top:9px;padding-bottom:7px}table.gsheet tr.gcultgrp td{background:#fff;font-size:12px;font-weight:600;color:#52525b;padding-top:10px;padding-bottom:4px;border-bottom:1px solid #e4e4e7}'+
   'table.gsheet .gname{max-width:9.5rem;overflow:hidden;text-overflow:ellipsis}table.gsheet .gcode{max-width:10rem;overflow:hidden;text-overflow:ellipsis;color:#52525b}table.gsheet .giss{text-align:right;min-width:2.4rem}'+
   'table.gsheet .gpoc{max-width:5rem;overflow:hidden;text-overflow:ellipsis}'+
   'table.gsheet .gneeds{min-width:3.2rem!important}'+
@@ -343,6 +343,8 @@ function _givingSheet(ctx){
       rows.push({k:'ghost',lane:'pipeline',id:m.grant_id,g:m,aid:m.account_id,acct:m.account,type:m.grant_type,poc:'',v:[0,0,0],last:m.last_amount});});
     if(!rows.length&&ctx.lanes.length>1)return;
     var accts=_shAccounts(rows,X,ctx.ent,yrs,L.lane),cols=_shCols(L.lane,c);
+    // Cultivation: being worked first, then the qualified leads (modules/cultivation_split.js).
+    var cs=L.lane==='cultivation'?_cultOrder(accts):null;if(cs)accts=cs.accts;
     window._shLaneAids[L.lane]=accts.map(function(a){return a.aid;}).filter(Boolean);
     var nCol=cols.length+1+(ctx.sel?1:0);
     h+='<div class="card ring-soft mb-4 overflow-hidden"><div class="overflow-x-auto scroll-thin"><table class="modern no-sort gsheet" data-lane="'+L.lane+'" data-freeze="'+(ctx.sel?2:1)+'"><thead><tr>'+
@@ -358,7 +360,8 @@ function _givingSheet(ctx){
     if(cols.some(function(k){return k.t;}))
       h+='<tr class="gtotal">'+(ctx.sel?'<td></td>':'')+'<td>Total</td>'+
         cols.map(function(k){var v=k.t?k.t(accts):0;return '<td class="'+(k.num?'text-right num':'')+(k.cur?' gcur':'')+'">'+(v?esc(money(v,ctx.cur)):'')+'</td>';}).join('')+'</tr>';
-    accts.forEach(function(A){
+    accts.forEach(function(A,i){
+      h+=_cultHead(cs,i,nCol);
       // Expandable when there is more than the row already shows: a second grant, an earlier one, a renewal to start.
       var open=!!exp[A.aid],canOpen=A.aid&&(A.gs.length+A.ghosts.length+A.hist.length>(A.one&&A.one.k==='grant'?1:0));
       var ids=A.gs.map(function(r){return r.id;}).filter(Boolean).join(',');

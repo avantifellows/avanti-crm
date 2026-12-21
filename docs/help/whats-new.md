@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · Cultivation keeps leads apart from the funders you're working.** The Cultivation tile counted every account as a *chase*, including qualified leads nobody had contacted yet, so the number looked several times the team's real load. It now reads, for example, **13 being worked** with *+ 51 qualified leads, no outreach yet* beneath, and the sheet lists the two groups under their own headings, the ones being worked first. An account moves up once one of its asks reaches *Outreach made*. See [Giving](page:view-giving).
+
 **21 Dec 2026 · Last interaction counts notes and WhatsApp.** Giving's **Last interaction** used to count only an email from the funder or a meeting held, so an account you had called and written up, or messaged on WhatsApp, read *never*. It now also counts a WhatsApp message from them and a note someone wrote up on the account or one of its contacts. Hover the date to see which it was. What we sent with no reply still does not count. See [Giving](page:view-giving).
 
 **21 Dec 2026 · An account's "Given" is money received.** The account page used to count every AF India account's approved and signed grants as given (*granted = given*), so a prospect with nothing committed read *Given —*. It now shows the gifts the CRM has recorded as received, the same rule as Giving. An account with grants but no gifts recorded shows **Granted** with *no gifts recorded yet*, and one with neither reads **Not given yet**. See [Account page](page:view-account-detail).
