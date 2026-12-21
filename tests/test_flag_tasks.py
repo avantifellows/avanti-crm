@@ -341,6 +341,7 @@ def test_the_grant_page_read_syncs_and_lists_open_and_done(crm_full):
     assert tid not in [r.get("task_id") for r in p["tasks"]["items"]]
     done = next(r for r in p["tasks"]["done"] if r["task_id"] == tid)
     assert done["status"] == "Done" and done["close_note"].startswith("MoU link added by ")
+    assert done["closed_by_name"] == ft.SYNC_USER, "the sync is named as itself"
     assert [c["action"] for c in p["tasks"]["sync"]["changed"]] == ["close"]
 
 

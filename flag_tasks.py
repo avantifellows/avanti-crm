@@ -418,6 +418,7 @@ def page_rows(g: dict, *, done_limit: int = 50) -> dict:
                      "notes": _s(t.get("notes")), "flag_code": _s(t.get("flag_code")),
                      "flag_item": _s(t.get("flag_item")), "close_note": _s(t.get("close_note")),
                      "closed_by": _s(t.get("closed_by")), "closed_at": _s(t.get("closed_at")),
+                     "closed_by_name": _name(t.get("closed_by")) if _s(t.get("closed_by")) else "",
                      "check": is_check(t), "grant_id": g["grant_id"], "source": "manual"})
     op = sorted((r for r in rows if task_states.is_open(r["status"])),
                 key=lambda r: (not r["deadline"], r["deadline"], r["text"]))

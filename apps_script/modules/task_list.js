@@ -66,8 +66,8 @@ function _tlActs(key,i,r){
   if(!_tlTickable(r))return _tl(key).go?'<a class="text-xs text-teal-700 hover:underline cursor-pointer whitespace-nowrap" onclick="_tlGo('+k+','+i+')">Go ↓</a>':'';
   if(!_canEdit())return '';
   if(r.store==='reporting')return '<button type="button" '+b+' onclick="_tlEdit('+k+','+i+')">Open report</button>';
-  return '<button type="button" '+b+' onclick="_tlEdit('+k+','+i+')">Edit</button> '+
-    '<button type="button" '+b+' onclick="_tlClose('+k+','+i+')">Close…</button>';}
+  return '<span class="inline-flex gap-1 whitespace-nowrap"><button type="button" '+b+' onclick="_tlEdit('+k+','+i+')">Edit</button>'+
+    '<button type="button" '+b+' onclick="_tlClose('+k+','+i+')">Close…</button></span>';}
 
 function _tlDoneHtml(key,done){
   if(!done||!done.length)return '';
@@ -77,7 +77,7 @@ function _tlDoneHtml(key,done){
       return '<div class="flex items-start justify-between gap-3 py-1.5 border-t border-zinc-100 first:border-0">'+
         '<div class="min-w-0"><div class="text-zinc-700">'+esc(r.text)+'</div>'+
         '<div class="text-xs text-zinc-500">'+esc(r.status)+(r.closed_at?' · '+esc(String(r.closed_at).slice(0,10)):'')+
-          (r.closed_by?' · '+esc(_who(r.closed_by)||r.closed_by):'')+'</div>'+
+          (r.closed_by?' · '+esc(r.closed_by_name||_who(r.closed_by)||r.closed_by):'')+'</div>'+
         (r.close_note?'<div class="text-xs text-zinc-600">'+esc(r.close_note)+'</div>':'')+'</div>'+
         (_canEdit()?'<button type="button" class="shrink-0 text-xs text-teal-700 hover:underline" onclick="_tlReopen('+k+','+i+')">Reopen</button>':'')+
         '</div>';}).join('')+'</div></details>';}
@@ -190,6 +190,7 @@ function _tlClose(key,i){
   var q=function(s){return ov.querySelector(s);},err=q('[data-err]'),note=q('[data-note]');
   var showErr=function(m){err.textContent=m;err.hidden=!m;};
   q('[data-no]').onclick=function(){ov.remove();};
+  note.oninput=function(){if(note.value.trim())showErr('');};
   q('[data-ok]').onclick=function(){
     var t=note.value.trim(),why=(ov.querySelector('input[name=tlReason]:checked')||{}).value||'';
     if(!t){showErr('A note is required: say why, so the next person can see it.');note.focus();return;}
