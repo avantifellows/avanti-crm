@@ -108,7 +108,7 @@ function _gmInner(m,g){
     uiTd(C.rec,'')+
     uiTd(C.what,'<input type="text" data-f="note" placeholder="condition, e.g. on signing" class="'+inp+' border-zinc-200 w-full"'+enter+'>')+
     uiTd({kind:'acts'},'<button onclick="_gmAdd(\''+aesc(gid)+'\')" class="px-2 py-1 rounded-lg border border-teal-600 text-teal-700 text-sm hover:bg-teal-50 whitespace-nowrap">+ Add payout</button>',' colspan="2"')+'</tr>':'';
-  h+=table(cols,rows,{id:'gmTbl',foot:(rows.length?total:'')+add,
+  h+=table(cols,rows,{id:'gmTbl',phoneAll:true,foot:(rows.length?total:'')+add,
     empty:'No payouts scheduled and no gifts linked yet.'+(can?' Add each payout from the agreement below.':''),
     rowAttr:function(r){var who=r.updated_by?(_who(String(r.updated_by).split('@')[0])||r.updated_by)+(r.updated_at?' · '+String(r.updated_at).slice(0,10):''):'';
       return ' class="align-top'+(r.kind==='gift'?' bg-zinc-50/50':'')+'"'+(who?' title="'+aesc('Last change: '+who)+'"':'');}});

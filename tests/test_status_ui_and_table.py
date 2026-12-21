@@ -131,13 +131,27 @@ def test_table_empty_and_foot():
 
 
 def test_tables_stack_under_700px():
-    block = PREVIEW[PREVIEW.index("@media (max-width: 700px)"):]
-    block = block[:block.index("\n  }\n")]
-    assert "table.uit thead{display:none;}" in block
-    assert "table.uit tr{display:flex;flex-direction:column" in block
+    block = TABLE[TABLE.index("var UIT_CSS="):TABLE.index("if(typeof document")]
+    assert "@media (max-width:700px)" in block and "table.uit thead{display:none;}" in block
+    assert "table.uit tr{display:flex;flex-direction:row;flex-wrap:wrap" in block, "cells two to a line"
     for k in ("lead", "mark", "acts"):
         assert f"td.{k}" in block, k
     assert "overflow-x:visible" in block, "no sideways scroll on a phone"
+    assert "td.mark input[type=checkbox]" in block, "a tick box sits beside the title"
+    assert "@media (max-width: 700px)" not in PREVIEW, "the phone table CSS lives in ui_table.js only"
+
+
+@needs_node
+def test_a_long_table_shows_three_rows_on_a_phone_then_show_all():
+    rows = "[" + ",".join("{t:'r%d'}" % i for i in range(6)) + "]"
+    got = _run(TABLE, "table([{label:'T',kind:'lead',key:'t'}]," + rows + ",{rowAttr:function(r,i){return ' data-i='+i;}})")
+    assert got.count('class="uit-x"') == 3 and "<tr data-i=2>" in got
+    assert '<tr data-i=3 class="uit-x">' in got, "a row attribute is kept"
+    assert 'Show all 6</button>' in got and 'onclick="_uitAll(this)"' in got
+    four = _run(TABLE, "table([{label:'T',key:'t'}],[{t:1},{t:2},{t:3},{t:4}])")
+    assert "uit-x" not in four and "Show all" not in four, "never 'show 1 more'"
+    keep = _run(TABLE, "table([{label:'T',key:'t'}]," + rows + ",{phoneAll:true})")
+    assert "uit-x" not in keep and "Show all" not in keep
 
 
 def test_grant_page_tables_use_it():

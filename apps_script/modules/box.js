@@ -98,7 +98,8 @@
   }
 
   // Give every hand-built table in a box the phone layout of ui_table.js: each cell labelled with
-  // its column, the first cell the row's title, an Actions column last. Idempotent.
+  // its column, the first cell the row's title, an Actions column last, and on a phone only the first
+  // PHONE_ROWS rows until "Show all" (a table marked data-phone-all keeps every row). Idempotent.
   window._boxTables=function(root){
     (root||document).querySelectorAll('.gbox table.modern:not(.uit)').forEach(function(t){
       var heads=[].map.call(t.querySelectorAll('thead th'),function(th){return th.textContent.trim();});
@@ -113,6 +114,11 @@
           else if(/^actions?$/i.test(h)||(!h&&i===tr.children.length-1&&i>0))td.classList.add('acts');
         });
       });
+      var n=window.PHONE_ROWS||3,rows=[].filter.call(t.querySelectorAll('tbody tr'),function(tr){
+        return [].some.call(tr.children,function(td){return td.tagName==='TD'&&!td.hasAttribute('colspan');});});
+      if(!t.hasAttribute('data-phone-all')&&rows.length>n+1){
+        rows.slice(n).forEach(function(tr){tr.classList.add('uit-x');});
+        t.insertAdjacentHTML('afterend','<button type="button" class="uit-more mt-1 text-sm text-teal-700 hover:underline" onclick="_uitAll(this)">Show all '+rows.length+'</button>');}
     });
   };
 

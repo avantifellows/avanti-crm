@@ -33,7 +33,10 @@
       '.pg-main{flex:1 1 640px;min-width:0;max-width:980px}'+
       '.pg-jump{display:none;align-items:center;gap:8px;font-size:14px;margin-bottom:12px}'+
       '.pg-jump select{font:inherit;padding:6px 10px;border:1px solid #d4d4d8;border-radius:8px;background:#fff;max-width:100%;min-width:0;flex:1 1 auto}'+
-      '@media (max-width:1100px){.pg-rail{display:none}.pg-jump{display:flex}.pg-wrap{display:block}}';
+      '@media (max-width:1100px){.pg-rail{display:none}.pg-jump{display:flex}.pg-wrap{display:block}}'+
+      // On a phone the jump list stays under the sticky top bar while the page scrolls; offsets() makes a box
+      // it jumps to land below both.
+      '@media (max-width:767px){.pg-jump{position:sticky;top:calc(var(--pg-hdr,67px) - 8px);z-index:20;background:#fafaf7;padding:6px 0;margin-bottom:6px}}';
     document.head.appendChild(s);
   }
 
@@ -75,7 +78,8 @@
 
   function offsets(){
     var hdr=document.querySelector('header.sticky'),hh=hdr?hdr.offsetHeight:0,root=document.documentElement.style;
-    root.setProperty('--pg-hdr',(hh+8)+'px');root.setProperty('--pg-top',(hh+12)+'px');}
+    var j=document.querySelector('.pg-jump'),jh=j&&getComputedStyle(j).position==='sticky'?j.offsetHeight:0;   // phone: stuck under the bar
+    root.setProperty('--pg-hdr',(hh+8)+'px');root.setProperty('--pg-top',(hh+jh+12)+'px');}
 
   window._pgJump=function(key){
     var k=String(key||'').replace(/^#/,''),sec=document.getElementById('gsec-'+k);

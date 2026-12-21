@@ -170,16 +170,6 @@
     table.modern td:last-child{margin-left:auto;text-align:right;}
     table.modern td.text-right:last-child{flex-basis:100%;}
   }
-  /* ui_table.js tables under 700px: one card per row, the title (.lead) and status (.mark) on top, then one
-     "label · value" line per cell, the actions (.acts) last. No sideways scroll: the card is the screen's width. */
-  @media (max-width: 700px){
-    table.uit,table.uit tbody{display:block;width:100%;min-width:0;} table.uit thead{display:none;}
-    table.uit tr{display:flex;flex-direction:column;align-items:stretch;padding:.5rem .7rem;} table.uit td.lead{order:-2} table.uit td.mark{order:-1} table.uit td.acts{order:9} table.uit td{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;width:100%;margin:0;padding:.2rem 0;text-align:right;}
-    table.uit td[data-label]::before{display:inline;margin:0;font-size:.72rem;text-align:left;flex-shrink:0;}
-    table.uit td.lead,table.uit td.acts{display:block;text-align:left;} table.uit td.lead::before,table.uit td.acts::before,table.uit td.mark::before{content:none;}
-    table.uit td.lead{font-weight:600;font-size:.95rem;} table.uit td.mark{justify-content:flex-start;} table.uit td.acts{text-align:right;border-top:1px solid #f4f4f5;margin-top:.25rem;padding-top:.4rem;}
-    table.uit td input:not([type=date]),table.uit td select{max-width:60%;} .uit-wrap{overflow-x:visible!important;}
-  }
   /* combo fields (institution/partner/location) are type-ahead "search or create"
      inputs — hide the native datalist dropdown arrow so they read as clean text
      inputs (not selects), consistent across the board. Suggestions still appear on type. */
@@ -3106,8 +3096,8 @@ function _noteStream(notes,tab,key,id){
   return notes.map(function(n){
     var isPin=(n.pinned==='1');
     var pinBtn=(tab==='Donor_Profile'&&id)?'<button onclick="_pinNote(\''+esc(id)+'\',\''+aesc(n.ts||'')+'\','+(isPin?'false':'true')+')" class="'+(isPin?'text-amber-600 font-semibold':'text-zinc-400')+' hover:underline">'+(isPin?'★ Unpin':'☆ Pin')+'</button>':'';
-    var acts=(tab&&key&&id)?'<div class="flex gap-2 shrink-0 text-xs">'+pinBtn+'<button onclick="_editNote(\''+tab+'\',\''+key+'\',\''+esc(id)+'\',\''+aesc(n.ts||'')+'\')" class="text-teal-700 hover:underline">Edit</button><button onclick="_delNote(\''+tab+'\',\''+key+'\',\''+esc(id)+'\',\''+aesc(n.ts||'')+'\')" class="text-rose-600 hover:underline">Delete</button></div>':'';
-    return '<div class="py-2 border-b border-zinc-100 last:border-0'+(isPin?' bg-amber-50/40 -mx-2 px-2 rounded':'')+'"><div class="flex items-start justify-between gap-3"><div class="md text-sm text-zinc-800 leading-relaxed">'+(isPin?'<span class="text-amber-600 mr-1">★</span>':'')+md(n.note||'')+'</div>'+acts+'</div><div class="mt-0.5 text-xs text-zinc-400">'+esc(String(n.ts||'').slice(0,16).replace('T',' '))+(n.user?' · '+esc(n.user):'')+(isPin?' · pinned (steers the dossier)':'')+'</div></div>';
+    var acts=(tab&&key&&id)?'<div class="flex gap-2 shrink-0 text-xs self-end sm:self-auto">'+pinBtn+'<button onclick="_editNote(\''+tab+'\',\''+key+'\',\''+esc(id)+'\',\''+aesc(n.ts||'')+'\')" class="text-teal-700 hover:underline">Edit</button><button onclick="_delNote(\''+tab+'\',\''+key+'\',\''+esc(id)+'\',\''+aesc(n.ts||'')+'\')" class="text-rose-600 hover:underline">Delete</button></div>':'';
+    return '<div class="py-2 border-b border-zinc-100 last:border-0'+(isPin?' bg-amber-50/40 -mx-2 px-2 rounded':'')+'"><div class="flex flex-col-reverse gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3"><div class="md text-sm text-zinc-800 leading-relaxed min-w-0 flex-1">'+(isPin?'<span class="text-amber-600 mr-1">★</span>':'')+md(n.note||'')+'</div>'+acts+'</div><div class="mt-0.5 text-xs text-zinc-400">'+esc(String(n.ts||'').slice(0,16).replace('T',' '))+(n.user?' · '+esc(n.user):'')+(isPin?' · pinned (steers the dossier)':'')+'</div></div>';
   }).join('');
 }
 function _delNote(tab,key,id,ts){_confirm('Delete this note?',function(){run('deleteNote',[tab,key,id,ts],function(){_toast('Note deleted');route();});});}

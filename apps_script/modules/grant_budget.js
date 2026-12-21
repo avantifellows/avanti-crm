@@ -38,7 +38,7 @@ function _grantBudgetHtml(b,o){
   var thru=_gbMonthLabel(b.actuals_through),lapsed=Math.round((b.months_closed||0)*100/12);
   var eoy=b.actuals+b.projection,uPct=_gbPct(b.actuals,funds),ePct=_gbPct(eoy,funds);
   head+='<div class="text-xs text-zinc-400">Actuals through '+esc(thru)+' · Budget app, pulled '+esc(String(b.pulled_at||'').slice(0,10))+'</div></div>';
-  rows+='<tr class="border-t border-zinc-200"><td '+lbl+' title="Booked in Tally to this grant, '+esc(thru)+' and before.">Actuals to date</td><td '+num+'>'+esc(money(b.actuals,'INR'))+'</td><td class="py-1 pl-4 text-right">'+_gbPctCell(uPct)+'</td><td class="py-1 pl-2 text-xs text-zinc-400 whitespace-nowrap">utilised · '+lapsed+'% of the year gone</td></tr>'+
+  rows+='<tr class="border-t border-zinc-200"><td '+lbl+' title="Booked in Tally to this grant, '+esc(thru)+' and before.">Actuals to date</td><td '+num+'>'+esc(money(b.actuals,'INR'))+'</td><td class="py-1 pl-4 text-right">'+_gbPctCell(uPct)+'</td><td class="py-1 pl-2 text-xs text-zinc-400">utilised · '+lapsed+'% of the year gone</td></tr>'+
     '<tr><td '+lbl+' title="Actuals plus the Budget app\u2019s projection for the months not yet closed.">Year-end (projected)</td><td '+num+'>'+esc(money(eoy,'INR'))+'</td><td class="py-1 pl-4 text-right">'+_gbPctCell(ePct,ePct>100)+'</td><td class="py-1 pl-2 text-xs text-zinc-400">of funds</td></tr>';
   var h='<div class="card ring-soft p-5 mb-4">'+head+'<table class="text-sm"><tbody>'+rows+'</tbody></table>';
   // What the year-end figure means for this grant's money, by its utilisation rule.

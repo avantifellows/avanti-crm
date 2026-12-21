@@ -39,7 +39,7 @@ function _aiRows(issues,open){
           esc(String(i.detail).split(' — an AI read')[0])+'</div>':'')+'</div></div>';}},
     {label:'Opens',cls:'whitespace-nowrap',cell:function(i){var o=open(i);
       return '<a class="text-teal-700 hover:underline cursor-pointer" onclick="'+o[0]+'">'+esc(o[1])+'</a>';}}
-  ],issues);}
+  ],issues,{phoneAll:true});}   // flags: every one shows on a phone
 
 function _aiGroup(head,tally,rows){
   return '<div class="mt-3 first:mt-0 rounded-lg border border-zinc-200 overflow-hidden">'+
