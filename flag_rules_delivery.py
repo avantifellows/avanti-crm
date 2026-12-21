@@ -7,11 +7,16 @@ row is shown against every committed grant of the account and is never red on it
 untied row cannot redden a whole donor.
 
 Every rule here is unknown when the context has no reporting index.
+
+COMMS-NOPLAN (PR 7, switched off until docs/FLAGS.md decision 5): a Committed grant with no
+quarterly deliverable (comms_q1..comms_q4), no comms ask, and no live comms_engagements row (the
+comms team's sheet lands there, comms_plan.py). Unknown without `comms_planned` in the context.
 """
 from __future__ import annotations
 
 import datetime as _dt
 
+import flag_decisions as D
 from flag_engine import COMMITTED, Rule, clear, fired, unknown
 
 REPORT_SOON_DAYS = 14        # the same lead time the Tasks page uses (server.REPORTING_LEAD_DAYS)
@@ -107,6 +112,19 @@ def _no_dates(g, ctx):
     return clear()
 
 
+def _comms(g, ctx):
+    planned = ctx.get("comms_planned")
+    if planned is None:
+        return unknown("The comms plan was not read for this request.")
+    import comms_plan          # owns the sheet's words for "nothing planned" (NULLISH)
+    has = any(not comms_plan.nullish(g.get(c))
+              for c in ("comms_q1", "comms_q2", "comms_q3", "comms_q4", "comms_ask"))
+    if has or (g.get("grant_id") or "") in planned:
+        return clear()
+    return fired("No comms plan", "A committed grant needs at least one planned update, post or ask. "
+                 "Plan one in Comms plan, or mark it Not needed with a note.")
+
+
 RULES = [
     Rule("REP-OVERDUE", "reporting", "reporting", COMMITTED, "red", False, _overdue(True), 10,
          "A report tied to this grant is past its date and still open."),
@@ -116,4 +134,6 @@ RULES = [
          f"An open report is due within {REPORT_SOON_DAYS} days."),
     Rule("REP-NODATES", "reporting", "reporting", COMMITTED, "info", True, _no_dates, 20,
          "The grant names a reporting cadence but nothing is scheduled."),
+    Rule("COMMS-NOPLAN", D.FAMILY["COMMS-NOPLAN"], "comms", COMMITTED, D.SEVERITY["COMMS-NOPLAN"], True,
+         _comms, 87, "A committed grant with no comms deliverable, ask or engagement planned."),
 ]

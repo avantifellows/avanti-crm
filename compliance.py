@@ -189,7 +189,9 @@ def health_context() -> dict:
             # the status → bucket map, read once: every flag rule is gated on the bucket
             "funnel": grant_funnel.funnel(),
             # Don't flag / Not needed switch-offs and admin defaults ({} when there are none)
-            "suppress": __import__("flag_suppressions").snapshot()}
+            "suppress": __import__("flag_suppressions").snapshot(),
+            # the proposed rules' sources (flag_decisions), built only for the rules switched on
+            **__import__("flag_decisions").context()}
 
 
 def flags(g: dict, budget_flags: list, ctx: dict) -> list[dict]:
@@ -230,7 +232,10 @@ def health(g: dict, flags_: list[dict]) -> str:
     concern_red = any(f["family"] == "concern" and f["severity"] == "red" for f in serious)
     # A renewal to start is a nudge about next year, not a problem with this grant's paperwork:
     # it makes a row amber but never counts toward "two areas at once".
-    paper = {f["family"] for f in serious if f["family"] not in ("concern", "renewal")}
+    # The proposed flags' relationship, comms, fields and pipeline families are nudges too
+    # (flag_decisions.NUDGE_FAMILIES, which also holds concern and renewal).
+    import flag_decisions
+    paper = {f["family"] for f in serious if f["family"] not in flag_decisions.NUDGE_FAMILIES}
     if tied_overdue or concern_red or len(paper) >= 2:
         return "red"
     return "amber"

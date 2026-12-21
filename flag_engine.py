@@ -92,13 +92,15 @@ def unknown(reason: str) -> dict:
 
 # --- the registry ---------------------------------------------------------------------------
 
-_REGISTRY: list[Rule] | None = None
+_ALL: list[Rule] | None = None
 
 
-def registry() -> list[Rule]:
-    """Every rule, in list order. Built on first use: the rule modules import this one."""
-    global _REGISTRY
-    if _REGISTRY is None:
+def all_rules() -> list[Rule]:
+    """Every rule, switched on or not, in list order. Built on first use: the rule modules import
+    this one. The proposed rules (docs/FLAGS.md) are here from PR 7, switched off until Akshay's
+    decisions (flag_decisions.SWITCHED_ON)."""
+    global _ALL
+    if _ALL is None:
         import flag_rules_delivery
         import flag_rules_docs
         import flag_rules_money
@@ -112,12 +114,20 @@ def registry() -> list[Rule]:
         for r in rules:
             if r.severity not in SEV_RANK:
                 raise RuntimeError(f"{r.code}: unknown severity {r.severity!r}")
-        _REGISTRY = sorted(rules, key=lambda r: r.order)
-    return _REGISTRY
+        _ALL = sorted(rules, key=lambda r: r.order)
+    return _ALL
+
+
+def registry() -> list[Rule]:
+    """The rules that run: every rule whose switch is on (flag_decisions.is_on). Today's rules
+    are on; the proposed ones are off until decided, so production shows exactly today's flags."""
+    import flag_decisions
+    return [r for r in all_rules() if flag_decisions.is_on(r.code)]
 
 
 def rule(code: str) -> Rule:
-    for r in registry():
+    """Any registered rule, on or off: a switch-off can be stored against a rule before it runs."""
+    for r in all_rules():
         if r.code == code:
             return r
     raise KeyError(f"no flag rule {code!r}")

@@ -10,13 +10,42 @@ Moved unchanged from compliance.flags() (Dec 2026, PR 2 of the grant page redesi
                   (concern_tasks.live owns that). About one grant it rides on that grant; about
                   giving in general, on every committed grant of the account. Its severity is
                   whatever the AI set, red or amber. Unknown when the context has no concerns.
+
+PROPOSED (PR 7, Dec 2026), switched off until Akshay decides (flag_decisions.SWITCHED_ON):
+  CONTACT-30        Committed. The account's last interaction (last_heard.latest, the rule Giving's
+                    Days since reads) is more than CONTACT_DAYS ago, or none is on record. Item: the
+                    account id. Unknown without `last_heard`.
+  FIELDS-STAGE      Cultivation, Pipeline, Committed. The core fields for the stage (field_stages.CORE)
+                    that are blank, as ONE result listing them. A field marked Not needed (item =
+                    its key) is left out; when nothing is left it is clear. Unknown without the
+                    accounts' FR POCs (`acct_fr_poc`), since FR POC is the account's.
+  DECISION-PASSED   Pipeline. decision_date is set and in the past.
+  RENEWAL-ASK-LATE  Pipeline, at Renewal due. The grant it renews ends within RENEWAL_ASK_LATE_DAYS
+                    (red), or within RENEWAL_ASK_AMBER_DAYS when that is set (amber). Unknown without
+                    `grant_end`.
 """
 from __future__ import annotations
 
 import datetime as _dt
 
+import field_stages
+import flag_decisions as D
 import grant_renewals
 from flag_engine import COMMITTED, Rule, clear, fired, unknown
+
+OPEN_STAGES = frozenset({"cultivation", "pipeline", "committed"})
+PIPELINE = frozenset({"pipeline"})
+
+
+def _today(ctx) -> _dt.date:
+    return _dt.date.fromisoformat(str(ctx.get("today") or _dt.date.today().isoformat())[:10])
+
+
+def _days_to(d: str, today: _dt.date) -> int | None:
+    try:
+        return (_dt.date.fromisoformat(str(d)[:10]) - today).days
+    except ValueError:
+        return None
 
 
 def _renewal(g, ctx):
@@ -46,9 +75,82 @@ def _concern(g, ctx):
     return clear()
 
 
+def _contact(g, ctx):
+    heard = ctx.get("last_heard")
+    if heard is None:
+        return unknown("The accounts' last interactions were not read for this request.")
+    aid = (ctx.get("acct_id") or {}).get(g.get("account") or "", "")
+    last = (heard.get(aid) or ("", ""))[0]
+    ago = _days_to(last, _today(ctx)) if last else None
+    if ago is not None and -ago <= D.CONTACT_DAYS:
+        return clear(aid)
+    if ago is None:
+        return fired("No contact on record",
+                     "No email or WhatsApp from them, note or meeting is on record for this account. "
+                     "Log the last meeting or note, or get in touch.", item=aid)
+    return fired(f"No contact for {-ago} days",
+                 f"Last heard from on {last}. Get in touch, or log the meeting or note that is missing.",
+                 item=aid)
+
+
+def _fields(g, ctx):
+    fr = ctx.get("acct_fr_poc")
+    if fr is None:
+        return unknown("The accounts' FR POCs were not read for this request.")
+    import flag_suppressions
+    st = field_stages.stage_of(g.get("status"), ctx.get("funnel"))
+    snap = ctx.get("suppress")
+    miss = [k for k in field_stages.missing(g, st, fr.get(g.get("account") or "", ""))
+            if not flag_suppressions.covering(snap, g, "FIELDS-STAGE", k)]
+    if not miss:
+        return clear()
+    names = [field_stages.label(k) for k in miss]
+    n = len(names)
+    return fired(f"{n} field{'s' if n > 1 else ''} to fill for this stage",
+                 f"{field_stages.STAGE_LABEL.get(st, st)} grants need: {', '.join(names)}. Fill them in "
+                 "Details, or mark one Not needed with a note.", item="")
+
+
+def _decision(g, ctx):
+    d = str(g.get("decision_date") or "").strip()[:10]
+    left = _days_to(d, _today(ctx)) if d else None
+    if left is None or left >= 0:
+        return clear()
+    return fired(f"Decision was due {d}; still {g.get('status') or 'open'}",
+                 "The funder's decision date has passed. Move the status on, or set the new date.")
+
+
+def _ask_late(g, ctx):
+    if str(g.get("status") or "").strip().lower() != "renewal due":
+        return clear()
+    ends = ctx.get("grant_end")
+    if ends is None:
+        return unknown("The renewed grants' end dates were not read for this request.")
+    end = ends.get(str(g.get("renews_grant_id") or "").strip(), "")
+    left = _days_to(end, _today(ctx)) if end else None
+    if left is None:
+        return clear()
+    sev = ("red" if left <= D.RENEWAL_ASK_LATE_DAYS else
+           "amber" if D.RENEWAL_ASK_AMBER_DAYS and left <= D.RENEWAL_ASK_AMBER_DAYS else None)
+    if not sev:
+        return clear()
+    when = f"ends in {left} days" if left >= 0 else f"ended {-left} days ago"
+    return fired(f"Current grant ends {end}; ask still at Renewal due",
+                 f"The grant this renews {when}, and the renewal ask has not moved past Renewal due. "
+                 "Send it, or move the status on.", severity=sev)
+
+
 RULES = [
     Rule("CONCERN", "concern", "ai_read", COMMITTED, "amber", True, _concern, 30,
          "The AI read of the donor's channel and email raises a red or amber concern."),
     Rule("REN-NOTSTARTED", "renewal", "renewal", COMMITTED, "amber", True, _renewal, 50,
          "The grant ends within six months (or has ended) and no renewal is started or ruled out."),
+    Rule("CONTACT-30", D.FAMILY["CONTACT-30"], "meetings", COMMITTED, D.SEVERITY["CONTACT-30"], True,
+         _contact, 83, "No email, WhatsApp, note or meeting with the donor for over a month."),
+    Rule("FIELDS-STAGE", D.FAMILY["FIELDS-STAGE"], "details", OPEN_STAGES, D.SEVERITY["FIELDS-STAGE"], True,
+         _fields, 84, "Fields the grant's stage needs are blank."),
+    Rule("DECISION-PASSED", D.FAMILY["DECISION-PASSED"], "details", PIPELINE, D.SEVERITY["DECISION-PASSED"], True,
+         _decision, 85, "The funder's decision date has passed and the ask is still open."),
+    Rule("RENEWAL-ASK-LATE", D.FAMILY["RENEWAL-ASK-LATE"], "renewal", PIPELINE, D.SEVERITY["RENEWAL-ASK-LATE"],
+         True, _ask_late, 86, "The grant a renewal ask renews ends soon and the ask has not gone out."),
 ]
