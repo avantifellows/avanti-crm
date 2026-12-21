@@ -38,7 +38,7 @@ import grant_guards as _gg, grant_mou_utilised as _gmu, grant_fcra  # grant-code
 import apierrors as _apierrors, account_names, save_fields  # save_fields: what saveRecord writes, loud on the rest
 import reporting_inputs, org_config   # org_config: private per-org values (org_config.py)
 import task_states   # which task / reporting statuses are closed; Cancelled (5 Dec 2026)
-import calendar_ingest, contact_rescreen  # calendar → meetings + attendee contacts; gate rescreen
+import calendar_ingest, contact_rescreen, form_cascade  # calendar → meetings + attendee contacts; gate rescreen; Tasks-form cascade maps
 import account_domains                  # save an account's domain learnt from its contacts
 import compliance as _compliance       # Compliance → Agreements: docs + reporting, grant by grant
 import concern_tasks                 # Giving's AI donor concern as a closable task (store 'concern')
@@ -5676,9 +5676,8 @@ def getFormConfig(user, table, rowNum=None):
             fd["value"] = next((g.get("grant_name", "") for g in _rows("grants")
                                 if g.get("grant_id") == gid), "") if gid else ""
         fields.append(fd)
-    # cascade maps for the Tasks form (account → its grants / contacts)
-    ga = {g.get("grant_name"): g.get("account") for g in _rows("grants") if g.get("grant_name")}
-    ca = {c.get("full_name"): c.get("account") for c in _rows("contacts") if c.get("full_name")}
+    # cascade maps for the Tasks form (account → its grants / contacts): form_cascade.py
+    ga, ca = form_cascade.account_map(_rows("grants"), "grant_name"), form_cascade.account_map(_rows("contacts"), "full_name")
     return {"table": table, "fields": fields, "rowNum": rowNum or "",
             "grantAccounts": ga, "contactAccounts": ca,
             "archived": _is_archived(existing.get("archived"))}

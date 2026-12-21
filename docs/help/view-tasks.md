@@ -46,8 +46,10 @@ this default view.)*
 
 ## How to use it
 
-1. **Add a task / reminder** — the **+** quick action; tie it to an account or contact so it shows
-   in context there too.
+1. **Add a task / reminder** — the **+** quick action, or **+ Task** on an account page; tie it to an
+   account or contact so it shows in context there too. Once you pick an account, the **Grant** and
+   **Contact** lists offer only that account's grants and people. After you save, the page stays
+   where it was.
 2. **Whose list** — the two buttons at the left of the toolbar: **My tasks** (the default) or
    **Everyone's tasks**. A task is yours if you own it — by transfer, as the account's FR POC,
    or (on an account with no FR POC) by the inbox its email arrived in.

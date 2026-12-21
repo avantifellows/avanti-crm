@@ -1160,7 +1160,8 @@ function _geoField(name, value, label){
   return wrap;
 }
 function _acField(name, value, options, placeholder, allowCreate){
-  var opts=(options||[]).map(function(o){return (o&&typeof o==='object')?{v:String(o.value),l:String(o.label)}:{v:String(o),l:String(o)};});
+  var norm=function(list){return (list||[]).map(function(o){return (o&&typeof o==='object')?{v:String(o.value),l:String(o.label)}:{v:String(o),l:String(o)};});};
+  var opts=norm(options);
   var wrap=document.createElement('div'); wrap.className='relative';
   var hidden=document.createElement('input'); hidden.type='hidden'; hidden.dataset.name=name; hidden.value=(value==null?'':String(value));
   var cur=opts.filter(function(o){return o.v===hidden.value;})[0];
@@ -1170,7 +1171,13 @@ function _acField(name, value, options, placeholder, allowCreate){
   menu.className='hidden absolute z-[90] left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white border border-zinc-200 rounded-lg shadow-lg text-sm';
   wrap.appendChild(disp); wrap.appendChild(hidden); wrap.appendChild(menu);
   function close(){menu.classList.add('hidden'); menu.innerHTML='';}
-  function set(v,l){hidden.value=v; disp.value=l; close();}
+  // A picked value fires 'change' on the hidden input, so a form can react (the Tasks form's
+  // account → grant/contact cascade, modules/form_cascade.js).
+  function fire(was){if(hidden.value!==was)hidden.dispatchEvent(new Event('change'));}
+  function set(v,l){var was=hidden.value; hidden.value=v; disp.value=l; close(); fire(was);}
+  // Swap the option list. clear: drop the current value when the new list doesn't have it.
+  wrap._acSet=function(list,clear){opts=norm(list);
+    if(clear&&hidden.value&&!opts.some(function(o){return o.v===hidden.value;})){var was=hidden.value; hidden.value=''; disp.value=''; fire(was);}};
   function render(){
     var q=(disp.value||'').trim(), ql=q.toLowerCase();
     var matches=opts.filter(function(o){return o.l.toLowerCase().indexOf(ql)>=0;}).slice(0,50);
@@ -1184,14 +1191,14 @@ function _acField(name, value, options, placeholder, allowCreate){
   }
   disp.addEventListener('input', function(){ if(allowCreate)hidden.value=disp.value; render(); });
   disp.addEventListener('focus', render);
-  disp.addEventListener('blur', function(){ setTimeout(function(){
+  disp.addEventListener('blur', function(){ var was=hidden.value; setTimeout(function(){
     var t=(disp.value||'').trim();
-    if(!t){ hidden.value=''; close(); return; }                       // cleared → unset
+    if(!t){ hidden.value=''; close(); fire(was); return; }            // cleared → unset
     var byL=opts.filter(function(o){return o.l.toLowerCase()===t.toLowerCase();})[0];
     if(byL){ hidden.value=byL.v; disp.value=byL.l; }
     else if(allowCreate){ hidden.value=t; }                           // free text → new value
     else { var c=opts.filter(function(o){return o.v===hidden.value;})[0]; disp.value=c?c.l:''; hidden.value=c?c.v:''; }  // ref: revert to last valid
-    close();
+    close(); fire(was);
   }, 150); });
   return wrap;
 }
@@ -1266,15 +1273,8 @@ function renderForm(cfg){
     }
   }
   window._formPrefill=null;
-  // cascade: when account changes, filter grant + contact ref lists to that account
-  var acc=document.querySelector('#mform [data-name="account"]'); if(acc&&cfg.grantAccounts){
-    var gr=document.querySelector('#mform [data-name="grant"]');
-    var ct=document.querySelector('#mform [data-name="contact"]');
-    function opts(sel){if(!sel)return [];var a=[];for(var i=0;i<sel.options.length;i++)if(sel.options[i].value)a.push(sel.options[i].value);return a;}
-    var gAll=opts(gr),cAll=opts(ct);
-    function filter(sel,all,map,chosen){var keep=sel.value;sel.innerHTML='<option value="">—</option>';all.forEach(function(o){if(!chosen||map[o]===chosen){var op=document.createElement('option');op.value=o;op.textContent=o;sel.appendChild(op);}});sel.value=keep;}
-    acc.addEventListener('change',function(){var ch=acc.value;if(gr)filter(gr,gAll,cfg.grantAccounts,ch);if(ct&&cfg.contactAccounts)filter(ct,cAll,cfg.contactAccounts,ch);});
-  }
+  // cascade: the account narrows the grant + contact pickers (modules/form_cascade.js)
+  _formCascade(cfg);
   // Archive button: only for existing Accounts / Contacts / Grants.
   var mar=document.getElementById('marchive');
   if(mar){
@@ -1485,7 +1485,7 @@ function renderNav(){var h='',first=true;
   });
   if(_canEdit()){   // editors only — viewers get a read-only CRM
     h+='<div class="px-5 mt-3 pt-3 border-t border-zinc-100 text-xs text-zinc-400 uppercase tracking-wider">Quick actions</div>';
-    h+='<a onclick="openForm(\'Tasks\',null,function(){route();})" class="flex items-center gap-3 px-5 py-2 cursor-pointer text-zinc-600 hover:bg-zinc-50">+ Task / Reminder</a>';
+    h+='<a onclick="openForm(\'Tasks\',null,function(){_routeKeep();})" class="flex items-center gap-3 px-5 py-2 cursor-pointer text-zinc-600 hover:bg-zinc-50">+ Task / Reminder</a>';
     h+='<a onclick="openInstruction()" class="flex items-center gap-3 px-5 py-2 cursor-pointer text-zinc-600 hover:bg-zinc-50">+ LLM Instruction</a>';
     if(window.ME&&ME.can_admin)
       h+='<a href="/admin/stripe-fc" class="flex items-center gap-3 px-5 py-2 cursor-pointer text-zinc-600 hover:bg-zinc-50">Bank feed (Stripe)'+
@@ -3227,7 +3227,8 @@ function _tasksCard(todos, acctName, open, id){
   return shell(rows);
 }
 var _TC_EMPTY='<div class="text-sm text-zinc-400">No open tasks. Add reporting deadlines or follow-ups here.</div>';
-function _addTaskFor(acctName){ window._formPrefill={account:acctName||''}; openForm('Tasks',null,function(){route();}); }
+// After the save, _routeKeep (modules/keep_place.js) redraws the page where it was; route() jumped to the top.
+function _addTaskFor(acctName){ window._formPrefill={account:acctName||''}; openForm('Tasks',null,function(){_routeKeep();}); }
 // One "+ Add ask" entry — pick the kind, route to the right flow. Grant → grant form
 // (account prefilled). Individual gift → inline target-gift form (per entity). Order leads
 // with the likely kind for the account type.
@@ -5454,7 +5455,7 @@ function _taskCat(r){var s=r.store;return s==='tagging'?'Tagging':(s==='followup
 function _taskOpen(it){
   if(it.store==='tagging')return _openTaggingResolver(it);
   if(it.store==='reporting')return it.grant_id?go('grant',it.grant_id):(it.account_id?go('donor',it.account_id):null);
-  if(it.store==='tasks')return openForm('Tasks',it.task_id||'',function(){route();});
+  if(it.store==='tasks')return openForm('Tasks',it.task_id||'',function(){_routeKeep();});
   if(it.store==='target_gift'){
     // The "annual ask" is a target_gift, editable inline on the Giving tab — open that
     // editor rather than dropping the user back on the page with nothing to act on.
