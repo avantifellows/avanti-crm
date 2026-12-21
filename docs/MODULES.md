@@ -69,6 +69,15 @@ the `whatsapp` group of `agent_permissions`): it returns wa.me links for given c
 (`{name}` → goes_by or first name), and skips numbers stored without a country code unless the
 caller passes `default_country_code`. Its `crm_query` still refuses the table (data-assistant `crm.py` `_DENY_TABLES`).
 `listContacts` / `getContactFull`.
+**Contact page Activity (`apps_script/modules/contact_activity.js`, Dec 2026).** `getContactFull`
+returns the account timeline as `feed` (account_events: email, Discord, notes, filed by account) and
+the contact's own email as `activity` (the `activity` table, `entity_type="contact"`, matched by the
+contact's addresses by `link_profiles.build_email_activity`, last 10, no account link needed). The
+card draws `_contactFeed(p)`: both lists merged newest first, an email kept once per minute + subject
+(reply prefixes and case ignored), since a message held in two mailboxes, or already filed on the
+account, appears in both. It used to draw `feed` alone, so a contact with no account, or linked that
+day, showed no email until the nightly rebuild. Contact items carry no Gmail link (`activity` keeps no
+message id).
 **Contact pickers (`contact_picker.py` + `apps_script/modules/contact_picker.js`, Nov 2026).** The
 account page's **Assign existing** and the institution page's **Add contact** search on the server as
 you type: `pickContacts(q, accountName, limit=60)` reads six columns of live contacts straight from

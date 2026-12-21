@@ -4134,8 +4134,8 @@ function renderContactDetail(cid){busy();run('getContactFull',[cid],function(p){
   h+=_notesCard('Contact_Profile','contact_id',cid,p.notes);
   // Tasks (inherited from the contact's account)
   h+=_tasksCard(p.todos, p.account_name);
-  // Activity feed (inherited from the contact's account)
-  h+=_feedCard(p.feed);
+  // Activity: the contact's own email + its account's timeline (modules/contact_activity.js)
+  h+=_feedCard(_contactFeed(p));
   h+=_eventsCard(p.events);
   // Grants + Donations
   if(grants.length){
