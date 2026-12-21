@@ -182,6 +182,7 @@ def getGivingHistory(user, account_ids=None):
             "decision_maker": dm[aid][1] if aid in dm else "",
             "decision_maker_id": dm[aid][2] if aid in dm and dm[aid][0] == 0 else "",
             "account_name": a.get("account_name") or "", "fr_poc": a.get("fr_poc") or "",
+            "board_poc": a.get("board_poc") or "",
             "decision_maker_role": ("Decision maker" if dm[aid][0] == 0 else "Grant Lead") if aid in dm else "",
         }
     return {"accounts": a_out, "grants": g_out, "renewals_missing": missing}

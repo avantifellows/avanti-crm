@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · Chases lead with what you act on.** On Giving's **Cultivation** tile, the columns now start with **Next step**, **FR owner**, **Stage**, **Priority** and **Last interaction** (with its days since), right after the account, followed by a **Board POC** column you can set in place. The account's giving and the other lead fields come after, in the same order as before; nothing was removed. See [Giving](page:view-giving).
+
 **21 Dec 2026 · Cultivation keeps leads apart from the funders you're working.** The Cultivation tile counted every account as a *chase*, including qualified leads nobody had contacted yet, so the number looked several times the team's real load. It now reads, for example, **13 being worked** with *+ 51 qualified leads, no outreach yet* beneath, and the sheet lists the two groups under their own headings, the ones being worked first. An account moves up once one of its asks reaches *Outreach made*. See [Giving](page:view-giving).
 
 **21 Dec 2026 · Last interaction counts notes and WhatsApp.** Giving's **Last interaction** used to count only an email from the funder or a meeting held, so an account you had called and written up, or messaged on WhatsApp, read *never*. It now also counts a WhatsApp message from them and a note someone wrote up on the account or one of its contacts. Hover the date to see which it was. What we sent with no reply still does not count. See [Giving](page:view-giving).

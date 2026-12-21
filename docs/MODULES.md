@@ -1405,12 +1405,15 @@ earlier one (`R.live` when it is still in play elsewhere: shown in full colour, 
 account's line as "1 other stage"), `ghost` for a renewal not started) and `t(rows)` (the lane total). Committed adds the issue counts (`_shIss`, over
 `_issueBuckets`), Last interaction and the needs slot. The Cultivation lane lists accounts being
 worked before qualified leads (every ask at *Qualified lead*), under a heading row each, and its tile
-counts the two apart (`modules/cultivation_split.js`). Cultivation is the 17 fields of the
-"Cultivation lead fields" sheet, one column each and in its order (`intro`, `owner`, `actor`, `stage`,
-`type`, `fc`, `pri`, `why`, `step`, `lastAt`, `since`, `interests`, `ask`, `close`, `decision`, `dm`,
-`inStage`); Pipeline is the same list in the same order, with `yearCols()` and Likely in place of
-`ask`. Every lane
-starts with the account's giving: **Giving till date** (`given[entity].total` on the account, and on
+counts the two apart (`modules/cultivation_split.js`). Cultivation (the chases) is the 17 fields of
+the "Cultivation lead fields" sheet, one column each. Since 21 Dec 2026 the ones the FR team acts on
+come first (`step`, `owner`, `stage`, `pri`, `lastAt`, `since`, then `board`: the account's
+`board_poc`, carried by `getGivingHistory`, edited through `setInlineField`), then the giving columns, then the
+rest in the sheet's order (`intro`, `actor`, `type`, `fc`, `why`, `interests`, `ask`, `close`,
+`decision`, `dm`, `inStage`). Pipeline keeps the sheet's order (giving, then `intro`, `owner`,
+`actor`, `stage`, `type`, `fc`, `pri`, `why`, `step`, `lastAt`, `since`, `interests`), with
+`yearCols()` and Likely in place of `ask`. Committed and Pipeline
+start with the account's giving: **Giving till date** (`given[entity].total` on the account, and on
 a grant row its committed money up to the viewed year, `_shWonToDate`), then **Given** in the year
 before the viewed one and in the viewed one (`_shGivenIn`: `given[entity].by_fy`, which
 `giving_history.past_giving` buckets with `grant_renewals.year_of`; with no gifts recorded, the won

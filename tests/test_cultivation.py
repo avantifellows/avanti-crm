@@ -253,3 +253,12 @@ def test_decision_maker_moves_to_one_contact_and_can_be_cleared(crm_full):
     assert cultivation.getAccountContactsBrief(USER, "ACC-ACME")["decision_makers"] == []
     with pytest.raises(ValueError):
         cultivation.setDecisionMaker(USER, "ACC-ACME", "C-NOBODY")
+
+
+def test_history_carries_the_accounts_board_poc(crm_full):
+    """The Chases sheet's Board POC column reads the account's board_poc from the history."""
+    import webdb
+    _seed(webdb)
+    with webdb._conn() as c:
+        c.execute("UPDATE accounts SET board_poc='Sample Trustee' WHERE account_id='ACC-ACME'")
+    assert giving_history.getGivingHistory(USER, ["ACC-ACME"])["accounts"]["ACC-ACME"]["board_poc"] == "Sample Trustee"

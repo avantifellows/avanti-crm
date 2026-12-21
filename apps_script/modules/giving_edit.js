@@ -1,7 +1,7 @@
 // Giving sheet: click-to-edit for the ACCOUNT's cells (Dec 2026). Grant cells (stage, FC, type,
 // likelihood, decision date, the years) edit through _shEd/_shOpen in giving_sheet.js; these edit
 // what belongs to the account, each through the write path that owns it:
-//   priority, fr_poc                      setInlineField('account', …)   (server._INLINE_EDIT)
+//   priority, fr_poc, board_poc           setInlineField('account', …)   (server._INLINE_EDIT)
 //   priority_reason, introduced_by,
 //   funder_interests                      setAccountCultivation          (cultivation.py)
 //   decision_maker                        setDecisionMaker               (cultivation.py → account_people)
@@ -40,6 +40,7 @@ function _shAccOpen(el,ev){
   else{
     var opts=f==='priority'?[['H','H · high'],['M','M · medium'],['L','L · low']]
       :f==='priority_reason'?(window._CULT_REASONS||[]).map(function(r){return [r,r];})
+      :f==='board_poc'?_boardOpts(cur).map(function(o){return [o.value,o.label];})
       :Object.keys((window.ME&&ME.team_names)||{}).map(function(k){return [k,ME.team_names[k]];})
          .sort(function(a,b){return a[1].localeCompare(b[1]);});
     if(cur&&!opts.some(function(o){return o[0]===cur;}))opts.push([cur,_who(cur)||cur]);
@@ -49,8 +50,8 @@ function _shAccOpen(el,ev){
   var save=function(){if(done)return;var v=ctl.value.trim();if(v===cur){back();return;}done=true;ctl.disabled=true;
     var patch={};patch[f]=v;
     var fail=function(){_toast('Save failed',true);_shRedraw();};
-    if(f==='priority'||f==='fr_poc')
-      runF('setInlineField',['account',aid,f,v],function(r){if(!r||!r.ok)return fail();_shAccDone(aid,patch,f==='fr_poc'?'FR owner saved':'Priority saved');},fail);
+    if(f==='priority'||f==='fr_poc'||f==='board_poc')
+      runF('setInlineField',['account',aid,f,v],function(r){if(!r||!r.ok)return fail();_shAccDone(aid,patch,{fr_poc:'FR owner saved',board_poc:'Board POC saved'}[f]||'Priority saved');},fail);
     else run('setAccountCultivation',[aid,f,v],function(r){if(!r||!r.ok)return fail();_shAccDone(aid,patch);});};
   ctl.onclick=function(e){e.stopPropagation();};
   ctl.onkeydown=function(e){if(e.key==='Escape'){e.stopPropagation();back();}if(text&&e.key==='Enter')save();};

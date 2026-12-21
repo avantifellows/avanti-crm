@@ -132,7 +132,7 @@ HIST = {"accounts": {
     "ACC-Gamma": {"given": {}, "grants": [{"grant_id": "GX", "grant_name": "Earlier", "status": "Signed",
                                            "entity": "AF India", "fy": {"25": 30, "26": 40}}], "next_step": None},
     "ACC-Delta": {"priority": "H", "priority_reason": "Warm intro", "introduced_by": "Ravi Test (board)",
-                  "funder_interests": "STEM, girls", "last_heard": "2026-12-01", "last_heard_from": "email",
+                  "funder_interests": "STEM, girls", "board_poc": "Sample Trustee", "last_heard": "2026-12-01", "last_heard_from": "email",
                   "last_heard_days": 17, "decision_maker": "Asha Example", "decision_maker_role": "Decision maker",
                   "next_step": {"title": "Send the concept note", "deadline": "2099-01-05", "assignee": "TM-1"},
                   "given": {}, "grants": []}},
@@ -193,10 +193,15 @@ def test_each_lane_has_its_own_columns():
             "Next step", "Last interaction", "Days since", "Funder interests"]
     assert lab("pipeline") == ["Account"] + giving + lead + yrs + ["Likely", "Expected closure", "Decision date",
                                                               "Decision maker", "In stage since"], \
-        "the same fields in the same order as Cultivation, the ask as three years"
-    assert lab("cultivation") == ["Account"] + giving + lead + ["Potential ask", "Expected closure", "Decision date",
-                                                                "Decision maker", "In stage since"], \
-        "the 17 fields of the Cultivation lead sheet, in its order"
+        "the lead sheet's fields in its order, the ask as three years"
+    # Chases (21 Dec 2026): the columns the FR team acts on first, then the rest in their old order.
+    assert lab("cultivation") == ["Account", "Next step", "FR owner", "Stage", "Priority", "Last interaction", "Days since",
+                                  "Board POC"] \
+        + giving + ["Introduced by", "Next action owner", "Type", "FC", "Priority reason", "Funder interests",
+                    "Potential ask", "Expected closure", "Decision date", "Decision maker", "In stage since"], \
+        "the 17 lead fields plus the giving columns, the daily ones first"
+    assert sorted(lab("cultivation")) == sorted(["Account", "Board POC"] + giving + lead + ["Potential ask", "Expected closure",
+                                                 "Decision date", "Decision maker", "In stage since"]), "nothing dropped"
 
 
 def test_given_by_year_reads_gifts_by_year_else_the_won_grants_that_year():
@@ -324,10 +329,11 @@ def test_cultivation_row_shows_every_lead_field_in_its_own_cell():
     assert "Send the concept note" in cell["Next step"] and "Jan" in cell["Next step"], "with its due date"
     assert "Dec" in cell["Last interaction"] and "17d" in cell["Days since"]
     assert "STEM, girls" in cell["Funder interests"]
+    assert "Sample Trustee" in cell["Board POC"]
     assert "Asha Example" in cell["Decision maker"]
     assert "Aug" in cell["In stage since"] and "120d" in cell["In stage since"]
     assert 'data-f="decision_date"' in row and 'data-f="fc_nfc"' in row and 'data-f="status"' in row
-    for f in ("introduced_by", "fr_poc", "task", "priority", "priority_reason", "funder_interests", "decision_maker"):
+    for f in ("introduced_by", "fr_poc", "board_poc", "task", "priority", "priority_reason", "funder_interests", "decision_maker"):
         assert f'data-acc="ACC-Delta" data-f="{f}"' in row, f"the account's {f} is click-to-edit"
     assert 'data-f="grant_type"' in row
     assert "text-amber-700" in row.split("120d")[0][-60:], "over 90 days in stage reads amber"

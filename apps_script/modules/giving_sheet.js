@@ -264,7 +264,8 @@ function _shCols(lane,c){
      a:function(A){if(!X)return wait;var v=_shGivenIn(A,c.ent,yy);if(!v)return '';
        return _shMoney(v,cur,_shGiven(A,c.ent)?'text-zinc-700':'text-zinc-500')+(_shGiven(A,c.ent)?'':' <span class="text-[10px] text-zinc-400">grants</span>');},
      g:function(){return '';},t:function(rows){return rows.reduce(function(s,A){return s+_shGivenIn(A,c.ent,yy);},0);}};};
-  // The account's giving comes first on every tile, right after its name (Dec 2026).
+  // The account's giving comes right after its name on Committed and Pipeline (Dec 2026);
+  // Cultivation puts the columns a chase is worked from before it.
   var giving=[given,givenYr(0),givenYr(1)];
   var type=cols[0],fc=cols[1],owner=cols[2],stage=cols[3];
   // Account-level cells read the account's history (giving_history); '…' until it lands.
@@ -276,6 +277,9 @@ function _shCols(lane,c){
   // each. Introduced by, Priority, its reason and Funder interests are set on the account page's
   // Cultivation card; the next step and its owner are the account's soonest open task.
   var intro={h:'Introduced by',tip:'Who brought us to this funder. Click to edit.',cls:'ctxt',a:acc(function(x,A){return ae(A,'introduced_by',txt(x.introduced_by));}),g:none};
+  // Board POC: the board member who sponsors the account (a staff id, a name, or a pair; _who names them).
+  var board={h:'Board POC',tip:'The board member who sponsors this account. Click to edit.',
+     a:acc(function(x,A){return ae(A,'board_poc',x.board_poc?txt(_who(x.board_poc)):'');}),g:none};
   var actor={h:'Next action owner',tip:'Who does the next step: the assignee of the soonest open task',
      a:acc(function(x,A){return ae(A,'task',x.next_step&&x.next_step.assignee?txt(_who(x.next_step.assignee)):'');}),g:none};
   var pri={h:'Priority',tip:'How much we want this funder: H / M / L. Click to edit.',
@@ -307,7 +311,8 @@ function _shCols(lane,c){
       a:function(A){return _shIss(A.gs.map(function(r){return r.g;}),k[0]);},g:function(R){return R.k==='grant'?_shIss([R.g],k[0]):'';}};}))
       .concat([heard,{h:'',a:function(A){return A.aid?_needsSlot(A.aid,(c.counts||{})[A.aid]||0):'';},g:none}]);
   }else if(lane==='pipeline'){
-    // The same lead fields in the same order as Cultivation; the ask is the three years (the
+    // The Cultivation lead fields in the lead sheet's order (Cultivation itself puts the daily
+    // ones first since 21 Dec 2026); the ask is the three years (the
     // year before, the viewed year, the year after) with its likelihood, in place of one amount.
     var likely={h:'Likely',tip:'Likelihood the ask lands',a:function(A){var o=one(A,function(R){return ed(R,'likelihood',esc(R.g.likelihood||''));});return o!==null?o:esc(A.lead?A.lead.g.likelihood||'':'');},
        g:function(R){return R.k==='grant'?ed(R,'likelihood',esc(R.g.likelihood||'')):'';}};
@@ -317,7 +322,11 @@ function _shCols(lane,c){
     cols=giving.concat([intro,owner,actor,stage,type,fc,pri,why,step,lastAt,since,interests]).concat(yearCols())
       .concat([likely,pclose,decision,dm,inStage]);
   }else{
-    // In the sheet's order.
+    // Chases (21 Dec 2026, the FR team): the columns they act on every day come first, right
+    // after Account: Next step, FR owner, Stage, Priority, Last interaction (and its Days since),
+    // and Board POC, added back the same day.
+    // Then everything else in its earlier order, the giving columns first. Pipeline keeps the
+    // lead sheet's order for now.
     var askI=function(A){return A.v[1]?1:(A.v[2]?2:1);};
     var ask={h:'Potential ask',num:1,cur:1,tip:'What we expect to ask, in the year we expect it: '+c.labs[1]+', else '+c.labs[2],
        a:function(A){var i=askI(A);return A.one?_shAmt(A.one,i,c.yrs[i],cur,c.edit):_shMoney(A.v[i],cur,'text-teal-700');},
@@ -326,7 +335,7 @@ function _shCols(lane,c){
     var close={h:'Expected closure',tip:'The year the ask sits in. Move the amount to another year to change it.',
        a:function(A){var i=askI(A);return A.v[i]?'<span class="text-zinc-600">'+esc(c.labs[i])+'</span>':'';},
        g:function(R){var i=R.v[1]?1:(R.v[2]?2:0);return R.k==='grant'&&R.v[i]?esc(c.labs[i]):'';}};
-    cols=giving.concat([intro,owner,actor,stage,type,fc,pri,why,step,lastAt,since,interests,ask,close,decision,dm,inStage]);
+    cols=[step,owner,stage,pri,lastAt,since,board].concat(giving,[intro,actor,type,fc,why,interests,ask,close,decision,dm,inStage]);
   }
   return cols;}
 

@@ -188,25 +188,30 @@ Viewers who cannot edit see the same sheet as text.
 ## The Cultivation tile has its own columns
 
 An ask in Cultivation owes no paperwork yet, so the year columns, Likely and the issue counts say
-little about it. The Cultivation tile shows the 17 lead fields instead, one column each, in this
-order. Pipeline shows the same columns in the same order, with the three years and Likely where
-Cultivation has Potential ask:
+little about it. The Cultivation tile (the *chases*) shows the 17 lead fields instead, one column
+each, plus the account's Board POC. The columns the team works a chase from come first, right after **Account**: **Next step**,
+**FR owner**, **Stage**, **Priority**, **Last interaction**, **Days since** and **Board POC**. Then the account's
+giving, then the rest, in this order. Pipeline shows the same fields in the lead sheet's order (the
+giving columns, then Introduced by, FR owner, Next action owner, Stage, Type, FC, Priority, Priority
+reason, Next step, Last interaction, Days since, Funder interests), with the three years and Likely
+where Cultivation has Potential ask:
 
 | Column | What it holds | Where you set it |
 |---|---|---|
 | **Account** | The funder | — |
-| **Giving till date · Given FY26 · Given FY27** | What the account has given: so far, and in each of the two years (see above) | Worked out |
-| **Introduced by** | Who brought us to them | Click it here |
-| **FR owner** | The account's FR POC, accountable for moving it | Click it here |
-| **Next action owner** | Who does the next step: the assignee of the soonest open task | Click it: opens the task |
-| **Stage** | Qualified lead, Outreach made, In conversation, Concept note | Click it here |
-| **Type** | CSR / Foundation / Corporate / Individual, per grant | Click it here |
-| **FC** | FC or NFC | Click it here |
-| **Priority** | H / M / L | Click it here |
-| **Priority reason** | *Size of potential gift*, *Strong fit*, *Warm intro*, *Timing*, *Low fit*, *Unresponsive*, *Small ticket* | Click it here |
 | **Next step** | The soonest open task on the account, with its due date (red when late). *none* means nobody has one: click it to add one | Click it: opens the task, or a new one |
+| **FR owner** | The account's FR POC, accountable for moving it | Click it here |
+| **Stage** | Qualified lead, Outreach made, In conversation, Concept note | Click it here |
+| **Priority** | H / M / L | Click it here |
 | **Last interaction** | The last real contact: an email or WhatsApp message **from them**, a note someone wrote up on the account or one of its contacts (a call, a meeting), or a meeting held. Hover the date to see which. What we sent with no reply does not count. *never* when none of these has happened | Worked out |
 | **Days since** | Days since the last interaction, amber past 90 | Worked out |
+| **Board POC** | The board member who sponsors the account (Cultivation only) | Click it here |
+| **Giving till date · Given FY26 · Given FY27** | What the account has given: so far, and in each of the two years (see above) | Worked out |
+| **Introduced by** | Who brought us to them | Click it here |
+| **Next action owner** | Who does the next step: the assignee of the soonest open task | Click it: opens the task |
+| **Type** | CSR / Foundation / Corporate / Individual, per grant | Click it here |
+| **FC** | FC or NFC | Click it here |
+| **Priority reason** | *Size of potential gift*, *Strong fit*, *Warm intro*, *Timing*, *Low fit*, *Unresponsive*, *Small ticket* | Click it here |
 | **Funder interests** | What they fund: geography, theme, grade, ticket size | Click it here |
 | **Potential ask** | What we expect to ask: this year's amount, else next year's | Click it here |
 | **Expected closure** | The year the ask sits in. Move the amount to another year to change it | The ask |
@@ -214,8 +219,8 @@ Cultivation has Potential ask:
 | **Decision maker** | The person tagged *Decision maker* in **Who to talk to** on the account, else its Grant Lead | Click it: pick one of the account's contacts |
 | **In stage since** | The date the stage last changed, and days since (amber past 90). The CRM's history of stage changes starts in June 2026, so an older ask counts from then | Worked out |
 
-The giving columns come right after **Account** on every tile, so a funder's history is the first
-thing you see. The sheet is wide: scroll it sideways and the Account column stays in place. Each
+On Committed and Pipeline the giving columns come right after **Account**, so a funder's history
+is the first thing you see; on Cultivation they follow the columns a chase is worked from. The sheet is wide: scroll it sideways and the Account column stays in place. Each
 tile's totals sit on the **Total** row under its name.
 
 Every cell you can set is a click away (editors only): click it, pick or type, and it saves. The
