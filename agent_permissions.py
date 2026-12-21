@@ -66,12 +66,12 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                      frozenset({E, F, A}), frozenset({
                          "mapDonation", "setTxnStatus", "resolveTagging", "bulkIgnoreTagging",
                          "getDonorHintNever", "setDonorHintNever", "cleanWorkplaceMatches"})),
-    "receipts": ("Receipts", "Receipt type, method, recipients, generate the PDF, skip, the queue, and "
-                 "emailing a receipt to the donor",
+    "receipts": ("Receipts", "Receipt type, method, recipients, generate the PDF, skip, the queue, "
+                 "emailing a receipt to the donor, and linking a scanned or uploaded receipt to a gift",
                  frozenset({E, F, A}), frozenset({
                      "setReceiptType", "setReceiptMethod", "setReceiptRecipients", "generateReceipt",
                      "listReceiptQueue", "skipReceipt", "startReceiptEmailCheck", "getReceiptEmailCheck",
-                     "sendReceipt"})),
+                     "sendReceipt", "receiptCandidates", "attachReceipt", "uploadReceipt"})),
     "money_admin": ("Imports and adjustments", "Donation imports (Stripe, Razorpay, Chase, Benevity, Bonterra, "
                     "Fidelity, GiveFreely), the bank feed, cheque OCR, deposit fee adjustments, expense-head "
                     "tags",
