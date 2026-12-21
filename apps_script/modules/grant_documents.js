@@ -23,7 +23,7 @@ function _gDocState(r){
     var can=o.source==='default'?!!(window.ME&&ME.can_admin):_canEdit();
     var acts=can?(o.source==='default'?'':' · <a class="text-teal-700 hover:underline cursor-pointer" onclick="_gDocNotNeeded('+aesc(JSON.stringify(r.col))+')">edit</a>')+
       ' · <a class="text-teal-700 hover:underline cursor-pointer" onclick="_flagUndo('+aesc(JSON.stringify(o.id||''))+')">Needed again</a>':'';
-    return '<div class="text-zinc-600">'+esc(head)+'</div>'+
+    return '<div class="text-zinc-600 whitespace-nowrap">'+esc(head)+'</div>'+
       '<div class="text-xs text-zinc-500" data-doc-note>'+(o.note?'“'+esc(o.note)+'”':'')+(who?' · '+esc(who):'')+acts+'</div>';
   }
   if(r.state==='optional')return '<span class="text-zinc-400">Optional</span>';

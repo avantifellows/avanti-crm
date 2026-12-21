@@ -1705,8 +1705,53 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
   "Pipeline"); FR POC, Ops POC and Board POC on a key-facts line.
 - **Narrow screens**: key/value grids one column under 900px, tables as cards under 700px.
 - **Left as it was**: Giving keeps `issues.js`. (The account page moved to boxes and the rail in
-  PR 8, and `grant_sections.js` was deleted.) The AI concern stays account-wide (undecided). The boxes'
-  contents are unchanged until PRs 5-7.
+  PR 8, and `grant_sections.js` was deleted.) The AI concern stays account-wide (undecided). Details
+  and Documents are drawn by their own modules since PR 7 (below); the other boxes wait for PRs 5-6.
+
+### Details by stage, Documents and the proposed flags (`field_stages.py`, `grant_documents.py`, `flag_decisions.py`, December 2026)
+PR 7 of `docs/PLAN-grant-page-redesign.md`.
+
+- **`field_stages.py`** holds design board 4's table as data: `FIELDS` (key, label, group, the grant
+  columns it reads, its mode per stage) over `STAGES` = cultivation, pipeline, committed (the
+  `grant_funnel.bucket`s) plus ended and lost (`stage_of`). Modes: `show`, `view` (read-only: the
+  grant code once won), `move` (drawn in another box: meeting cadence → Meetings, MoU status →
+  Documents, the money terms → Budget) and `hide`. A moved field stays in Details until its box is in
+  `BOXES_READY` (meetings, documents today; PR 6 adds budget). AF USA hides `AF_INDIA_ONLY` (the money
+  terms). `layout(g, fr_poc, board_poc)` is what `getGrantPage` sends as `details`: every field with
+  its `mode`, `where` it is drawn, `core` and `blank`, plus `missing` (the `CORE` fields blank at this
+  stage, which FIELDS-STAGE reads). **Hiding is display only**: no write path reads it.
+  `grant_details.js` draws it through the single-field inline editors and never calls `saveRecord`
+  (on edit that is full-record); `tests/test_field_stages.py` holds a hidden field's value through an
+  inline edit and a full Edit-form save.
+- **`grant_documents.py`** `view(g, snap, who)` is `getGrantPage`'s `documents`: six rows
+  (`flag_rules_docs.DOCUMENTS`), each `have` / `missing` / `not_needed` / `optional`, and the box title
+  "Documents · N of M needed". Not needed is a `flag_suppressions` row, code `DOC-NEEDED`, item = the
+  link column, set through `setNotNeeded` with a required note (`grant_documents.js`, lifted with
+  `_flagUndo`). It covers today's DOC-MOU / DOC-BUDGET for that document only
+  (`flag_decisions.covers`, `ALIAS_ITEM`), so a Not needed MoU clears "No MoU" now; a whole-flag
+  switch-off on DOC-MOU covers the MoU row and nothing else. `flag_suppressions.covering()` finds the
+  switch-off for one item.
+- **`flag_decisions.py`** holds every open decision and switch. `SWITCHED_ON` lists the nine proposed
+  rules, all `False`; `flag_engine.registry()` returns only the rules switched on (`all_rules()` has
+  all 23), and `context()` builds a source only for a rule that is on, so production shows exactly
+  today's flags (`tests/test_flag_rules_proposed.py`; PR 2's parity test is untouched). Turning a rule
+  on is one line there. DOC-NEEDED, once on, replaces DOC-MOU and DOC-BUDGET (`REPLACES`).
+
+| Rule | File | Box | Waits on (docs/FLAGS.md) | Setting in `flag_decisions.py` |
+|---|---|---|---|---|
+| PAY-OVERDUE | `flag_rules_money.py` | Disbursement schedule | red or amber; whether Ended grants count (problem 2) | `PAY_OVERDUE_STATUSES`, `SEVERITY` |
+| BUD-LINE-OVER | `flag_rules_money.py` | Budget | decision 2: the Budget app's definition | `LINE_OVER_ADHERENT_ONLY` |
+| BUD-UNSPENT | `flag_rules_money.py` | Budget | decisions 2 and 8 | `UNSPENT_BELOW_PCT` |
+| CONTACT-30 | `flag_rules_stage.py` | Meetings | decision 6: one threshold with Giving's 90 days | `CONTACT_DAYS` |
+| DOC-NEEDED | `flag_rules_docs.py` | Documents | decision 5: defaults by kind (AF USA) set first | `DOCS_NEEDED_BY_DEFAULT` |
+| COMMS-NOPLAN | `flag_rules_delivery.py` | Comms plan | decision 5 | — |
+| FIELDS-STAGE | `flag_rules_stage.py` | Details | decision 1: the core list | `field_stages.CORE` |
+| DECISION-PASSED | `flag_rules_stage.py` | Details | decision 1 (the decision date field) | — |
+| RENEWAL-ASK-LATE | `flag_rules_stage.py` | Details | decision 4: the window, AF USA exempt | `RENEWAL_ASK_LATE_DAYS`, `RENEWAL_ASK_AMBER_DAYS` |
+
+  FR-UNCHECKED turns amber from `FR_UNCHECKED_AMBER_FROM` (decision 3; `None` keeps it info).
+  `NUDGE_FAMILIES` keeps the relationship, comms, fields and pipeline flags out of the health rating,
+  as the AI concern and renewal are.
 
 ### Tasks from the grant page and tasks linked to flags (`flag_tasks.py`, `task_list.js`, December 2026)
 PR 5 of `docs/PLAN-grant-page-redesign.md`. The FR team asked to mark tasks done, edit and close them

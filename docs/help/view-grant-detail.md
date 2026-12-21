@@ -26,18 +26,11 @@ with a note, is in [Flags on the grant page](page:grant-flags).
   counted on [Giving](page:view-giving).
 - **Tasks**: this grant's own open tasks. The account's other tasks are on the account page.
   Click a task for its evidence, **Open** and **✓ Done**.
-- **Details** comes next, in four groups:
-  - **Pipeline**: Likelihood (High / Medium / Low), Submission deadline and Decision date. A
-    Rejected or Deprioritized grant shows its reason here. See
-    [Numbers, status colours and tables](page:numbers-and-status-colours).
-  - **Term and people**: the Term (start → end on one line: click either date to change it),
-    FR POC, Ops POC and meeting cadence. The FR POC belongs to the account, so changing it here
-    changes it for all of that donor's grants.
-  - **Classification**: grant code, donor type, FC / NFC, currency, entity, cost centres,
-    flexibility, line-item adherence, utilisation rule, reserves & surplus, and the link to the
-    Budget app.
-  - **Renewal**: which grant this one renews and which renews it, with **Start renewal** and
-    **Not renewing** buttons on a grant we won.
+- **Details** comes next, and shows the fields for the grant's stage (see *Details by stage*
+  below). Its groups are **Pipeline**, **Term and people**, **Classification**, **Money terms**
+  and **Renewal** (which grant this one renews and which renews it, with **Start renewal** and
+  **Not renewing** on a grant we won). The FR POC belongs to the account, so changing it here
+  changes it for all of that donor's grants; the Board POC is the account's and read-only here.
 - **Then Money** ([Committed and received](page:committed-and-received), with the payout schedule,
   the linked gifts and their receipts; then Budget and utilisation), **Delivery**
   (Documents, Reporting, MoU summary) and **Relationship** (Meetings, Comms plan, Notes, and the
@@ -47,6 +40,47 @@ with a note, is in [Flags on the grant page](page:grant-flags).
 - **Actions keep your place.** Marking a report done, reopening or deleting one, saving the
   reporting or meeting form, or marking a meeting held or missed refreshes the page without
   jumping back to the top.
+
+## Details by stage
+
+A lead does not need a cost centre, and a signed grant does not need a submission deadline, so
+Details shows the fields that matter at the grant's stage and folds the rest away:
+
+| Stage | Shown | Read-only | Moved to another box |
+|---|---|---|---|
+| **Cultivation** (lead to concept note) | Likelihood, submission deadline, FR POC, Board POC, grant code, donor type, currency, entity | | |
+| **Pipeline** (Renewal due, Sent, final stages) | Likelihood, decision date, term, FR POC, Board POC, grant code, donor type, FC / NFC, currency, entity, renewal | | |
+| **Committed** (Approved, Signed) | Term, FR POC, Board POC, Ops POC, donor type, FC / NFC, currency, entity, renewal, the money terms (cost centres, flexibility, line-item adherence, utilisation rule, reserves and surplus, Budget app link) | Grant code: the Budget app joins on it, so change it from **Edit** | Meeting cadence → **Meetings**; MoU status → **Documents** |
+| **Ended** | Renewal | Term, the people, the classification and the money terms | MoU status → **Documents** |
+| **Rejected, deprioritised or paused** | The reason we lost or passed | FR POC, Board POC, grant code, donor type, currency, entity | |
+
+An AF USA grant never shows the money terms: they belong to the Budget app, which carries AF
+India grants only. A grant with no status shows every field.
+
+- **Show all fields** at the bottom of Details lists the fields not used at this stage. A value in
+  one of them is **kept**: hiding a field only changes what the page shows, never what is saved.
+  The fields there still edit in place.
+- The **status** is not in Details: it shows once, in the header.
+
+## Documents: Needed or Not needed
+
+The **Documents** box lists six documents, one row each: **MoU / grant letter**, **Proposal**,
+**Budget**, **Reports**, **KPIs** and the **Drive folder**. Each row has its link (click to add
+or change it, ↗ opens it) and whether the grant needs it:
+
+- **Needed**: the MoU, proposal, budget and reports are needed by default. One with no link reads
+  *Needed · missing*.
+- **Not needed**: some grants will never have one of them (an internal transfer has no proposal).
+  Click **Not needed…** on its row, write **why** (the note is required) and **Save**. The row then
+  shows the note, who set it and when: *“An internal transfer” · Asha Example, 2026-12-20 · edit ·
+  Needed again*. **edit** changes the note; **Needed again** turns it back on and asks why. An admin
+  can mark a document not needed for every grant of a kind (*Not needed (default for AF USA)*).
+- **Optional**: KPIs and the Drive folder are shown with their link but never counted.
+
+The box's title counts what is needed: **Documents · 2 of 4 needed** means four documents are
+needed and two are linked. Marking the MoU or budget document Not needed also clears the grant's
+*No MoU* or *No budget doc* flag, with the same note. At Committed and Ended the box also holds
+the grant's **MoU status** (the MoU summary stays in its own box).
 
 ## What a grant carries
 
