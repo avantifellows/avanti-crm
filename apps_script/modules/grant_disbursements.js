@@ -4,7 +4,7 @@
 // money section in each grant below budget". A card in the grant page's money section, under Budget
 // by year: one row per expected payout (due date, amount, note, status), an add row at the bottom,
 // and the total scheduled against the grant's committed total. The page mounts it with one line,
-// _gSec('disb','Disbursement schedule',_gDisbSlot(id,cur)), and the card loads its own rows after
+// _gDisbSlot(id,cur) in its 'disb' box (grant_page.js), and the card loads its own rows after
 // the page draws (getGrantDisbursements), so getGrantFull carries nothing new.
 //
 // Each field saves on change or Enter (Esc puts the old value back) through editGrantDisbursement,

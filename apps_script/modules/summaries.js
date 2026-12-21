@@ -80,7 +80,7 @@
   };
   window._sumLoad=function(kind,id){runF('getSummary',[kind,id],function(r){draw(kind,id,r);},function(){});};
   // data-loaded: the grant page hides an AI-read section that loaded with nothing in it
-  // (modules/grant_sections.js) — before this, an empty placeholder and an empty result look alike.
+  // (box.js, hideIfEmpty) — before this, an empty placeholder and an empty result look alike.
   function draw(kind,id,r){var e=document.getElementById(hid(kind,id));if(e){e.innerHTML=render(kind,id,r||{});e.setAttribute('data-loaded','1');}}
 
   function render(kind,id,r){
