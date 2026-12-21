@@ -157,7 +157,7 @@ list in the CRM does the same.
 **Editing a cell.** Every value reads as plain text. Hover a row and the values you can change
 get a dotted underline; click one (or Tab to it and press Enter) and it becomes a dropdown, a
 date or a number box, just for that cell. Pick a value and it saves; press **Esc** or click away
-to leave it as it was. An empty Likely or Decision shows a faint **—** on hover, to click.
+to leave it as it was. An empty Likely or Decision shows a faint **—** on hover. Click anywhere in an editable cell, not only on the **—**, to edit it; a click on the account name, or on a cell you can't edit, opens the account or grant.
 
 **Changing a stage moves the row.** The stage list is grouped by where each stage lands
 (Committed, Pipeline, Cultivation, Off the sheet). Pick *Signed* on a pipeline grant and it saves

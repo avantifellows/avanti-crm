@@ -100,6 +100,18 @@ function _shEd(id,field,html,title){
   return '<span class="she'+(html?'':' shph')+'" tabindex="0" data-id="'+esc(id)+'" data-f="'+field+'"'+(title?' title="'+esc(title)+'"':'')+
     ' onclick="_shOpen(this,event)" onkeydown="if(event.key===\'Enter\')_shOpen(this,event)">'+(html||'—')+'</span>';}
 
+// A click anywhere in a cell that holds an editable value edits that value. An empty value is
+// a faint — about 11×16 px in a cell several times that size, and a click on the rest of the
+// cell used to fall through to the row and open the grant (FR call, 21 Dec 2026). The row's
+// onclick asks this first; true = the click went to the cell's editor. The account name cell
+// keeps its own link and caret.
+function _shCell(ev){
+  var t=ev&&ev.target,td=t&&t.closest?t.closest('td'):null;
+  if(!td||td.classList.contains('gname'))return false;
+  if(td.querySelector('select,input,textarea'))return true;   // its editor is open: stay on the page
+  var el=td.querySelector('.she');if(!el)return false;
+  el.click();return true;}
+
 function _shAmt(r,i,yy,cur,edit){
   var v=r.v[i],shown=v?esc(money(v,cur)):'';
   var cls=v?(r.lane==='committed'?'font-medium text-zinc-900':'text-teal-700'):'';
@@ -356,7 +368,7 @@ function _givingSheet(ctx){
       if(nOld)sub+=(sub?' · ':'')+nOld+' earlier';
       var link=A.aid?'<a class="text-teal-700 hover:underline cursor-pointer" onclick="event.stopPropagation();go(\'donor\',\''+esc(A.aid)+'\')">'+esc(A.acct)+'</a>':esc(A.acct);
       var to=canOpen?"_shToggle('"+esc(A.aid)+"')":(A.one&&A.one.k==='grant'?"go('grant','"+esc(A.one.id)+"')":(A.aid?"go('donor','"+esc(A.aid)+"')":''));
-      h+='<tr class="gacct'+(to?' click':'')+(A.rs.every(function(r){return r.k==='ghost';})?' gghost':'')+'"'+(to?' onclick="'+to+'"':'')+'>'+
+      h+='<tr class="gacct'+(to?' click':'')+(A.rs.every(function(r){return r.k==='ghost';})?' gghost':'')+'"'+(to?' onclick="if(!_shCell(event))'+to+'"':'')+'>'+
         (ctx.sel?'<td onclick="event.stopPropagation()">'+(ids?'<input type="checkbox" title="Select this account’s grants" onchange="_gtoggleMany(\''+esc(ids)+'\',this.checked)">':'')+'</td>':'')+
         '<td class="gname" title="'+esc(A.acct)+'">'+chev+link+(sub?'<div class="gsub" title="'+esc(sub)+'">'+esc(sub)+'</div>':'')+'</td>'+
         cols.map(function(k){return '<td class="'+(k.num?'text-right':'')+(k.cur?' gcur':'')+(k.cls?' '+k.cls:'')+'">'+k.a(A)+'</td>';}).join('')+'</tr>';
@@ -365,7 +377,7 @@ function _givingSheet(ctx){
         R.brief=R.brief||A.briefs[R.id]||null;
         var g=R.g||{},b=R.brief||g,ren=b.renews_grant_id&&A.briefs[b.renews_grant_id];
         var nm=_issGrantName(g),term=[g.start_date,g.end_date].filter(Boolean).map(function(d){return String(d).slice(0,7);}).join(' → ');
-        h+='<tr class="gkid click'+(R.k==='hist'&&!R.live?' ghist':'')+(R.k==='ghost'?' gghost':'')+'" onclick="go(\'grant\',\''+esc(R.id)+'\')">'+
+        h+='<tr class="gkid click'+(R.k==='hist'&&!R.live?' ghist':'')+(R.k==='ghost'?' gghost':'')+'" onclick="if(!_shCell(event))go(\'grant\',\''+esc(R.id)+'\')">'+
           (ctx.sel?'<td onclick="event.stopPropagation()">'+(R.k==='grant'?'<input type="checkbox" title="Select grant" onchange="_gtoggleMany(\''+esc(R.id)+'\',this.checked)">':'')+'</td>':'')+
           '<td class="gname" title="'+esc((g.grant_name||'')+(g.grant_code?' ('+g.grant_code+')':'')+(term?'\n'+term:'')+(ren?'\nRenews '+(ren.grant_name||ren.grant_code):'')+_shUtilTip(g))+'">'+
             '<span class="text-zinc-600">'+esc(nm)+'</span>'+(ren?' <span class="text-[11px] text-teal-700" title="Renews '+esc(ren.grant_name||'')+'">↻</span>':'')+
