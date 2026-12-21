@@ -171,3 +171,21 @@ def test_assign_updates_the_account_page_in_place_without_a_reload():
     assert got["call"] == ["assignContact", ["C-2", "Acme"]]
     assert got["routed"] == 0 and got["drawn"] == 1 and got["hidden"]
     assert got["contacts"] == [["C-1", "Asha", None, None], ["C-2", "Bina", "CFO", "b@t.test"]]
+
+
+@node
+def test_assign_refetches_in_place_when_the_contacts_emails_came_with_them():
+    """email_rekey filed some of their mail under the account: the timeline changed, so the page
+    refetches in place (_routeKeep) rather than redrawing the cached payload."""
+    got = _node("""
+      var ROUTED=0, KEPT=0, DRAWN=0, TOASTS=[]; route=function(){ROUTED++;}; function _routeKeep(){KEPT++;}
+      function _drawDonor(){DRAWN++;} _toast=function(t){TOASTS.push(t);};
+      window._dP={account:{account_name:'Acme'},contacts:[]};
+      _openAssignContact('Acme');
+      CALLS[0].cb({rows:[{id:'C-2',name:'Bina',email:'b@t.test',role:'CFO',account:''}],total:1});
+      _cpAssign('C-2');
+      CALLS[1].cb({ok:true,id:'C-2',emails:3});
+      OUT.kept=KEPT; OUT.routed=ROUTED; OUT.drawn=DRAWN; OUT.toast=TOASTS[0];
+    """)
+    assert (got["kept"], got["routed"], got["drawn"]) == (1, 0, 0)
+    assert got["toast"] == "Assigned Bina to Acme, with 3 of their emails"

@@ -64,7 +64,15 @@ a sequence number drops any answer older than the latest query. They used to cal
 whole Contacts page with every giving/event/task join: ~2.2 s and 3.7 MB on prod) and draw nothing
 until it arrived; `pickContacts` is ~15 ms and ~7 KB. Editor-only (not in `_READ_OK`); the connector
 may call it (`agent_rpc.ALLOW_READS`). After `assignContact`, the account page adds the row to its
-cached `_dP.contacts` and redraws (`_drawDonor`) instead of refetching `getDonorFull`.
+cached `_dP.contacts` and redraws (`_drawDonor`) instead of refetching `getDonorFull`, unless the
+contact's mail was re-keyed (below), when it refetches in place (`_routeKeep`).
+**Mail follows a linked contact (`email_rekey.py`, Dec 2026).** `assignContact` and `saveRecord` on
+Contacts (create, or an edit that changes `account`, `primary_email` or `other_emails`) call
+`email_rekey.on_contact_saved`, which runs the nightly `email:` pass for that one contact on the
+SQLite `emails` and `account_events` tables: the owning account is `link_profiles.build_email_map`'s
+rule (account_id, else the first account name that resolves) and `counterparties()` drops our own
+and bank addresses, so tonight's rebuild files the mail the same way. Add-only; a failure is logged
+with its traceback and leaves the link saved (`assignContact` returns `emails: -1`).
 **Goes by (`goes_by`, Nov 2026).** TEXT column, blank by default: the name a message greets the
 contact by when it isn't their first name ("Shar" for Bina Sethi). On the contact form, inline
 on the contact page (`_INLINE_EDIT["contact"]`, drawn by `apps_script/modules/contact_profile.js`),

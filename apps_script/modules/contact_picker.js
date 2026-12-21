@@ -51,13 +51,16 @@ function _openAssignContact(acctName){
   _cpSearch('',acctName,draw,true);
 }
 // Adds the contact to the open account page's Contacts card from the row already in hand and
-// redraws from the cached page (_drawDonor), so the page does not refetch getDonorFull.
+// redraws from the cached page (_drawDonor), so the page does not refetch getDonorFull. When the
+// server filed some of the contact's emails under the account (email_rekey.py), the page's timeline
+// changed too, so it refetches in place instead (_routeKeep keeps the scroll position).
 function _cpAssign(cid){
   var ov=document.getElementById('cpick'); var acct=(ov&&ov.dataset.acct)||'';
   var c=(window._cpShown||{})[cid];
-  run('assignContact',[cid,acct],function(){
+  run('assignContact',[cid,acct],function(res){
     ov.setAttribute('hidden','');
-    var p=window._dP;
+    var p=window._dP,nm=(res&&res.emails)>0?res.emails:0;
+    if(nm){_routeKeep();_toast('Assigned '+((c&&c.name)||'contact')+' to '+acct+', with '+nm+' of their email'+(nm===1?'':'s'));return;}
     if(!c||!p||!p.account||p.account.account_name!==acct){route();return;}
     p.contacts=(p.contacts||[]).filter(function(x){return x.contact_id!==cid;})
       .concat([{contact_id:cid,full_name:c.name,job_title:c.role||'',primary_email:c.email||''}]);

@@ -38,7 +38,7 @@ import grant_guards as _gg, grant_mou_utilised as _gmu, grant_fcra  # grant-code
 import apierrors as _apierrors, account_names, save_fields  # save_fields: what saveRecord writes, loud on the rest
 import reporting_inputs, org_config   # org_config: private per-org values (org_config.py)
 import task_states   # which task / reporting statuses are closed; Cancelled (5 Dec 2026)
-import calendar_ingest, contact_rescreen, form_cascade  # calendar → meetings + attendee contacts; gate rescreen; Tasks-form cascade maps
+import calendar_ingest, contact_rescreen, form_cascade, email_rekey  # calendar → meetings + attendees; gate rescreen; Tasks-form cascade; a linked contact's mail follows
 import account_domains                  # save an account's domain learnt from its contacts
 import compliance as _compliance       # Compliance → Agreements: docs + reporting, grant by grant
 import concern_tasks                 # Giving's AI donor concern as a closable task (store 'concern')
@@ -5946,8 +5946,9 @@ def saveRecord(user, payload):
                     n = webdb.rename_account(old_name, new_name)
                     webdb.log_change("accounts", rowid, "rename-cascade", user,
                                      [{"field": "refs", "old": old_name, "new": "%s (%d rows)" % (new_name, n)}])
-        if tbl == "contacts":   # two-way partner link + both name copies (also after a rename)
+        if tbl == "contacts":   # partner link + both name copies; a new account or address re-keys its mail
             partner_links.sync(rowid, fields.get("partner_id", ""), (old or {}).get("partner_id", ""), user)
+            email_rekey.on_contact_saved(rowid, fields, old or {})
         return {"ok": True, "id": rowid, "created_institution": created_institution}
 
     if tbl == "grants" and not (fields.get("grant_type") or "").strip():
@@ -5971,10 +5972,11 @@ def saveRecord(user, payload):
         row["grant_code"] = _gg.apply_code(_rows("grants"), nid, row.get("grant_code"), user)
     webdb.insert(tbl, row)
     webdb.log_change(tbl, nid, "add", user, [{"field": k, "old": "", "new": v} for k, v in fields.items() if v])
-    if tbl == "contacts" and fields.get("partner_id"):
-        partner_links.sync(nid, fields["partner_id"], "", user)
-    res = {"ok": True, "id": nid, "created_institution": created_institution}
-    return res
+    if tbl == "contacts":   # partner link, and its mail filed under its account now (email_rekey)
+        email_rekey.on_contact_saved(nid, fields)
+        if fields.get("partner_id"):
+            partner_links.sync(nid, fields["partner_id"], "", user)
+    return {"ok": True, "id": nid, "created_institution": created_institution}
 
 
 def setAccountType(user, account_id, type=""):
@@ -6001,9 +6003,8 @@ def setAccountType(user, account_id, type=""):
 
 
 def assignContact(user, contactId, accountName):
-    """Attach an existing contact to an account, keeping any current links.
-    `contacts.account` is a comma-separated list so one contact can sit on
-    multiple accounts (the create-new path uses the same field via saveRecord)."""
+    """Attach an existing contact to an account, keeping any current links: `contacts.account` is
+    a comma-separated list (the create-new path uses the same field via saveRecord)."""
     cid, acct = str(contactId or "").strip(), account_names.check(accountName)  # no comma
     if not cid or not acct:
         raise ValueError("contactId and accountName are required")
@@ -6012,12 +6013,11 @@ def assignContact(user, contactId, accountName):
         raise ValueError(f"Unknown contact {cid}")
     if acct in (names := _acct_names(c)):
         return {"ok": True, "id": cid, "already": True}
-    old_val = c.get("account") or ""
-    new_val = ", ".join(names + [acct])
+    old_val, new_val = c.get("account") or "", ", ".join(names + [acct])
     webdb.update_fields("contacts", "contact_id", cid, {"account": new_val})
     webdb.log_change("contacts", cid, "assign", user,
                      [{"field": "account", "old": old_val, "new": new_val}])
-    return {"ok": True, "id": cid}
+    return {"ok": True, "id": cid, "emails": email_rekey.on_contact_saved(cid, {})}   # its mail follows now
 
 
 def unassignContact(user, contactId, accountName):
