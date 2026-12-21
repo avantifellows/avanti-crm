@@ -36,7 +36,8 @@ the first in RULES order:
   lapsed       lapsed           amber   nothing live, and a won grant ended in the last three years
 
 "Last heard" is last_heard.latest (email or WhatsApp from them, a note, a meeting held); "we
-wrote" is last_heard.latest_sent. A grant marked Not renewing raises no renewal move. The task
+wrote" is last_heard.latest_sent. A grant marked Not renewing raises no renewal move, and nor does an AF USA mirror grant
+(giving_stages.is_mirror): its donors renew on the AF USA side. The task
 that covers the move is the account's soonest open task (giving_history `next_step`); with
 none, the sheet offers to make one from `line`.
 """
@@ -44,6 +45,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
+import giving_stages
 import grant_funnel
 import grant_renewals
 import task_states
@@ -110,7 +112,8 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
         return not end or end >= today
     committed = [g for g in live if bucket[g.get("grant_id")] == "committed" and running(g)]
     if committed:
-        dated = sorted((d, r) for r in reports if (d := _date(r.get("deadline"))))
+        # sort on the date alone: two reports due the same day must not compare their rows
+        dated = sorted(((d, r) for r in reports if (d := _date(r.get("deadline")))), key=lambda x: x[0])
         late = [(d, r) for d, r in dated if d < today]
         soon = [(d, r) for d, r in dated if today <= d <= today + _dt.timedelta(days=REPORT_SOON_DAYS)]
         if late:
@@ -129,7 +132,8 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
 
     # Renewals: won grants ending this year (or soon), no renewal started.
     for g in live:
-        if not grant_renewals.won(g.get("status"), f) or (g.get("no_renewal") or "") == "1":
+        if (not grant_renewals.won(g.get("status"), f) or (g.get("no_renewal") or "") == "1"
+                or g.get("_mirror")):     # the AF USA mirror renews on the AF USA side
             continue
         end = _date(g.get("end_date"))
         if not end or end < today:
@@ -191,8 +195,9 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
     # Lapsed: nothing live, a won grant that ended in the last three years.
     if not committed and not any(bucket[g.get("grant_id")] in ("pipeline", "cultivation") for g in live):
         cut = _dt.date(today.year - LAPSE_YEARS, today.month, min(today.day, 28))
-        ended = sorted((e, g) for g in live if grant_renewals.won(g.get("status"), f)
-                       and (g.get("no_renewal") or "") != "1" and (e := _date(g.get("end_date"))) and cut <= e < today)
+        ended = sorted(((e, g) for g in live if grant_renewals.won(g.get("status"), f) and not g.get("_mirror")
+                        and (g.get("no_renewal") or "") != "1" and (e := _date(g.get("end_date"))) and cut <= e < today),
+                       key=lambda x: x[0])
         if ended:
             e, g = ended[-1]
             add("lapsed", "amber", "lapsed",
@@ -218,7 +223,8 @@ def for_accounts(aids, heard: dict, today: _dt.date | None = None) -> dict:
         ref = g.get("account") or ""
         aid = ref if ref in ids else name2id.get(ref)       # grants name their account, by id or name
         if aid in aids:
-            grants.setdefault(aid, []).append(g)
+            # giving_stages.is_mirror: AF USA's mirror grants raise no renewal or lapsed move
+            grants.setdefault(aid, []).append({**g, "_mirror": True} if giving_stages.is_mirror(g, aid) else g)
             gid2aid[g.get("grant_id")] = aid
     reports: dict = {}
     for r in webdb.rows("reporting_timelines"):

@@ -62,7 +62,8 @@ function _shLane(g){
   var s=g.status||'',b=_gfBucket(s),ended=/^(grant complete \/ ended|closed)$/i.test(s);  // 'closed' = pre-rename spelling
   if((b==='committed'||ended)&&(!ended||(g.amount||0)>0))return 'committed';
   if(b!=='pipeline'&&b!=='cultivation')return '';
-  if(/^\s*renewal due\s*$/i.test(s)||g.renews_grant_id)return 'renewals';
+  // A renewal ask on the AF USA mirror (giving_stages.is_mirror) is off Renewals: its donors renew on the AF USA view.
+  if(/^\s*renewal due\s*$/i.test(s)||g.renews_grant_id)return g.mirror==='1'?'':'renewals';
   return b==='cultivation'&&_SH_PROSPECT.test(s)?'prospecting':b;}
 
 // The two-digit years of the three columns (the server's _gyear for the viewed year, ±1).

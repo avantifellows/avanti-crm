@@ -556,6 +556,11 @@ year's amount for reference (*last ₹75L*). Faint rows add nothing to the total
 the grant and use its **Renewal** box: **Start renewal** creates next year's ask already linked,
 or link a renewal you already made, or mark it **Not renewing**. See [Grant page](page:view-grant-detail).
 
+
+**AF USA's mirror grants are left out of Renewals and Lapsed.** Money raised in the US is booked
+on AF India's side as grants on the AF USA account. The donors behind it renew, or lapse, on the
+**AF USA** view, so counting the mirror on AF India's Renewals as well doubled the figure. The
+mirror grants stay on **Committed**, where they are AF India's money, and raise no renewal move.
 ## When to use it
 
 - Start of day, to see where the quarter stands.

@@ -442,12 +442,14 @@ def test_pipeline_holds_new_money_only():
 def test_lane_rule_drops_ended_grants_with_no_money_this_year():
     js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(") + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_status.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text() + "\n" + (MODS / "cultivation.js").read_text()
           + "\nprocess.stdout.write(JSON.stringify([_shLane({status:'Grant Complete / Ended',amount:0}),"
-          + "_shLane({status:'Grant Complete / Ended',amount:5}),_shLane({status:'Rejected'}),_shLane({status:'Sent'})]));")
+          + "_shLane({status:'Grant Complete / Ended',amount:5}),_shLane({status:'Rejected'}),_shLane({status:'Sent'}),"
+          + "_shLane({status:'Renewal due'}),_shLane({status:'Renewal due',mirror:'1'})]));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)
     r = subprocess.run(["node", f.name], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == ["", "committed", "", "pipeline"]
+    assert json.loads(r.stdout) == ["", "committed", "", "pipeline", "renewals", ""], \
+        "a renewal ask on the AF USA mirror is off Renewals"
 
 
 @pytest.mark.parametrize("tab,tile", [("committed", "Committed"), ("pipeline", "Pipeline")])

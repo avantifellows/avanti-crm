@@ -78,3 +78,16 @@ def test_year_end_by_entity():
     assert next_move.year_end("AF India", dt.date(2026, 12, 21)) == dt.date(2027, 3, 31)
     assert next_move.year_end("AF India", dt.date(2027, 2, 1)) == dt.date(2027, 3, 31)
     assert next_move.year_end("AF USA", dt.date(2026, 12, 21)) == dt.date(2026, 12, 31)
+
+
+def test_two_reports_or_two_ended_grants_on_one_day_do_not_crash():
+    """Staging, 21 Dec 2026: two reports due the same day made sorted() compare the rows."""
+    same = [{"report_type": "UC", "deadline": "2026-11-30"}, {"report_type": "Narrative", "deadline": "2026-11-30"}]
+    m = top([g("G1", "Signed", end_date="2028-03-31")], same)
+    assert m["code"] == "report_overdue" and "(+1 more)" in m["line"]
+    assert top([g("G1", "Signed", end_date="2025-03-31"), g("G2", "Signed", end_date="2025-03-31")])["code"] == "lapsed"
+
+
+def test_the_af_usa_mirror_raises_no_renewal_or_lapsed_move():
+    assert top([g("U1", "Signed", end_date="2027-03-31", _mirror=True)])["code"] == "on_track"
+    assert top([g("U1", "Signed", end_date="2025-03-31", _mirror=True)]) is None

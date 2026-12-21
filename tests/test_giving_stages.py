@@ -122,3 +122,20 @@ def test_each_grant_row_carries_what_came_in_on_it_by_year():
     g1, g2 = out["AF India"]["grants"]
     assert g1["rcv"] == {"27": 100.0, "26": 25.0}, "by the year of the gift; a gift still clearing is not received"
     assert g2["rcv"] == {}, "no gift linked: nothing, not 0"
+
+
+def test_the_af_usa_mirror_stays_out_of_renewals_and_lapsed():
+    """Akshay, 21 Dec 2026: AF India's grants on the AF USA account mirror US-raised money, whose
+    donors renew on the AF USA view, so counting them on Renewals doubled the figure."""
+    accts = ACCTS + [{"account_id": giving_stages.MIRROR_ACCOUNT, "account_name": "AF USA", "type": "Platform"}]
+    mirror = dict(_g("U1", "AF USA", "Approved", "2027-03-31", fy27_amount="70"), account_id=giving_stages.MIRROR_ACCOUNT)
+    ended = dict(_g("U0", "AF USA", "Grant Complete / Ended", "2026-03-31"), account_id=giving_stages.MIRROR_ACCOUNT)
+    ask = dict(_g("U2", "AF USA", "Renewal due", "2028-03-31"), account_id=giving_stages.MIRROR_ACCOUNT)
+    real = _g("A1", "Acme", "Signed", "2027-03-31")
+    out = {"AF India": {"currency": "INR", "grants": [dict(ask), dict(real)], "individuals": [], "institutions": []}}
+    giving_stages.grant_stages(out, [mirror, ended, ask, real], accts, 0, today=TODAY)
+    E = out["AF India"]
+    assert [r["grant_id"] for r in E["renewals"]] == ["A1"]
+    assert not E["lapsed"]
+    assert {r["grant_id"]: r.get("mirror", "") for r in E["grants"]} == {"U2": "1", "A1": ""}, \
+        "the browser keeps the mirror's renewal ask off Renewals"

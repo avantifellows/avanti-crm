@@ -1436,6 +1436,12 @@ summed into **Up for renewal** / **Last amount**. `grant_renewals.missing` and g
 `renewals_missing` (the faint rows in next year's Pipeline) were removed. Tests:
 `tests/test_giving_stages.py`, `tests/test_giving_view_render.py`.
 
+### The AF USA mirror on Giving (`giving_stages.is_mirror`, 21 Dec 2026)
+An AF India grant on `MIRROR_ACCOUNT` (ACC-AFUSA) mirrors US-raised money. `grant_stages` leaves it
+out of `renewals` and `lapsed` and marks its grant rows `mirror` = "1", so `_shLane` keeps a
+mirror's renewal ask off Renewals; `next_move` raises no renewal or lapsed move for it. It stays on
+Committed. Tests: `tests/test_giving_stages.py`, `tests/test_next_move.py`.
+
 ### Next move (`next_move.py`, 21 Dec 2026)
 Each account's most urgent step and its colour. `next_move.account_moves(grants, reports, heard,
 sent, today, f)` runs the rules for every stage (reports on running committed grants; renewals by
