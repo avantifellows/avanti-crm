@@ -70,9 +70,9 @@ A review of `origin/main` at `30f7255`, limited to what the redesign touches.
 | `task_list.js` | Task rows with:<br>• a tick that marks done, with a 5-second Undo;<br>• owner and due changed in place;<br>• Edit;<br>• Close… (Cancelled / Not needed / Done elsewhere, with a note).<br>A reporting task asks for its proof link. Used on both the grant and account pages, through `bulkTaskAction`. | The read-only task list `_nfSlot` draws. |
 | `ui_table.js` | `table(cols, rows)` emits `data-label`, `lead`, `mark` and `acts`, so a table becomes cards under 700 px. One CSS block in `Preview.html`. | Hand-built `<table>` strings in each box. |
 | `grant_money.js` | The Committed and received box: four figures, then one table of payouts and gifts, with "Link a receipt ▾" (pick or upload) and "+ Add payout". | The Budget by year box and `grant_disbursements.js`'s own box. The schedule editing moves here and reuses the same RPCs. |
-| `grant_details.js` | Details drawn from `field_stages`, plus "Show all fields". | The Details groups in `grant_page.js`. |
+| `grant_details.js` | Details drawn from `field_stages`, plus "Show all fields". Board POC shows at every stage: it is the account's `board_poc`, read-only on the grant and edited on the account. | The Details groups in `grant_page.js`. |
 | `grant_documents.js` | The documents table, with Needed or Not needed per row, the link, and the note. | The documents box in `grant_page.js`. |
-| `account_page.js` (edited) | Issues grouped under each grant, each line opening `go('grant', gid, '#box')`. Received and Pending columns. | The flat issue list and the "Fix on the grant →" link that opens the top of the grant. |
+| `account_page.js` (edited) | Issues grouped under each grant, each line opening `go('grant', gid, '#box')`. Received and Pending columns. Board POC stays beside FR POC, as it is today. | The flat issue list and the "Fix on the grant →" link that opens the top of the grant. |
 
 `grant_page.js` becomes a short composer that calls `getGrantPage` once and assembles the boxes above.
 
@@ -149,3 +149,7 @@ All fixtures use fake data (Example Foundation, `EXF-ORG`, Test Donor).
   - "Link an existing scanned receipt" needs one list of receipts not yet linked to a gift. Confirm which folders count before PR 6.
 - **Paused gets amber in the status colours.** Amber is also the flag colour. Confirm, or pick another for Paused.
 - **Received is low for half of committed grants.** 40 of 82 committed grants have a linked gift. Received reads low until gifts are linked, so PR 6 should ship with a "gifts not linked" view for finance.
+- **A grant page shows only that grant's issues and tasks** (FR team ask, call of 21 Dec). Two things leak today:
+  - **Tasks.** `_nfSlot` in `issues.js` lists this grant's tasks, then every other task on the account. `getGrantPage` and `task_list.js` (PRs 4 and 5) keep only tasks whose `grant_id` is this grant. Open: account-level tasks with no `grant_id`. Proposed: show them on the account page only.
+  - **The AI concern.** It is account-wide (`concern_tasks.live()`), so the same "Donor: …" line shows on every grant of that account. Proposed: show it once on the account page (PR 8), and on a grant only when the concern names that grant.
+  - If FR want the task fix before PR 4, a one-line filter in `_nfSlot` can ship on its own; PR 4 replaces it.
