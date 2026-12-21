@@ -106,7 +106,12 @@ NOISE_DOMAINS = {
 
 # Account-name phrases too common in ordinary mail to match on. Donor names that collide
 # with everyday words live in org config `name_blocklist`; this set adds to it.
-NAME_BLOCKLIST = {"agency", "afusa"}
+# "unrestricted" and "anonymous" are the names of bookkeeping buckets, not funders: the
+# catch-all account for unrestricted gifts and the anonymous-gift buckets. The subject
+# pass turns them into one-word patterns, so a prize mailing about "unrestricted prize
+# funding" (Oct 2026) was filed on the catch-all, and its AI summary then told the team to
+# chase the prize there. No real mail is about these accounts by name.
+NAME_BLOCKLIST = {"agency", "afusa", "unrestricted", "anonymous"}
 
 
 def domain_of(email: str) -> str:
@@ -236,6 +241,36 @@ def build_domain_map(accounts: pd.DataFrame, email_to_account: dict[str, str]
     return domain_to_account, shared
 
 
+def build_name_patterns(accounts: pd.DataFrame, blocked: set[str]) -> list[tuple[re.Pattern, str, str]]:
+    """One (pattern, account_id, phrase) per account for the subject-line name pass.
+
+    The phrase is the legal name (else the account name) with any parenthetical, company
+    suffixes and words under three letters dropped, cut to three words. A phrase in
+    `blocked` or under five letters gets no pattern, so that account is never matched by name.
+    """
+    name_patterns: list[tuple[re.Pattern, str, str]] = []
+    for _, a in accounts.iterrows():
+        candidates = []
+        if pd.notna(a.get("legal_name")) and a["legal_name"]:
+            candidates.append(str(a["legal_name"]))
+        candidates.append(str(a["account_name"]))
+
+        for raw in candidates:
+            clean = re.sub(r"\s*\([^)]*\)\s*", " ", raw).strip()
+            clean = re.sub(r"\b(LLC|Ltd|Limited|Inc\.?|Pvt\.?|Pvt Ltd|Co\.?|LLP|Co\.?, Ltd\.?|SE|S\.A\.|S\.A|GmbH|Foundation Trust|Foundation|Trust)\b\.?", "", clean, flags=re.IGNORECASE).strip()
+            words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9&]*", clean) if len(w) >= 3]
+            if not words:
+                continue
+            phrase = " ".join(words[:3]) if len(words) >= 2 else words[0]
+            phrase_norm = phrase.lower()
+            if phrase_norm in blocked or len(phrase_norm.replace(" ", "")) < 5:
+                continue
+            pat = re.compile(rf"\b{re.escape(phrase)}\b", re.IGNORECASE)
+            name_patterns.append((pat, a["account_id"], phrase))
+            break
+    return name_patterns
+
+
 def _donor_link_for(email: str):
     try:
         import donor_links
@@ -270,26 +305,7 @@ def run_process_emails():
               + (" …" if len(shared) > 12 else ""))
 
     blocked = NAME_BLOCKLIST | set(org_config.get("name_blocklist", []))
-    name_patterns: list[tuple[re.Pattern, str]] = []
-    for _, a in accounts.iterrows():
-        candidates = []
-        if pd.notna(a.get("legal_name")) and a["legal_name"]:
-            candidates.append(str(a["legal_name"]))
-        candidates.append(str(a["account_name"]))
-
-        for raw in candidates:
-            clean = re.sub(r"\s*\([^)]*\)\s*", " ", raw).strip()
-            clean = re.sub(r"\b(LLC|Ltd|Limited|Inc\.?|Pvt\.?|Pvt Ltd|Co\.?|LLP|Co\.?, Ltd\.?|SE|S\.A\.|S\.A|GmbH|Foundation Trust|Foundation|Trust)\b\.?", "", clean, flags=re.IGNORECASE).strip()
-            words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9&]*", clean) if len(w) >= 3]
-            if not words:
-                continue
-            phrase = " ".join(words[:3]) if len(words) >= 2 else words[0]
-            phrase_norm = phrase.lower()
-            if phrase_norm in blocked or len(phrase_norm.replace(" ", "")) < 5:
-                continue
-            pat = re.compile(rf"\b{re.escape(phrase)}\b", re.IGNORECASE)
-            name_patterns.append((pat, a["account_id"], phrase))
-            break
+    name_patterns = build_name_patterns(accounts, blocked)
 
     print(f"Name patterns: {len(name_patterns)} (one per account, blocking generics)")
 

@@ -89,7 +89,7 @@ Now we connect each pulled email to accounts. This is **deliberately rule-based,
 1. **Human-set link** (`donor_links.json`) — someone explicitly told us "this address belongs to Acme". Highest trust.
 2. **Known contact email** — the address is already a contact on an account.
 3. **Email domain** — the address's domain (`acmefoundation.org`) maps to an account's domain. (Generic domains like gmail.com are excluded.)
-4. **Donor name in the *subject line*** — the subject contains the donor's distinctive name. (We check the subject only, never the body — a body that lists ten past sponsors was wrongly attaching unrelated mail to all ten.)
+4. **Donor name in the *subject line*** — the subject contains the donor's distinctive name. (We check the subject only, never the body — a body that lists ten past sponsors was wrongly attaching unrelated mail to all ten.) The name is cut to its first three words after dropping any parenthetical and company suffixes, and a name that ends up as an everyday word is blocked (`link_profiles.NAME_BLOCKLIST`, plus org config `name_blocklist`). That includes the bookkeeping buckets, the catch-all account for unrestricted gifts and the anonymous-gift buckets: their names reduce to "Unrestricted" and "Anonymous", and a prize mailing about "unrestricted prize funding" was being filed on the catch-all account.
 
 An email can match more than one account (e.g. an intro thread). The result is written to the `emails` table with the matched account IDs and the reasons.
 
