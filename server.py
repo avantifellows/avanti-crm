@@ -4537,13 +4537,8 @@ def getDonorFull(user, accId):
     _kbrow = webdb.one("donor_kb", "account_id", accId) or {}
     p["kb"] = {"facts": _kbrow.get("facts", "") or "", "updated": _kbrow.get("facts_updated_at", "") or "",
                "kb_status": p["account"].get("kb_status", "") or ""}
-    # Grant-cleanup to-dos for the overview (informational — the KB is no longer gated on this).
-    _codes = _budget_codes()
-    p["cleanup"] = [{"grant_id": g.get("grant_id"),
-                     "grant_name": g.get("grant_name") or g.get("grant_id") or "",
-                     "missing": _grant_completeness(g, _codes)["missing"]}
-                    for g in _grants_for_account(accId)
-                    if not _grant_completeness(g, _codes)["ok"]]
+    # Needs attention, grouped by grant: the flags Giving counts, each with its grant page box.
+    p["issues"] = grant_view.getAccountIssues(user, accId)
     p["cost_centres"] = _account_cost_centres(p["account"].get("account_name", ""))
     # All target asks for this account — one per entity (AF India / AF USA).
     p["target_gifts"] = sorted((t for t in webdb.rows("target_gifts") if t.get("account_id") == accId),

@@ -92,13 +92,18 @@ def test_grants_outside_committed_add_nothing(crm_full):
     import server
     import webdb
     _seed(webdb)
-    full = server.getDonorFull(USER, "ACC-EXAMPLE")
-    assert {"GR-CULT", "GR-REJ", "GR-PAUSE"} <= {c["grant_id"] for c in full["cleanup"]}, \
-        "the old page would have counted these as Missing on the grant"
+    codes = server._budget_codes()
+    for gid in ("GR-CULT", "GR-REJ", "GR-PAUSE"):
+        g = webdb.one("grants", "grant_id", gid)
+        assert not server._grant_completeness(g, codes)["ok"], \
+            f"{gid} is incomplete: the old page counted it as Missing on the grant"
     res = grant_view.getAccountIssues(USER, "ACC-EXAMPLE")
     shown = {g["grant_id"] for g in res["groups"]} | {g["grant_id"] for g in res["clear"]}
     assert not shown & {"GR-CULT", "GR-REJ", "GR-PAUSE"}
     assert not any("Missing on the grant" in label for _, label, _ in _listed(res))
+    # The account page reads it from getDonorFull, which no longer sends the cleanup rows.
+    full = server.getDonorFull(USER, "ACC-EXAMPLE")
+    assert "cleanup" not in full and full["issues"]["counts"] == res["counts"]
 
 
 def test_each_line_names_its_grant_page_box(crm_full):

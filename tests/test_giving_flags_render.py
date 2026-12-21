@@ -88,27 +88,6 @@ def test_needs_landing_patches_cells_instead_of_redrawing_the_page():
     assert tail.count("_dashView(d)") == 1 and "CUR_NEEDS&&" in tail   # only under the needs filter
 
 
-def test_the_overview_card_counts_issues_and_lists_needs_own_first():
-    """The account Overview's card (issues.js): three issue counts, then the open needs, the
-    account's own tasks before the AI suggestions; a concern is an issue, not a need again."""
-    p = {"donations": {"grants": [{"grant_id": "A", "grant_name": "Example Programme", "flags": [
-            _f("amber", "No MoU"), _f("red", "Q1 report overdue", "reporting"), _f("amber", "Tranche delayed", "concern")]}]},
-         "todos": {"items": [
-            {"store": "account_tasks", "task_id": "S1", "text": "Share the annual report", "lane": "suggestion", "status": "open"},
-            {"store": "tasks", "task_id": "T1", "text": "Call the programme lead", "lane": "focus", "status": "Open",
-             "deadline": "2026-11-16", "overdue": True},
-            {"store": "concern", "task_id": "C1", "text": "Donor concern", "lane": "suggestion", "status": "open"},
-            {"store": "tasks", "task_id": "T2", "text": "Later ask", "lane": "focus", "status": "Open", "near_term": False}]}}
-    js = ("var window=globalThis;function aesc(s){return esc(s);}function _who(v){return v||'';}function _canEdit(){return true;}"
-          "function _arch(v){return v==='1';}")
-    html = _run_with(js, f"_needsFlagsCard({json.dumps(p)})")
-    assert 'id="dTasks"' in html, "a ✓ Done redraws the account page through this id"
-    assert "<b>1</b> document missing" in html and "<b>1</b> report overdue" in html and "<b>1</b> other issue<" in html
-    assert "Open needs · 2" in html and "Later ask" not in html and "Donor concern" not in html
-    assert html.index("Call the programme lead") < html.index("Share the annual report")
-    assert "overdue · 2026-11-16" in html
-
-
 def _run_with(extra: str, expr: str):
     js = (_STUBS + "function _taskIsOpen(r){var s=String((r&&r.status)||'').toLowerCase();return s!=='done';}\n" + extra + "\n"
           + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text()

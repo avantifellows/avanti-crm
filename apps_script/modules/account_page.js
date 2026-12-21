@@ -1,25 +1,31 @@
 // The account page, #donor/<id> (renderDonor / _drawDonor). Moved out of Preview.html on
 // 18 Dec 2026, when it became ONE column like the grant page (Akshay: "do a similar redesign of
-// the account page"; mock: the "Account page: single column" canvas). Top to bottom:
-//   Issues and tasks · Details · People · Asks and grants · Giving · Fundraisers · Reporting ·
-//   Meetings and events · Comms · Notes · Summary (AI, collapsed) · Activity (collapsed).
+// the account page"); since PR 8 of the grant page redesign (21 Dec 2026) it is drawn like the
+// grant page: every box open (box.js), the "On this page" rail on the left (page_rail.js, a
+// "Jump to" dropdown under 1100px). Top to bottom:
+//   Needs attention · Tasks · Details · People · Asks and grants · Giving · Fundraisers ·
+//   Reporting · Meetings and events · Comms · Notes · Summary · Activity.
 // An individual donor's page puts Giving before Asks and leaves out what is empty for them.
 //
-// What went where: the five KPI tiles became one summary line under the name (each figure
-// jumps to its section); the nine tabs became sections with a sticky strip of jump chips
-// (modules/grant_sections.js: _gSec / _gSecStrip / _gSecInit, the grant page's own); the right
-// rail (Who to talk to, Cultivation, Details, Engagement, Institution) became Details and People;
-// each header button moved into the section it acts on (+ Add ask in Asks and grants, + Contact
-// and Assign in People, Giving page in Giving, KB in Summary). Every field still edits in place,
-// through the same RPCs as before: nothing new is stored.
+// Needs attention is the account's flags grouped by grant (account_issues.js, from
+// grant_view.getAccountIssues): each line opens the grant AT the box that fixes it, the AI concern
+// and an account-level report show once under "Whole account", and the counts are Giving's.
+// Board POC sits beside FR POC, in the header and in Details.
 //
-// Section keys start with "a" so a section collapsed on a grant page ("notes", "comms") stays
-// open here: _gSec remembers collapse per key, in this browser.
+// What went where (18 Dec): the five KPI tiles became one summary line under the name (each
+// figure jumps to its box); the nine tabs became boxes; the right rail (Who to talk to,
+// Cultivation, Details, Engagement, Institution) became Details and People; each header button
+// moved into the box it acts on (+ Add ask in Asks and grants, + Contact and Assign in People,
+// Giving page in Giving, KB in Summary). Every field still edits in place, through the same RPCs
+// as before: nothing new is stored.
 
 // Old tab names still arrive from elsewhere (window._dTab='comms' from the Comms plan grid,
 // 'giving' when a target gift is opened from Tasks): each now jumps to its section.
-var _A_TAB={overview:'atasks',tasks:'atasks',giving:'agrants',reporting:'areporting',events:'ameetings',
-  comms:'acomms',contacts:'apeople',activity:'aactivity',fundraisers:'afundraisers'};
+// The 18 Dec keys (atasks, agrants…) still arrive from old links: each maps to its box.
+var _A_TAB={overview:'attention',tasks:'tasks',giving:'grants',reporting:'reporting',events:'meetings',
+  comms:'comms',contacts:'people',activity:'activity',fundraisers:'fundraisers',
+  atasks:'tasks',adetails:'details',apeople:'people',agrants:'grants',agiving:'giving',afundraisers:'fundraisers',
+  areporting:'reporting',ameetings:'meetings',acomms:'comms',anotes:'notes',asummary:'summary',aactivity:'activity'};
 
 function renderDonor(aid){busy();run('getDonorFull',[aid],function(p){
   p._aid=aid;window._dP=p;
@@ -29,7 +35,7 @@ function renderDonor(aid){busy();run('getDonorFull',[aid],function(p){
   if(window._openTg){var _tg=window._openTg;window._openTg=null;_tgEditScroll(_tg,aid);}
 });}
 // Kept for callers of the old tabs: opens and scrolls to that section.
-function _dTabSet(t){var k=_A_TAB[t]||t;if(window._gSecJump)_gSecJump(k);}
+function _dTabSet(t){var k=_A_TAB[t]||t;if(window._pgJump)_pgJump(k);}
 
 // Giving vehicle (giving_vehicle.py): a family foundation / named DAF that is really one
 // person giving. The people behind it count as individual donors for comms; its staff don't.
@@ -69,36 +75,14 @@ function _openGivingPage(aid){
 // Redraw from the cached payload, keeping the scroll position (an edit should not jump the page).
 function _aRedraw(){var y=window.scrollY||0;_drawDonor();window.scrollTo(0,y);}
 
-// A section heading: the uppercase label is also _gSec's collapse handle; buttons on the right.
+// A line at the top of a box: a sub-heading (blank inside a box, whose own title says it), a
+// quiet note, and the box's buttons on the right.
 function _aHead(title,sub,btns){
-  return '<div class="flex items-center justify-between gap-3 flex-wrap mb-2"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">'+title+
-    (sub?' <span class="text-zinc-400 font-normal normal-case">· '+sub+'</span>':'')+'</div>'+(btns?'<div class="flex items-center gap-2 flex-wrap">'+btns+'</div>':'')+'</div>';}
+  if(!title&&!sub&&!btns)return '';
+  return '<div class="flex items-center justify-between gap-3 flex-wrap mb-2"><div class="text-xs '+(title?'uppercase tracking-wider font-semibold text-zinc-500':'text-zinc-500')+'">'+(title||'')+
+    (sub?(title?' <span class="text-zinc-400 font-normal normal-case">· ':'<span>')+sub+'</span>':'')+'</div>'+(btns?'<div class="flex items-center gap-2 flex-wrap">'+btns+'</div>':'')+'</div>';}
 function _aBtn(onc,label,primary,title){
   return '<button onclick="'+onc+'" class="px-3 py-1.5 rounded-lg text-sm '+(primary?'bg-teal-700 text-white font-medium hover:bg-teal-800':'border border-zinc-200 hover:bg-zinc-50')+'"'+(title?' title="'+aesc(title)+'"':'')+'>'+label+'</button>';}
-
-// ── Issues: one row per issue, its grant linked, a way to fix it ──
-// The same flags and buckets as the counts on Giving (_issueBuckets, modules/issues.js), so the
-// totals agree; red first. Cleanup to-dos (grants missing required detail) are issues too.
-function _aIssues(p){
-  var grants=((p.donations||{}).grants||[]).filter(function(g){return !_arch(g.archived);});
-  var b=_issueBuckets(grants),rows=b.overdue.concat(b.docs,b.other);
-  rows.sort(function(x,y){return (x.f.severity==='red'?0:1)-(y.f.severity==='red'?0:1);});
-  var out=rows.map(function(e){var f=e.f,g=e.g,ai=f.family==='concern',wide=ai||/account-level/.test(f.detail||'');
-    return {dot:_ISS_DOT[f.severity]||'bg-zinc-300',label:(ai?'Donor: ':'')+(f.label||''),
-      detail:f.detail?((ai?'AI read of the channel: ':'')+String(f.detail).split(' — an AI read')[0]):'',
-      gid:wide?'':(g.grant_id||''),gname:wide?'':_issGrantName(g)};});
-  (p.cleanup||[]).forEach(function(c){
-    out.push({dot:'bg-amber-500',label:'Missing on the grant: '+(c.missing||[]).join(' · '),detail:'',gid:c.grant_id||'',gname:c.grant_name||''});});
-  return out;}
-function _aIssuesHtml(list){
-  var h=_aHead('Issues · '+list.length,'they come from this account\u2019s grants and email; each clears when its field is fixed');
-  if(!list.length)return h+'<div class="text-sm text-zinc-400">None.</div>';
-  return h+list.map(function(x){
-    var where=x.gid?'<a onclick="go(\'grant\',\''+esc(x.gid)+'\')" class="text-teal-700 hover:underline cursor-pointer">'+esc(x.gname)+' ↗</a>':'<span class="text-zinc-400">whole account</span>';
-    var fix=x.gid?'<button onclick="go(\'grant\',\''+esc(x.gid)+'\')" class="shrink-0 text-xs text-teal-700 hover:underline whitespace-nowrap pt-0.5">Fix on the grant →</button>':'';
-    return '<div class="flex items-start gap-2 py-1.5 border-t border-zinc-100 first:border-0 text-sm"><span class="inline-block w-2 h-2 rounded-full mt-1.5 shrink-0 '+x.dot+'"></span>'+
-      '<div class="flex-1 min-w-0"><span class="text-zinc-800">'+esc(x.label)+'</span>'+(x.detail?'<div class="text-xs text-zinc-500">'+esc(x.detail)+'</div>':'')+'</div>'+
-      '<div class="shrink-0 text-xs text-right" style="max-width:40%">'+where+'</div>'+fix+'</div>';}).join('');}
 
 // A grant's total over every year column, and its term as year labels on its own entity's
 // calendar (AF USA = CY, AF India = FY: _yLabel), e.g. "FY26–FY27".
@@ -143,23 +127,24 @@ function _drawDonor(){
   var todos=((p.todos&&p.todos.items)||[]).filter(_taskIsOpen);
   todos.sort(function(x,y){var xd=x.deadline||'9999',yd=y.deadline||'9999';return xd<yd?-1:xd>yd?1:0;});
   var nextT=todos[0];var engChip=_engBadge(a.engagement,a.engagement_tier,true)||'';
-  var issues=_aIssues(p);
+  var iss=p.issues||{};   // grant_view.getAccountIssues: Needs attention, grouped by grant
   var addAsk='_addAskFor(\''+aesc(a.account_name||'')+'\',\''+esc(aid)+'\',\''+esc(a.account_type||a.type||'')+'\')';
-  var jump=function(k,label,title){return '<a onclick="_gSecJump(\''+k+'\')" class="text-teal-700 hover:underline cursor-pointer"'+(title?' title="'+aesc(title)+'"':'')+'>'+label+'</a>';};
+  var jump=function(k,label,title){return '<a onclick="_pgJump(\''+k+'\')" class="text-teal-700 hover:underline cursor-pointer"'+(title?' title="'+aesc(title)+'"':'')+'>'+label+'</a>';};
 
   // ── Header: name, chips, one meta line, one summary line. Drive / Merge / Unarchive beside it.
   var meta=[esc(a.type||'—')];
   if(p.funder_type)meta.push(_gtypeCell(p.funder_type));
   meta.push('FR POC '+esc(_who(a.fr_poc)||'—'));
+  meta.push('Board POC '+esc(_who(a.board_poc)||'—'));
   if(a.location)meta.push(esc(a.location));
   if(a.last_contact_on)meta.push('last contact '+esc(String(a.last_contact_on).slice(0,10)));
   var sum=[];
-  sum.push(G.kind==='none'?jump('agiving','<span class="text-zinc-400">Not given yet</span>','No gifts recorded and no approved or signed grant'):
-    jump('agiving',G.label+' '+G.big+(G.sub?' <span class="text-zinc-400">('+G.sub+')</span>':''),G.note||'Lifetime giving'));
-  if(G.kind==='given'&&lastGift)sum.push(jump('agiving','Last gift '+G.lastBig+(G.lastSub?' · '+G.lastSub:'')));
-  if(live.length)sum.push(jump('agrants',live.length+' live grant'+(live.length===1?'':'s')+(liveAvail?' · '+esc(money(liveAvail,liveCur))+' available in FY27':'')));
-  sum.push(topAsk?jump('agrants','Open ask '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add an ask</a>');
-  sum.push(nextT?jump('atasks','Next: '+esc((nextT.text||'').slice(0,60))+(nextT.deadline?' <span class="text-zinc-400">due '+esc(String(nextT.deadline).slice(0,10))+'</span>':'')):'<span class="text-zinc-400">No open tasks</span>');
+  sum.push(G.kind==='none'?jump('giving','<span class="text-zinc-400">Not given yet</span>','No gifts recorded and no approved or signed grant'):
+    jump('giving',G.label+' '+G.big+(G.sub?' <span class="text-zinc-400">('+G.sub+')</span>':''),G.note||'Lifetime giving'));
+  if(G.kind==='given'&&lastGift)sum.push(jump('giving','Last gift '+G.lastBig+(G.lastSub?' · '+G.lastSub:'')));
+  if(live.length)sum.push(jump('grants',live.length+' live grant'+(live.length===1?'':'s')+(liveAvail?' · '+esc(money(liveAvail,liveCur))+' available in FY27':'')));
+  sum.push(topAsk?jump('grants','Open ask '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add an ask</a>');
+  sum.push(nextT?jump('tasks','Next: '+esc((nextT.text||'').slice(0,60))+(nextT.deadline?' <span class="text-zinc-400">due '+esc(String(nextT.deadline).slice(0,10))+'</span>':'')):'<span class="text-zinc-400">No open tasks</span>');
   var h='<div class="mb-4"><a onclick="_back(\'donors\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Accounts</a>'+
     '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="min-w-0">'+
     '<div class="flex items-center gap-3 flex-wrap"><h1 class="text-2xl md:text-3xl font-semibold">'+esc(a.account_name||'')+'</h1>'+_archBadge(a.archived)+(engChip?'<span>'+engChip+'</span>':'')+(p.derived_stage?'<span>'+_stageChip(p.derived_stage)+'</span>':'')+(window._frCameVia?_frCameVia(p):'')+'</div>'+
@@ -172,9 +157,10 @@ function _drawDonor(){
     (_arch(a.archived)?_unarchiveBtn('Accounts',aid,'account'):'')+
     '</div></div></div>';
 
-  // ── Issues and tasks (first) ──
-  var tasksSec='<div class="card ring-soft p-5 mb-4">'+_aIssuesHtml(issues)+'</div>'+
-    _tasksCard(p.todos,a.account_name,true,'dTasks');   // id dTasks: a ✓ Done redraws this page (_taskDone)
+  // ── Needs attention (first), grouped by grant; then the account's tasks ──
+  var attSec=_acctIssuesHtml(iss,function(gid){var g=gActive.filter(function(x){return x.grant_id===gid;})[0];if(!g)return '';
+    var t=_gtotal(g);return [t?money(_gconv(g,t),_gcur(g)):'',_gterm(g)!=='—'?_gterm(g):''].filter(Boolean).join(' · ');});   // modules/account_issues.js
+  var tasksSec=_tasksCard(p.todos,a.account_name,true,'dTasks');   // id dTasks: a ✓ Done redraws this page (_taskDone)
 
   // ── Details: what was the right rail ──
   function grp(title,rows){return '<div><div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400 mb-0.5">'+title+'</div>'+rows+'</div>';}
@@ -205,7 +191,7 @@ function _drawDonor(){
     return '<'+(multi?'textarea rows="2"':'input')+' class="w-full px-2 py-1 rounded border border-zinc-200 hover:border-zinc-300 focus:border-teal-300 text-sm bg-white" placeholder="'+esc(ph)+'"'+
       (multi?'':' value="'+esc(v)+'"')+' onchange="_cultSet(\''+esc(aid)+'\',\''+f+'\',this.value)">'+(multi?esc(v)+'</textarea>':'');};
   var wide=function(label,ctl){return '<div class="py-1.5 text-sm"><div class="text-zinc-600 mb-1">'+esc(label)+'</div>'+ctl+'</div>';};
-  var det='<div class="card ring-soft p-5 mb-4">'+_aHead('Details','every field saves when you change it',
+  var det='<div class="card ring-soft p-5 mb-4">'+_aHead('','every field saves when you change it',
       '<a onclick="openForm(\'Accounts\',\''+esc(aid)+'\',function(){route();})" class="text-xs text-teal-700 hover:underline cursor-pointer" title="The full account form: name, website and every other field">All fields…</a>')+
     '<div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-5">'+
     grp('Status',dotChip('Stage',_stageSelect(aid,(a.account_name||''),(a.type||''),p.derived_stage))+
@@ -235,25 +221,28 @@ function _drawDonor(){
       '<td class="text-right">'+(c._tagged||!can?'':'<button onclick="_unassignContact(\''+esc(c.contact_id)+'\',\''+aesc(c.full_name||'')+'\')" class="text-xs text-zinc-400 hover:text-rose-600">Unassign</button>')+'</td></tr>';}).join('');
   // Then the "Who to talk to" card as it was on the rail (account_people.js): the tags grouped by
   // role with their notes, the thank-you ●, ✎ and × per tag, + Tag a person, How to reach them.
-  var peopleSec='<div class="card ring-soft p-5 mb-4">'+_aHead('People',contacts.length+' contact'+(contacts.length===1?'':'s')+' · the role edits in the row',peopleBtns)+
+  var peopleSec='<div class="card ring-soft p-5 mb-4">'+_aHead('',contacts.length+' contact'+(contacts.length===1?'':'s')+' · the role edits in the row',peopleBtns)+
     (pRows?'<div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Name</th><th>Role here</th><th>Email</th><th>Engagement</th><th></th></tr></thead><tbody>'+pRows+'</tbody></table></div>':'<div class="text-sm text-zinc-400 py-2">No contacts yet.</div>')+
     '</div><div class="mb-4">'+_acctPeopleCard()+'</div>';
 
   // ── Asks and grants: every row opens its grant page ──
   var _tgs=p.target_gifts||[];var nAsks=gActive.length+_tgs.length;
-  var flagged={};((p.donations||{}).grants||[]).forEach(function(g){flagged[g.grant_id]=g;});
-  var gRows=gActive.map(function(g){var cur=_gcur(g),total=_gtotal(g),avail=_gavail(g),gid=esc(g.grant_id||'');
-    var fb=flagged[g.grant_id]?_issueBuckets([flagged[g.grant_id]]):{docs:[],overdue:[],other:[]};
-    var iss=[];if(fb.overdue.length)iss.push('<span class="text-rose-700">'+fb.overdue.length+' overdue</span>');if(fb.docs.length)iss.push('<span class="text-amber-700">'+fb.docs.length+' doc'+(fb.docs.length===1?'':'s')+' missing</span>');if(fb.other.length)iss.push(fb.other.length+' other');
-    var sub=[esc(g.grant_code||''),esc(g.entity||'')].filter(Boolean).concat(iss).join(' · ');
-    return '<tr><td><a onclick="go(\'grant\',\''+gid+'\')" class="font-medium text-teal-700 hover:underline cursor-pointer">'+esc(g.grant_name||g.grant_code||'(unnamed grant)')+'</a>'+(sub?'<div class="text-xs text-zinc-500">'+sub+'</div>':'')+(_gbChips(g.budget_flags)?'<div class="mt-0.5">'+_gbChips(g.budget_flags)+'</div>':'')+'</td>'+
-      '<td>'+statusPill(g.status,g.grant_type)+'</td><td class="text-zinc-500 whitespace-nowrap">'+esc(_gterm(g))+'</td>'+
-      '<td class="text-right num">'+(total?esc(money(_gconv(g,total),cur)):'—')+'</td><td class="text-right num font-semibold">'+(avail?esc(money(_gconv(g,avail),cur)):'<span class="text-zinc-300 font-normal">—</span>')+'</td>'+
-      '<td class="text-right"><button onclick="go(\'grant\',\''+gid+'\')" class="px-2.5 py-1 rounded-lg border border-teal-600 text-teal-700 text-xs font-medium hover:bg-teal-50 whitespace-nowrap">Open grant →</button></td></tr>';}).join('');
-  var grantsSec='<div class="card ring-soft p-5 mb-4">'+_aHead(isInd?'Asks':'Asks and grants',gActive.length?'each row opens its grant page':'',can?_aBtn(addAsk,'+ Add ask',true):'');
+  // ui_table.js: on a phone each grant stacks into a card. Flags: its open count from Needs attention.
+  var gTable=gActive.length?table([
+    {label:'Grant',kind:'lead',cell:function(g){var sub=[esc(g.grant_code||''),esc(g.entity||'')].filter(Boolean).join(' · ');
+      return '<a onclick="go(\'grant\',\''+esc(g.grant_id||'')+'\')" class="font-medium text-teal-700 hover:underline cursor-pointer">'+esc(g.grant_name||g.grant_code||'(unnamed grant)')+'</a>'+
+        (sub?'<div class="text-xs text-zinc-500 font-normal">'+sub+'</div>':'')+(_gbChips(g.budget_flags)?'<div class="mt-0.5">'+_gbChips(g.budget_flags)+'</div>':'');}},
+    {label:'Status',kind:'mark',cell:function(g){return statusPill(g.status,g.grant_type);}},
+    {label:'Term',cls:'text-zinc-500 whitespace-nowrap',cell:function(g){return esc(_gterm(g));}},
+    {label:'Total',kind:'num',cell:function(g){var t=_gtotal(g);return t?esc(money(_gconv(g,t),_gcur(g))):'—';}},
+    {label:'FY27 available',kind:'num',cls:'font-semibold',cell:function(g){var v=_gavail(g);return v?esc(money(_gconv(g,v),_gcur(g))):'<span class="text-zinc-300 font-normal">—</span>';}},
+    {label:'Flags',cell:function(g){return _acctGrantFlags(iss,g.grant_id);}},   // modules/account_issues.js
+    {label:'',kind:'acts',cell:function(g){return '<button onclick="go(\'grant\',\''+esc(g.grant_id||'')+'\')" class="px-2.5 py-1 rounded-lg border border-teal-600 text-teal-700 text-xs font-medium hover:bg-teal-50 whitespace-nowrap">Open grant →</button>';}}
+  ],gActive):'';
+  var grantsSec='<div class="card ring-soft p-5 mb-4">'+_aHead('',gActive.length?'each row opens its grant page':'',can?_aBtn(addAsk,'+ Add ask',true):'');
   if(p.needs_grant_record)grantsSec+='<div class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">⚠ This account has received gifts but has <b>no grant record</b>. The giving still rolls up; add a grant so it\u2019s tracked.</div>';
   if(!nAsks)grantsSec+='<div class="py-4 text-center text-sm text-zinc-400">No asks yet'+(can?' · <button onclick="'+addAsk+'" class="text-teal-700 hover:underline">add the first ask</button>':'')+'</div>';
-  if(gRows)grantsSec+='<div class="overflow-x-auto scroll-thin mb-3"><table class="modern"><thead><tr><th>Grant</th><th>Status</th><th>Term</th><th class="text-right">Total</th><th class="text-right" title="FY27 budgeted + carry forward">FY27 available</th><th></th></tr></thead><tbody>'+gRows+'</tbody></table></div>';
+  if(gTable)grantsSec+='<div class="mb-3">'+gTable+'</div>';
   grantsSec+=_targetGiftsBlock(a,_tgs,true);   // individual gift targets (the + Add ask chooser owns adds)
   if((p.archived_grants||[]).length){
     grantsSec+='<details class="mt-2"><summary class="text-xs text-zinc-400 hover:text-zinc-600 cursor-pointer select-none">Show archived grants · '+p.archived_grants.length+'</summary>'+
@@ -263,7 +252,7 @@ function _drawDonor(){
   grantsSec+='</div>';
 
   // ── Giving: what came in ──
-  var givingSec='<div class="card ring-soft p-5 mb-4">'+_aHead('Giving',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
+  var givingSec='<div class="card ring-soft p-5 mb-4">'+_aHead('',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
     '<div class="flex flex-wrap gap-x-10 gap-y-2 text-sm"><div><div class="text-xs text-zinc-500">'+G.cardLabel+'</div><div class="text-lg font-semibold num">'+(G.kind==='none'?'<span class="text-zinc-400 font-normal">Not given yet</span>':G.big)+'</div>'+(G.sub?'<div class="text-xs text-zinc-500">'+G.sub+'</div>':'')+'</div>'+
     '<div><div class="text-xs text-zinc-500">'+G.lastLabel+'</div><div class="text-lg font-semibold num">'+G.lastBig+'</div>'+(G.lastSub?'<div class="text-xs text-zinc-500">'+G.lastSub+'</div>':'')+'</div></div></div>';
   if(donations.length){givingSec+='<div class="card ring-soft mb-4 overflow-hidden"><div class="px-5 py-4 flex items-center justify-between border-b border-zinc-100"><div class="font-semibold">Donations <span class="text-zinc-400 font-normal">· '+(p.donations.total_rows||donations.length)+'</span></div><div class="text-sm text-zinc-500">'+esc(lifetimeStr)+'</div></div><div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Date</th><th>Platform</th><th>Entity</th><th>Legal entity</th><th>Tag</th><th class="text-right">Amount</th><th>Receipt</th></tr></thead><tbody>';
@@ -290,7 +279,7 @@ function _drawDonor(){
 
   // ── The rest: the existing cards, each in its own section ──
   var kb=p.kb||{};var _pin=((p.notes||[]).filter(function(n){return n.pinned==='1';})[0]||{}).note||'';
-  var kbCard='<div class="card ring-soft p-5 mb-4">'+_aHead('Summary',kb.updated?'KB updated '+esc(String(kb.updated).slice(0,10)):'',_aBtn('go(\'kb\',\''+esc(aid)+'\')','🧠 Open KB'))+
+  var kbCard='<div class="card ring-soft p-5 mb-4">'+_aHead('KB summary',kb.updated?'KB updated '+esc(String(kb.updated).slice(0,10)):'',_aBtn('go(\'kb\',\''+esc(aid)+'\')','🧠 Open KB'))+
     (_pin?'<div class="text-sm leading-relaxed mb-3 p-3 rounded-lg bg-amber-50/60 border border-amber-100"><div class="text-xs uppercase tracking-wider font-semibold text-amber-700 mb-1">★ Pinned · steers the KB</div><div class="md">'+md(_pin)+'</div></div>':'')+
     (kb.facts?aiBadge('AI-written KB summary — steer it by pinning a note')+'<div class="md text-sm leading-relaxed overflow-y-auto pr-1 mt-1" style="max-height:520px">'+md(kb.facts)+'</div>':'<div class="text-sm text-zinc-400">No KB summary yet — <button onclick="go(\'kb\',\''+esc(aid)+'\')" class="text-indigo-700 hover:underline">open the KB</button> and Refresh to build it.</div>')+'</div>';
   var nRep=(p.reporting||[]).length,nMtg=(p.meetings||[]).length+(p.events||[]).length,nComms=(p.comms||[]).length,nFr=((p.fundraisers||{}).count)||0;
@@ -298,28 +287,29 @@ function _drawDonor(){
   // individual with no contacts yet (hiding it left no way to add the first one from the page).
   var showRep=nRep||gActive.length,showComms=!isInd||nComms,showPeople=!isInd||contacts.length>1||ppl.length||can;
 
-  h+=_gSecStrip();
-  h+='<div id="gMain" class="min-w-0 max-w-5xl">';   // gMain: _gSecInit hooks the collapse handles here
-  h+=_gSec('atasks','Issues and tasks',tasksSec,{count:issues.length+' · '+todos.length});
-  h+=_gSec('adetails','Details',det);
-  if(showPeople)h+=_gSec('apeople','People',peopleSec,{count:contacts.length||''});
+  // Every box open (box.js), the rail beside them (page_rail.js). box() registers its rail entry
+  // when called, so call them in page order; _pgShell then draws the rail from that list.
+  _boxStart();
+  var B='',n=function(x){return x||'';};
+  if(gActive.length||iss.total)B+=box('attention','Needs attention',attSec,{group:'top',count:iss.total||0,
+    sub:(iss.groups||[]).length?'by grant · each line opens the grant at the box where it is fixed':''});
+  B+=box('tasks','Tasks',tasksSec,{group:'top',count:todos.length});
+  B+=box('details','Details',det,{group:'top'});
+  if(showPeople)B+=box('people','People',peopleSec,{group:'top',count:n(contacts.length)});
   // An individual: past gifts first, then the ask. An organisation: the asks and grants first.
-  // (_gSec registers its jump chip when called, so call them in page order.)
-  var asksF=function(){return _gSec('agrants',isInd?'Asks':'Asks and grants',grantsSec,{count:nAsks||''});};
-  var givF=function(){return _gSec('agiving','Giving',givingSec,{count:donations.length?(p.donations.total_rows||donations.length):''});};
-  if(isInd){h+=givF();h+=asksF();}else{h+=asksF();h+=givF();}
-  if(nFr&&window._frTabBody)h+=_gSec('afundraisers','Fundraisers','<div class="mb-1">'+_aHead('Fundraisers')+'</div>'+_frTabBody(p),{count:nFr});   // modules/fundraiser_links.js
-  if(showRep)h+=_gSec('areporting','Reporting',_reportingCard('account',aid,p.reporting||[]),{count:nRep||''});
-  h+=_gSec('ameetings','Meetings and events','<div class="mb-1">'+_aHead('Meetings and events')+'</div>'+_acctMeetingsCard(p.meetings||[],p.grants||[],aid)+_eventsCard(p.events),{count:nMtg||''});
-  if(showComms)h+=_gSec('acomms','Comms',_acctCommsPlanCard(a,p.grants||[],contacts)+_commsCard(a,p.comms||[]),{count:nComms||''});
-  h+=_gSec('anotes','Notes',_notesCard('Donor_Profile','account_id',aid,p.notes),{count:(p.notes||[]).length||''});
-  // Long and read-only: collapsed until someone opens them (each person's choice is remembered).
-  h+=_gSec('asummary','Summary',_summaryCard('account',aid)+kbCard,{closed:true,hint:'AI-written · show'});
-  h+=_gSec('aactivity','Activity','<div class="mb-1">'+_aHead('Activity')+'</div>'+_feedCard(p.feed,true),{closed:true,hint:'Email, Discord and notes · show'});
-  h+='</div>';
-  setView(h);
-  _gSecInit();
-  // Came here for one section (an old tab name or a deep link): open it and scroll to it, once.
+  var asksF=function(){return box('grants',isInd?'Asks':'Asks and grants',grantsSec,{group:'money',count:n(nAsks)});};
+  var givF=function(){return box('giving','Giving',givingSec,{group:'money',count:donations.length?(p.donations.total_rows||donations.length):''});};
+  if(isInd){B+=givF();B+=asksF();}else{B+=asksF();B+=givF();}
+  if(nFr&&window._frTabBody)B+=box('fundraisers','Fundraisers',_frTabBody(p),{group:'money',count:nFr});   // modules/fundraiser_links.js
+  if(showRep)B+=box('reporting','Reporting',_reportingCard('account',aid,p.reporting||[]),{group:'delivery',count:n(nRep)});
+  B+=box('meetings','Meetings and events',_acctMeetingsCard(p.meetings||[],p.grants||[],aid)+_eventsCard(p.events),{group:'relationship',count:n(nMtg)});
+  if(showComms)B+=box('comms','Comms',_acctCommsPlanCard(a,p.grants||[],contacts)+_commsCard(a,p.comms||[]),{group:'relationship',count:n(nComms)});
+  B+=box('notes','Notes',_notesCard('Donor_Profile','account_id',aid,p.notes),{group:'relationship',count:n((p.notes||[]).length)});
+  B+=box('summary','Summary',_summaryCard('account',aid)+kbCard,{group:'relationship',sub:'AI-written'});
+  B+=box('activity','Activity',_feedCard(p.feed,true),{group:'relationship',sub:'email, Discord and notes'});
+  setView(h+_pgShell(B));
+  // Came here for one box (an old tab name, an old key or a deep link): _pgInit scrolls there.
   var want=window._dTab;window._dTab=null;
-  if(want&&want!=='overview'){var k=_A_TAB[want]||want;setTimeout(function(){if(document.getElementById('gsec-'+k))_gSecJump(k);},0);}
+  if(want&&want!=='overview')window._goBox=_A_TAB[want]||want;
+  _pgInit();
 }

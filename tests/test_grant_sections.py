@@ -1,13 +1,12 @@
-"""Detail-page navigation. grant_sections.js (collapsible _gSec sections and the chip strip) is
-the account page's until PR 8 of the redesign. The grant page left it in PR 4 (Dec 2026): every
-box open, drawn by box() (box.js) beside the "On this page" rail (page_rail.js); see
-tests/test_grant_page_shell.py for those modules run under node."""
+"""Detail-page navigation. Both detail pages draw every box open with box() (box.js) beside the
+"On this page" rail (page_rail.js): the grant page since PR 4 of the redesign, the account page
+since PR 8, which removed grant_sections.js (the collapsible _gSec sections and the chip strip).
+See tests/test_grant_page_shell.py and tests/test_account_page_render.py for them under node."""
 import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PREVIEW = (ROOT / "apps_script" / "Preview.html").read_text()
-MODULE = (ROOT / "apps_script" / "modules" / "grant_sections.js").read_text()
 PAGE = (ROOT / "apps_script" / "modules" / "grant_page.js").read_text()
 
 
@@ -16,9 +15,11 @@ def _render_grant():
     return PAGE[start:]
 
 
-def test_module_exports_what_the_account_page_uses():
-    for fn in ("_gSec", "_gSecStrip", "_gSecInit", "_gSecToggle", "_gSecJump", "_gSecAll"):
-        assert f"window.{fn}=" in MODULE, fn
+def test_the_chip_strip_is_gone():
+    assert not (ROOT / "apps_script" / "modules" / "grant_sections.js").exists()
+    for f in (ROOT / "apps_script" / "modules").glob("*.js"):
+        src = f.read_text()
+        assert "_gSecJump(" not in src and "_gSecStrip(" not in src and "_gSecInit(" not in src, f.name
 
 
 def test_render_grant_draws_boxes_beside_the_rail():
@@ -54,12 +55,6 @@ def test_details_holds_the_old_rail_and_renewal_buttons():
     for label in ("Pipeline", "Term and people", "Classification", "FR POC", "Ops POC", "Line-item adherence", "Cost centres"):
         assert label in det, label
     assert "_grantRenewalCard(p)" in det
-
-
-def test_storage_access_is_guarded():
-    # A blocked localStorage (private window, blocked site data) must not break the page.
-    uses = [ln for ln in MODULE.splitlines() if "localStorage." in ln]
-    assert uses and all("try{" in ln for ln in uses)
 
 
 FIT = (ROOT / "apps_script" / "modules" / "fit_rail.js").read_text()

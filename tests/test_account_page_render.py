@@ -1,18 +1,20 @@
 """The account page (apps_script/modules/account_page.js), rendered for real under node.
 
-Since 18 Dec 2026 the page is one column, like the grant page: Issues and tasks first, then
-Details (the old right rail), People, Asks and grants, Giving and the rest, each a collapsible
-_gSec with a jump chip. No tabs, no KPI tiles, no rail. An individual's page puts Giving before
-Asks and drops the sections that are empty for one person. Every grant opens its grant page.
+Since PR 8 of the grant page redesign (21 Dec 2026) it is drawn like the grant page: every box
+open (box.js), the "On this page" rail beside them. Needs attention comes first, grouped by grant
+(account_issues.js, from grant_view.getAccountIssues), then Tasks, Details, People, Asks and
+grants, Giving and the rest. An individual's page puts Giving before Asks and drops the boxes that
+are empty for one person. Every grant opens its grant page; every issue opens its grant AT the box
+where it is fixed.
 
-The card helpers it reuses are stubbed (each returns a marker); modules/issues.js is loaded for
-real, so the issue rows come from the same buckets as the counts on Giving.
+The card helpers it reuses are stubbed (each returns a marker). box.js, ui_table.js,
+account_issues.js and issues.js are loaded for real; the rail (page_rail.js) is stubbed to record
+the boxes it was given.
 """
 from __future__ import annotations
 
 import json
 import pathlib
-import re
 import shutil
 import subprocess
 import tempfile
@@ -51,14 +53,17 @@ function _sortAmt(){return 0;}
 function dotChip(l,v){return '<div>'+esc(l)+' '+v+'</div>';}
 var _CULT_REASONS=['Ready to ask'];
 var _SECS=[];
-function _gSec(key,title,html,o){_SECS.push(key);return '<section id="gsec-'+key+'" data-title="'+esc(title)+'">'+html+'</section>';}
-function _gSecStrip(){return '<div id="gsecStrip"></div>';}
-function _gSecInit(){CALLS.push('init');}
-function _gSecJump(k){JUMPED.push(k);}
+function _pgShell(b){_SECS=_boxList().map(function(x){return x.key;});return '<div id="gMain">'+b+'</div>';}
+function _pgInit(){CALLS.push('init');if(window._goBox)JUMPED.push(window._goBox);window._goBox='';}
+function _pgJump(k){JUMPED.push(k);}
 function setView(h){VIEW=h;CALLS.push('setView');}
 var window=globalThis;var setTimeout=function(f){f();};
-var document={getElementById:function(id){return VIEW.indexOf('id="'+id+'"')>=0?{}:null;},querySelector:function(){return null;}};
+var document={getElementById:function(){return null;},querySelector:function(){return null;},
+  createElement:function(){return {};},head:{appendChild:function(){}}};
+var GBOXES=[['documents','Documents','delivery'],['reporting','Reporting','delivery'],['budget','Budget and utilisation','money']];
 """
+
+_REAL = ("issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js")
 
 
 def _stubs() -> str:
@@ -67,7 +72,7 @@ def _stubs() -> str:
 
 def _render(payload: dict, tab: str | None = None, readonly: bool = False) -> dict:
     js = (_PRELUDE + f"globalThis.READONLY={json.dumps(readonly)};\n" + _stubs() +
-          (MODS / "issues.js").read_text() + "\n" + (MODS / "account_given.js").read_text() + "\n" + PAGE +
+          "".join((MODS / m).read_text() + "\n" for m in _REAL) + PAGE +
           f"\nwindow._dP={json.dumps(payload)};window._dTab={json.dumps(tab)};_drawDonor();"
           "process.stdout.write(JSON.stringify({view:VIEW,secs:_SECS,calls:CALLS,jumped:JUMPED}));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
@@ -84,17 +89,35 @@ def _grant(gid, name, status, **kw):
     return g
 
 
+def _flag(code, family, sev, label, box, detail=""):
+    return {"code": code, "family": family, "severity": sev, "rank": 3 if sev == "red" else 2,
+            "label": label, "detail": detail, "page_box": box}
+
+
+ISSUES = {
+    "total": 3, "counts": {"docs": 1, "overdue": 1, "other": 1},
+    "groups": [{"grant_id": "G1", "grant_name": "School labs", "status": "Signed", "red": 1, "amber": 1,
+                "issues": [_flag("REP-OVERDUE", "reporting", "red", "Report overdue", "reporting", "due 1 Dec"),
+                           _flag("DOC-MOU", "docs", "amber", "No MoU", "documents")]}],
+    "account": {"red": 0, "amber": 1, "issues": [
+        _flag("CONCERN", "concern", "amber", "Test Donor asked for an update", "ai",
+              "No reply in 3 weeks — an AI read")]},
+    "clear": [],
+    "switched_off": [{"grant_id": "G1", "grant_name": "School labs", "code": "DOC-BUDGET",
+                      "label": "No budget document", "page_box": "documents", "kind": "dont_flag",
+                      "source": "grant", "note": "Sent by email to Test Donor", "by_name": "Alex Sample",
+                      "at": "2026-12-20T10:00:00"}],
+}
+
 ORG = {
     "account": {"account_id": "ACC-EXAMPLE", "account_name": "Example Foundation", "type": "Foundation",
-                "fr_poc": "RT", "location": "Mumbai", "archived": ""},
+                "fr_poc": "RT", "board_poc": "AE", "location": "Mumbai", "archived": ""},
     "grants": [_grant("G1", "School labs", "Signed"), _grant("G2", "Girls in STEM", "Concept note")],
-    "donations": {"rows": [], "totals_by_currency": [], "grants": [
-        dict(_grant("G1", "School labs", "Signed"), flags=[
-            {"severity": "red", "label": "Report overdue", "family": "reporting", "detail": "due 1 Dec", "rank": 3}])]},
+    "donations": {"rows": [], "totals_by_currency": [], "grants": []},
     "contacts": [{"contact_id": "C-TEST01", "full_name": "Asha Example", "primary_email": "asha@example.org"},
                  {"contact_id": "C-TEST02", "full_name": "Ravi Test"}],
     "people": [], "todos": {"items": [{"text": "Send the Q3 report", "deadline": "2026-12-20", "status": "open"}]},
-    "cleanup": [{"grant_id": "G2", "grant_name": "Girls in STEM", "missing": ["grant code"]}],
+    "issues": ISSUES,
     "target_gifts": [], "archived_grants": [], "reporting": [{"x": 1}], "meetings": [], "events": [],
     "comms": [], "notes": [], "kb": {}, "feed": [], "derived_stage": "Committed",
 }
@@ -105,93 +128,133 @@ IND = {
                                            "currency": "USD", "kind": ""}],
                                 "totals_by_currency": [{"display": "USD 100"}], "total_rows": 1, "grants": []},
     "contacts": [{"contact_id": "C-TEST03", "full_name": "Test Donor"}], "people": [],
-    "todos": {"items": []}, "target_gifts": [], "archived_grants": [], "reporting": [], "meetings": [],
+    "todos": {"items": []}, "issues": {"total": 0, "groups": [], "account": {"issues": []}, "clear": [],
+                                        "switched_off": []},
+    "target_gifts": [], "archived_grants": [], "reporting": [], "meetings": [],
     "events": [], "comms": [], "notes": [], "kb": {}, "feed": [],
 }
 
 
-def test_org_sections_issues_first_then_details():
+def _box(v, key):
+    start = v.index(f'id="gsec-{key}"')
+    return v[start:v.index("</section>", start)]
+
+
+def _plain(s):
+    return s.replace("&quot;", '"')
+
+
+def test_org_boxes_needs_attention_first_then_tasks_and_details():
     r = _render(ORG)
-    assert r["secs"][:5] == ["atasks", "adetails", "apeople", "agrants", "agiving"], r["secs"]
-    for k in ("areporting", "ameetings", "acomms", "anotes", "asummary", "aactivity"):
+    assert r["secs"][:6] == ["attention", "tasks", "details", "people", "grants", "giving"], r["secs"]
+    for k in ("reporting", "meetings", "comms", "notes", "summary", "activity"):
         assert k in r["secs"], k
-    assert r["secs"][-2:] == ["asummary", "aactivity"]
+    assert r["secs"][-2:] == ["summary", "activity"]
     assert len(r["secs"]) == len(set(r["secs"]))
-    assert r["calls"].index("setView") < r["calls"].index("init"), "_gSecInit runs after setView"
+    assert r["calls"].index("setView") < r["calls"].index("init"), "_pgInit runs after setView"
 
 
-def test_no_rail_no_tabs_no_kpi_tiles():
+def test_every_box_is_open_no_chip_strip_no_tabs_no_tiles():
     v = _render(ORG)["view"]
+    assert "gsecStrip" not in v and "gsec-closed" not in v and "_gSec" not in PAGE
     assert "data-fit-rail" not in v and "_dTabSet(" not in v and "lg:grid-cols-5" not in v
-    assert 'id="gMain"' in v, "_gSecInit hooks the collapse handles on #gMain"
+    assert 'id="gMain"' in v
 
 
 def test_every_grant_opens_its_grant_page():
-    v = _render(ORG)["view"]
+    grants = _box(_render(ORG)["view"], "grants")
     for gid in ("G1", "G2"):
-        assert v.count(f"go('grant','{gid}')") >= 2, gid   # the name link and the Open grant button
-    assert v.count("Open grant →") == 2
+        assert grants.count(f"go(\\'grant\\',\\'{gid}\\')") + grants.count(f"go('grant','{gid}')") >= 2, gid
+    assert grants.count("Open grant →") == 2
+    assert "modern uit" in grants and 'data-label="FY27 available"' in grants, "ui_table: cards on a phone"
 
 
-def test_issues_list_flags_and_cleanup_with_their_grant():
+def test_issues_are_grouped_by_grant_and_open_the_grant_at_its_box():
     v = _render(ORG)["view"]
-    sec = v[v.index('id="gsec-atasks"'):v.index('id="gsec-adetails"')]
-    assert "Report overdue" in sec and "Missing on the grant: grant code" in sec
-    assert "Issues · 2" in sec and "Fix on the grant" in sec
-    assert "[_tasksCard]" in sec, "the task card (id dTasks) sits in the same section"
+    att = _plain(_box(v, "attention"))
+    assert "School labs" in att and "Report overdue" in att and "No MoU" in att
+    assert """go('grant',"G1","#reporting")""" in att, "opens the grant at Reporting"
+    assert """go('grant',"G1","#documents")""" in att, "opens the grant at Documents"
+    assert "Reporting →" in att and "Documents →" in att
+    assert "1 red" in att and "1 amber" in att
+    # The old flat list and its link to the top of the grant are gone.
+    assert "Fix on the grant" not in v and "Missing on the grant" not in v
 
 
-def test_actions_sit_in_their_sections():
+def test_the_ai_concern_shows_once_under_whole_account():
+    att = _box(_render(ORG)["view"], "attention")
+    assert att.count("Test Donor asked for an update") == 1
+    assert att.index("Whole account") > att.index("School labs"), "the account-wide group comes last"
+    assert "_pgJump('summary')" in att, "a concern opens this page's Summary, where it is resolved"
+
+
+def test_switched_off_flags_are_listed_with_their_note():
+    att = _box(_render(ORG)["view"], "attention")
+    assert "1 flag not flagged on purpose" in att and "Sent by email to Test Donor" in att and "Alex Sample" in att
+
+
+def test_the_grants_table_shows_each_grants_open_flags():
+    grants = _box(_render(ORG)["view"], "grants")
+    assert "● 2" in grants and "text-rose-700" in grants
+
+
+def test_board_poc_sits_beside_fr_poc():
     v = _render(ORG)["view"]
-    grants = v[v.index('id="gsec-agrants"'):v.index('id="gsec-agiving"')]
+    head = v[:v.index('id="gMain"')]
+    assert head.index("FR POC RT") < head.index("Board POC AE")
+    det = _box(v, "details")
+    assert det.index("FR POC") < det.index("Board POC")
+
+
+def test_actions_sit_in_their_boxes():
+    v = _render(ORG)["view"]
+    grants = _box(v, "grants")
     assert "_addAskFor(" in grants and "+ Add ask" in grants
-    people = v[v.index('id="gsec-apeople"'):v.index('id="gsec-agrants"')]
+    people = v[v.index('id="gsec-people"'):v.index('id="gsec-grants"')]
     assert "_addContactFor(" in people and "_openAssignContact(" in people
     assert "[_acctPeopleCard]" in people, "tags with notes, the thank-you list and How to reach them"
-    giving = v[v.index('id="gsec-agiving"'):]
-    assert "_openGivingPage(" in giving[:giving.index("</section>")]
-    header = v[:v.index('id="gsecStrip"')]
+    assert "_openGivingPage(" in _box(v, "giving")
+    header = v[:v.index('id="gMain"')]
     assert "_addContactFor(" not in header and "_grantQuickCreate(" not in header
+    assert "[_tasksCard]" in _box(v, "tasks"), "the task card (id dTasks) has its own box"
 
 
 def test_details_holds_the_old_rail_fields():
-    v = _render(ORG)["view"]
-    det = v[v.index('id="gsec-adetails"'):v.index('id="gsec-apeople"')]
+    det = _box(_render(ORG)["view"], "details")
     for label in ("Stage", "Priority", "Engagement", "FR POC", "Board POC", "Type", "Giving vehicle",
                   "Location", "FC / NFC", "Institution", "Introduced by", "Funder interests"):
         assert label in det, label
 
 
-def test_individual_giving_before_asks_and_empty_sections_dropped():
+def test_individual_giving_before_asks_and_empty_boxes_dropped():
     r = _render(IND, readonly=True)
     s = r["secs"]
-    assert s.index("agiving") < s.index("agrants"), s
-    for k in ("apeople", "areporting", "acomms"):
+    assert s.index("giving") < s.index("grants"), s
+    for k in ("people", "reporting", "comms", "attention"):
         assert k not in s, k
     assert "Giving vehicle" not in r["view"]
 
 
-def test_individual_people_section_shows_for_an_editor_so_a_contact_can_be_added():
+def test_individual_people_box_shows_for_an_editor_so_a_contact_can_be_added():
     # People holds "+ Contact" and "Assign existing". Hidden on an individual with no contacts, it
     # left an editor no way to add the first contact from the account page.
     for contacts in ([], IND["contacts"]):
         r = _render(dict(IND, contacts=contacts))
-        assert "apeople" in r["secs"], contacts
-        people = r["view"][r["view"].index('id="gsec-apeople"'):]
+        assert "people" in r["secs"], contacts
+        people = r["view"][r["view"].index('id="gsec-people"'):]
         assert "_addContactFor(_curAcct)" in people and "_openAssignContact(_curAcct)" in people
-    assert "apeople" not in _render(dict(IND, contacts=[]), readonly=True)["secs"]
+    assert "people" not in _render(dict(IND, contacts=[]), readonly=True)["secs"]
 
 
-def test_old_tab_names_jump_to_their_section():
-    assert _render(ORG, "comms")["jumped"] == ["acomms"]
-    assert _render(ORG, "giving")["jumped"] == ["agrants"]
+def test_old_tab_names_and_keys_jump_to_their_box():
+    assert _render(ORG, "comms")["jumped"] == ["comms"]
+    assert _render(ORG, "giving")["jumped"] == ["grants"]
+    assert _render(ORG, "anotes")["jumped"] == ["notes"]
     assert _render(ORG, "overview")["jumped"] == []
 
 
 def test_task_card_keeps_the_id_task_done_redraws_on():
     assert "_tasksCard(p.todos,a.account_name,true,'dTasks')" in PAGE
-    keys = re.findall(r"_gSec\('([a-z]+)'", PAGE)
-    assert all(k.startswith("a") for k in keys), "account keys must not share collapse state with the grant page"
 
 
 # --- "Given" (FR call, 21 Dec 2026): gifts, else Granted, else Not given yet -----------------

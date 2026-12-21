@@ -2,8 +2,9 @@
 //
 // A grant's flags (compliance.py: docs / reporting / budget / concern) are summed into THREE
 // counts everywhere they show: documents missing, reports overdue, and other issues. The same
-// rule (_issueBuckets) feeds the Giving summary line, the Giving sheet's three count columns,
-// the account Overview and the grant page, so the numbers agree wherever you read them.
+// rule (_issueBuckets) feeds the Giving summary line and the Giving sheet's three count columns.
+// The grant page (grant_view.getGrantPage) and the account page (grant_view.getAccountIssues)
+// get the same counts from the server (flag_engine.counts), so the numbers agree wherever you read them.
 //
 // The ▸ drawer on Giving was removed in favour of this: a grant row opens the grant page and a
 // donor row the account page, where the counts and the account's open needs (getTodos) sit at
@@ -88,18 +89,6 @@ function _needLines(items,gid){
   if(sug.length)h+='<div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 mt-3">Suggested from email and Discord (AI) · '+sug.length+'</div>'+sug.map(line).join('');
   return h||'<div class="text-zinc-400">Nothing open.</div>';}
 
-// The card: three issue counts (click to list), then the open needs. On the account Overview
-// it is a <details id="dTasks">, the id _taskDone redraws the account page for, so a ✓ Done
-// moves this card, the Tasks tab count and the Next-action tile together.
-function _needsFlagsHtml(grants,todos,key,gid){   // the account Overview card; the grant page uses flag_ui.js
-  var b=_issueBuckets(grants),needs=_needItems(todos);
-  return '<div class="flex items-center gap-2 flex-wrap"><span class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mr-1">Issues</span>'+_issueCounts(b,key,{showGrant:!gid})+'</div>'+
-    '<div id="'+key+'_list"></div>'+
-    '<div class="mt-3"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Open needs · '+needs.length+'</div>'+_needLines(needs,gid)+'</div>';}
-function _needsFlagsCard(p){
-  var grants=((p.donations||{}).grants||[]).filter(function(g){return !_arch(g.archived);});
-  return '<details id="dTasks" open class="card ring-soft p-5 mb-4"><summary class="cursor-pointer list-none text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">Issues and needs</summary>'+
-    _needsFlagsHtml(grants,p.todos,'aIss','')+'</details>';}
 
 // The grant page has its own list since PR 4 of the redesign (Dec 2026): Needs attention, in
 // modules/flag_ui.js, from getGrantPage.
