@@ -6,9 +6,11 @@ written a proposal, so they stop living only in a spreadsheet.
 
 ## Where it sits
 
-- **Bucket:** Pipeline, not Cultivation. The donor already funds us, so this is a likely ask, not
-  an early chase.
-- **Weight:** **70%** in the weighted pipeline. That sits between *Sent* (60%) and *Final stages of
+- **Stage on Giving:** **Renewals**, beside the grant it renews, until it is won. It counts as a
+  pipeline ask everywhere else (Cost Centres, Agreements, the daily brief): the donor already
+  funds us, so this is a likely ask, not an early chase.
+- **Weight:** **70%** wherever the CRM weighs it as an ask (the Giving page's Pipeline tile leaves
+  renewals out). That sits between *Sent* (60%) and *Final stages of
   approval* (80%). It comes from the CRM's own history: AF India renewals kept 84% of FY25 money
   into FY26 and 80% of FY26 money into FY27.
 - **Account:** a donor with a Renewal due grant reads **Pipeline**, even when its last grant has
@@ -28,8 +30,10 @@ ask Claude to create or update them.
 
 ## Where you see it
 
-- **Giving → next year** (the year dropdown's first option): Renewal due grants with next year's
-  money sit in the **Pipeline** tab, and the Pipeline tile says how many orgs are *renewal due*.
+- **Giving → Renewals**: viewing this year, each grant that ends this year shows its renewal
+  (*Not started*, or *Started* with this ask's stage and amount). Viewing next year (the year
+  dropdown's first option), the Renewal due grants with next year's money are rows of their own in
+  **Renewals**.
 - **The donor page:** the grant shows with a Renewal due pill and **70%** in the Prob column.
 - **Cost Centres, Agreements (with pipeline), the comms grid (pipeline scope) and the daily brief**
   all count it as pipeline, the same as Sent.

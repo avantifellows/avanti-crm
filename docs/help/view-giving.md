@@ -8,34 +8,43 @@ and *what's already committed?*
 
 ## The tiles
 
-Click a tile to list what is behind it. The page **opens on Committed** — the money already
-agreed, with what needs attention on each — and you switch to Pipeline, Cultivation or **All
-stages** from there. **All stages** puts every stage on one sheet, Committed first, then Pipeline,
-then Cultivation, each with its own totals.
+Click a tile to list what is behind it. The page **opens on Committed**, the money already
+agreed with what needs attention on each, and you switch stages from there. There are six stages,
+in the order a donor moves through them, plus **All stages**, which puts every stage on one sheet
+(Committed first, then Renewals, Pipeline, Cultivation, Prospecting and Lapsed), each with its own
+totals.
 
-- **Cultivation** — the early chases being worked, before a proposal is out (*Qualified lead →
-  Concept note*), including blank-amount asks from **Mark for outreach**. Shows **counts of
-  accounts**, not a money total — these usually have no amount yet — split in two: how many are
-  **being worked** (at least one ask at *Outreach made*, *In conversation* or *Concept note*) and
-  how many are **qualified leads, no outreach yet** (every ask still at *Qualified lead*). The
-  sheet lists them in the same two groups, the ones being worked first. A funder you've just
-  started pursuing (a fresh *Qualified lead* grant) shows up as a lead, and moves up to *Being
-  worked* once you set its ask to *Outreach made*.
-- **Pipeline (weighted)** — open asks with a live proposal out (*Sent* / *Final stages*), each
-  counted at its stage's probability of landing. So a proposal that's *Sent* counts more than one
-  at *Concept note*. The small **raw** figure beneath is the unweighted sum (every open ask at face
-  value). The gap between weighted and raw tells you how *early* your pipeline is.
-- **Committed** — money approved or signed for the selected year (organisations + individuals),
-  counted at 100%. This **includes organisation gifts that have no grant record** — a foundation or
-  company that simply *gave* (e.g. a DAF gift) counts toward the Committed total and has its own
-  row, marked **Gave · no grant**. No double-count: an organisation that has a grant shows by its
-  grants only. Below the sheet, **Money on its way** lists gifts that aren't in the bank yet (a cheque not deposited,
-  a bank transfer clearing). They are in no total until they land.
-  *(We say "organisations" here, not "institutions", to keep it distinct from the **Institutions**
-  page in the left nav.)*
+- **Prospecting**: funders we want but have not talked to yet. A *Qualified lead* (nobody has
+  reached out) or *Outreach made* (we wrote, no conversation yet), including blank-amount asks
+  from **Mark for outreach**. The tile counts **accounts**, split into how many we have **reached
+  out** to and how many are still **leads**; the sheet lists them in those two groups.
+- **Cultivation**: a conversation has started. *In conversation* or *Concept note*, before a
+  proposal is out. Counted in accounts.
+- **Pipeline (weighted)**: **new money** asked for, a proposal *Sent* or in *Final stages of
+  approval*, each counted at its stage's probability of landing. The small **raw** figure is the
+  unweighted sum. Renewals are not here: they have their own stage.
+- **Renewals**: everything up for renewal. Every grant we won that **ends in the year you are
+  viewing** shows here unless someone marked it **Not renewing**: **Not started** (rose when it
+  ends within six months, amber before that) or **Started** with the renewal's stage. The asks
+  that renew a grant (status *Renewal due*, or linked to the grant they continue) stay here until
+  they are won, so Pipeline holds new money only. A donor who gave **last year but not yet this
+  year** is here too. The tile adds up **Up for renewal**: the renewal's ask once started, else
+  this year's amount of the ending grant; for a donor, their target ask, else last year's gifts.
+- **Committed**: money approved or signed for the selected year (organisations + individuals),
+  counted at 100%. This **includes organisation gifts that have no grant record** (a foundation
+  or company that simply *gave*, e.g. a DAF gift), marked **Gave · no grant**. No double-count:
+  an organisation that has a grant shows by its grants only. Below the sheet, **Money on its
+  way** lists gifts that aren't in the bank yet (a cheque not deposited, a bank transfer
+  clearing). They are in no total until they land.
+- **Lapsed**: what did not renew. A grant we won that **ended in the last three years with no
+  renewal**, when the donor has nothing else live this year (no grant in any stage, no open ask),
+  shown as **Did not renew**, or **Not renewing** when someone decided so. A donor who **missed a
+  year or more** (last gave two or three years ago) is here too, or one marked Not renewing.
+  After three years with no gift they drop off the page.
 
-The three tiles mirror the funnel: **Cultivation → Pipeline → Committed**. Advance an ask's status
-and it moves rightward on its own (see [the pipeline](page:pipeline)).
+The stages mirror the funnel: **Prospecting → Cultivation → Pipeline → Committed**, with
+**Renewals** bringing a donor back round and **Lapsed** catching the ones who did not come back.
+Advance an ask's status and it moves on its own (see [the pipeline](page:pipeline)).
 
 > **Example.** "Pipeline (weighted) ₹1.49Cr · raw ₹2.45Cr" means you have ₹2.45Cr of open asks,
 > but risk-adjusted they're worth ~₹1.49Cr. A big gap = lots of early-stage asks; close it by
@@ -264,9 +273,9 @@ year. The header reads **Giving · next year**.
   unpriced proposals carry forward here from the current year. A grant whose only money is in
   FY27 won't appear.
 - The tiles work as usual: **Committed** is next year's Approved + Signed money, **Pipeline** is
-  next year's open asks (Sent / Renewal due / Final stages), weighted by stage; its tile says how many
-  orgs are [renewal due](page:renewal-due). An individual who has signed a
-  grant for next year shows as that grant's row.
+  next year's new asks (Sent / Final stages), weighted by stage, and **Renewals** holds next
+  year's [renewal asks](page:renewal-due) and the grants that end next year. An individual who has
+  signed a grant for next year shows as that grant's row.
 - The money is **Funds available** for next year: its budget plus any carry forward into it.
 - Each entity keeps its own year. AF India's next year is **FY28** (Apr 2027–Mar 2028, the
   grant's *FY28* amount). AF USA's is **2027** (Jan–Dec 2027), which AF USA grants hold in the

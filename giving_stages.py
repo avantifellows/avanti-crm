@@ -1,0 +1,182 @@
+"""Giving stages (Dec 2026): what the Giving page needs beyond getPipeline's grant rows to show
+six lanes, Prospecting → Cultivation → Pipeline → Renewals → Committed → Lapsed.
+
+WHY. Until now the page had three lanes and renewals were spread across two of them: a grant
+in "Renewal due" sat in Pipeline beside new money, an ending grant nobody had renewed showed
+as a faint row in the NEXT year's Pipeline, and a lapsed donor was a toggle on the Pipeline
+list. The FR team asked (21 Dec 2026) for one place for everything up for renewal, and one for
+everything that did not renew, so both can be worked.
+
+THE RULES (the code decides; the page only draws):
+
+  Renewals, viewed year Y
+    * every grant we won (committed, or ended) whose term ENDS in Y, unless it is marked
+      Not renewing. Its renewal is Not started, or Started (a live grant renews it:
+      grant_renewals.renewals_by_id) and then shows that grant's stage and ask.
+    * the asks that ARE renewals (status Renewal due, or linked with renews_grant_id) stay in
+      this lane until they are won, so Pipeline holds new money only. That half is decided in
+      the browser (giving_sheet.js _shLane) because a stage edit moves a row at once.
+    * a gift-only donor (an individual, or an organisation that gave with no grant) who gave
+      in Y-1 and not yet in Y, unless the account is marked Not renewing.
+  Lapsed, viewed year Y
+    * a grant we won that ended in one of the three years before Y with no renewal, when its
+      account has nothing live in Y (no grant in any lane of the year, no live ask). The
+      account test matters: renewals made before Dec 2026 are not linked, so a grant can look
+      unrenewed while the donor gave again under a new grant.
+    * a gift-only donor whose last gift was two or three years before Y (one cycle or more
+      missed). After three years with no gift they drop off.
+
+Each grant row also gets `w`, its weighted ask (Budgeted × the stage's probability), for open
+asks only, so each lane's tile adds up its own rows. The old single `weighted` figure counted
+every grant that was not Approved/Signed, which took in ended grants with money in the year
+at 100%.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+
+import account_gifts
+import funder_type
+import fx
+import giving_export
+import grant_fcra
+import grant_funnel
+import grant_renewals
+import webdb
+
+LAPSE_YEARS = 3          # a donor stays on Lapsed this many years after the cycle they missed
+
+
+def _live(g) -> bool:
+    return not str(g.get("archived") or "").strip()
+
+
+def _date(s):
+    try:
+        return _dt.date.fromisoformat(str(s or "")[:10])
+    except ValueError:
+        return None
+
+
+def weight(row: dict, back: int, f: dict) -> float:
+    """An open ask's weighted value: Budgeted × its stage's probability; 0 for anything won or
+    off the funnel, and for a past year (a past year has no live pipeline)."""
+    if back > 0 or grant_funnel.bucket(row.get("status"), f) not in ("pipeline", "cultivation"):
+        return 0.0
+    return float(row.get("budgeted") or 0) * f["prob"].get(grant_funnel._k(row.get("status")), 0.0)
+
+
+def _state(g: dict, renewals: dict) -> str:
+    """A won grant's renewal: not_renewing (marked), started (a live grant renews it), else
+    not_started. Covers ended grants too, which grant_renewals.renewal_state leaves out."""
+    if (g.get("no_renewal") or "") == "1":
+        return grant_renewals.NOT_RENEWING
+    return grant_renewals.STARTED if (g.get("grant_id") or "") in renewals else grant_renewals.NOT_STARTED
+
+
+def _brief(g, ent, acct, renewals, y, today) -> dict:
+    end = _date(g.get("end_date"))
+    nxt = renewals.get(g.get("grant_id") or "") or {}
+    return {"grant_id": g.get("grant_id") or "", "grant_name": g.get("grant_name") or "",
+            "grant_code": g.get("grant_code") or "", "status": g.get("status") or "",
+            "account": g.get("account") or acct.get("account_name", ""),
+            "account_id": acct.get("account_id", ""), "entity": ent,
+            "fr_poc": acct.get("fr_poc", ""), "type": acct.get("type", ""),
+            "grant_type": funder_type.for_grant(g, acct.get("type", "")),
+            "fc_nfc": grant_fcra.for_grant(g, acct),
+            "end_date": end.isoformat(), "end_year": grant_renewals.year_of(end, ent),
+            "days_left": (end - today).days,
+            "soon": (end - today).days <= grant_renewals.RENEW_WINDOW_DAYS,
+            "state": _state(g, renewals),
+            "renewal_id": nxt.get("grant_id") or "", "renewal_status": nxt.get("status") or "",
+            "renewal_amount": giving_export.funds_total(nxt, y + 1) if nxt else 0.0,
+            # the grant's own money in the year before, the viewed year and the one after
+            "yr": [giving_export.funds_total(g, n) for n in (y - 1, y, y + 1)],
+            "last_amount": giving_export.funds_total(g, grant_renewals.year_of(end, ent))}
+
+
+def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) -> None:
+    """Adds `renewals` and `lapsed` (grant briefs) to each entity of a getPipeline payload."""
+    today = today or _dt.date.today()
+    f = grant_funnel.funnel()
+    live = [g for g in grants if _live(g)]
+    renewals = grant_renewals.renewals_by_id(live)
+    name2id = {a.get("account_name"): a.get("account_id") for a in accts}
+    id2acct = {a.get("account_id"): a for a in accts}
+    for ent, E in out.items():
+        y = giving_export.year_of(ent, back)
+        y_start = _dt.date(2000 + y, 1, 1) if ent == "AF USA" else _dt.date(1999 + y, 4, 1)
+        # Accounts with something live in the year: a grant in any lane of the view, or an
+        # open or won grant that runs into the year.
+        active = {r.get("account_id") for r in E.get("grants", [])
+                  if grant_funnel.bucket(r.get("status"), f) or grant_renewals.won(r.get("status"), f)}
+        for g in live:
+            if (g.get("entity") or "AF India") != ent or not grant_funnel.bucket(g.get("status"), f):
+                continue
+            end = _date(g.get("end_date"))
+            if not end or end >= y_start:
+                active.add(g.get("account_id") or name2id.get(g.get("account") or ""))
+        E["renewals"], E["lapsed"] = [], []
+        for g in live:
+            if (g.get("entity") or "AF India") != ent or not grant_renewals.won(g.get("status"), f):
+                continue
+            end = _date(g.get("end_date"))
+            if not end:
+                continue
+            aid = g.get("account_id") or name2id.get(g.get("account") or "", "")
+            acct = id2acct.get(aid) or {}
+            st, ey = _state(g, renewals), grant_renewals.year_of(end, ent)
+            if ey == y and st != grant_renewals.NOT_RENEWING:
+                E["renewals"].append(_brief(g, ent, acct, renewals, y, today))
+            elif y - LAPSE_YEARS <= ey < y and st != grant_renewals.STARTED and aid not in active:
+                E["lapsed"].append(_brief(g, ent, acct, renewals, y, today))
+        E["renewals"].sort(key=lambda r: r["end_date"])
+        E["lapsed"].sort(key=lambda r: r["end_date"], reverse=True)
+        for r in E.get("grants", []):
+            r["w"] = weight(r, back, f)
+
+
+def people_years(out: dict, donations: list, accts: list) -> None:
+    """Adds `by_year` ({two-digit year: amount given}) and `no_renewal` to every individual and
+    gift-only institution row, so the page can place a donor in Committed (gave in Y), Renewals
+    (gave in Y-1, not yet in Y) or Lapsed (last gave in Y-2 or Y-3)."""
+    id2acct = {a.get("account_id"): a for a in accts}
+    by: dict = {}
+    for d in donations:
+        if not account_gifts.counts(d):
+            continue
+        ent, aid, dt = d.get("entity") or "", d.get("account_id") or "", _date(d.get("date"))
+        if ent not in out or not dt or aid not in id2acct:
+            continue
+        cur = out[ent].get("currency") or ("USD" if ent == "AF USA" else "INR")
+        yy = str(grant_renewals.year_of(dt, ent))
+        b = by.setdefault((ent, aid), {})
+        b[yy] = b.get(yy, 0.0) + fx.convert(d.get("amount"), d.get("currency"), cur)
+    for ent, E in out.items():
+        for r in E.get("individuals", []) + E.get("institutions", []):
+            r["by_year"] = by.get((ent, r.get("account_id")), {})
+            r["no_renewal"] = (id2acct.get(r.get("account_id")) or {}).get("no_renewal") or ""
+
+
+def attach(out: dict, grants: list, accts: list, donations: list, back: int) -> dict:
+    """getPipeline's one call: everything above, in place. Returns `out`."""
+    grant_stages(out, grants, accts, back)
+    people_years(out, donations, accts)
+    return out
+
+
+# ── Writes ──
+def setDonorNoRenewal(user, account_id, on=True):
+    """Mark a gift-only donor (an individual, or an organisation that gives without a grant) as
+    not being asked to renew, or undo it. It moves them from Renewals to Lapsed."""
+    import server
+    if not server._is_editor(user):
+        raise PermissionError("Only an editor can change a donor")
+    a = webdb.one("accounts", "account_id", account_id)
+    if not a:
+        raise ValueError(f"account {account_id!r} not found")
+    new = "1" if on else ""
+    if (a.get("no_renewal") or "") != new:
+        webdb.update_fields("accounts", "account_id", account_id, {"no_renewal": new})
+        webdb.log_change("accounts", account_id, "edit", user, [{"field": "no_renewal", "old": a.get("no_renewal") or "", "new": new}])
+    return {"ok": True, "no_renewal": new}

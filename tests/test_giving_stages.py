@@ -1,0 +1,90 @@
+"""giving_stages: the Renewals and Lapsed rows of the Giving page, each grant's weighted ask, and
+a gift-only donor's giving by year. Fake data only."""
+import datetime as dt
+
+import giving_stages
+
+TODAY = dt.date(2026, 12, 21)          # FY27 for AF India (Apr 2026 to Mar 2027)
+
+
+def _g(gid, acct, status, end, **kw):
+    g = {"grant_id": gid, "account": acct, "account_id": "ACC-" + acct.upper(), "grant_name": acct + " labs",
+         "status": status, "entity": "AF India", "end_date": end, "archived": ""}
+    g.update(kw)
+    return g
+
+
+ACCTS = [{"account_id": "ACC-" + n.upper(), "account_name": n, "type": "Foundation", "fr_poc": "TM-1"}
+         for n in ("Acme", "Beta", "Gamma", "Lima", "Mira", "Oldco")]
+
+
+def _run(grants, rows=None, back=0):
+    out = {"AF India": {"currency": "INR", "grants": rows or [], "individuals": [], "institutions": []}}
+    giving_stages.grant_stages(out, grants, ACCTS, back, today=TODAY)
+    return out["AF India"]
+
+
+def test_renewals_hold_every_won_grant_ending_this_year_unless_marked_not_renewing():
+    grants = [_g("A1", "Acme", "Signed", "2027-03-31", fy27_amount="100"),
+              _g("B1", "Beta", "Approved", "2027-03-31", fy27_amount="200"),
+              _g("B2", "Beta", "Renewal due", "2028-03-31", fy28_amount="250", renews_grant_id="B1"),
+              _g("G1", "Gamma", "Signed", "2027-03-31", no_renewal="1"),
+              _g("A2", "Acme", "Signed", "2028-03-31")]                 # ends next year: not yet
+    E = _run(grants)
+    by = {r["grant_id"]: r for r in E["renewals"]}
+    assert set(by) == {"A1", "B1"}
+    assert by["A1"]["state"] == "not_started" and by["A1"]["soon"] and by["A1"]["days_left"] == 100
+    assert by["A1"]["yr"] == [0.0, 100.0, 0.0] and by["A1"]["account_id"] == "ACC-ACME"
+    assert by["B1"]["state"] == "started" and by["B1"]["renewal_id"] == "B2"
+    assert by["B1"]["renewal_status"] == "Renewal due" and by["B1"]["renewal_amount"] == 250.0
+
+
+def test_lapsed_is_a_won_grant_that_ended_in_the_last_three_years_with_nothing_live():
+    grants = [_g("L1", "Lima", "Grant Complete / Ended", "2026-03-31", fy26_amount="80"),
+              _g("M1", "Mira", "Grant Complete / Ended", "2025-03-31"),
+              _g("M2", "Mira", "Signed", "2027-03-31", fy27_amount="90"),     # Mira gives again
+              _g("O1", "Oldco", "Grant Complete / Ended", "2022-03-31"),     # too long ago
+              _g("G1", "Gamma", "Signed", "2026-03-31", no_renewal="1"),     # marked: still lapsed
+              _g("A1", "Acme", "Signed", "2026-03-31"),
+              _g("A2", "Acme", "Sent", "", renews_grant_id="")]             # Acme has a live ask
+    E = _run(grants, rows=[{"account_id": "ACC-MIRA", "status": "Signed"}])
+    by = {r["grant_id"]: r for r in E["lapsed"]}
+    assert set(by) == {"L1", "G1"}
+    assert by["L1"]["state"] == "not_started" and by["L1"]["last_amount"] == 80.0
+    assert by["G1"]["state"] == "not_renewing"
+
+
+def test_an_ask_is_weighted_by_its_stage_and_nothing_won_or_ended_is():
+    rows = [{"status": "Sent", "budgeted": 100}, {"status": "Signed", "budgeted": 100},
+            {"status": "Grant Complete / Ended", "budgeted": 100}, {"status": "In conversation", "budgeted": 100}]
+    E = _run([], rows=rows)
+    assert [r["w"] for r in E["grants"]] == [60.0, 0.0, 0.0, 20.0]
+    assert [r["w"] for r in _run([], rows=[dict(r) for r in rows], back=1)["grants"]] == [0.0] * 4, \
+        "a past year has no live pipeline"
+
+
+def test_a_gift_only_donor_carries_giving_by_year_and_the_not_renewing_mark():
+    out = {"AF India": {"currency": "INR", "grants": [],
+                        "individuals": [{"account_id": "ACC-P"}], "institutions": [{"account_id": "ACC-F"}]}}
+    accts = [{"account_id": "ACC-P", "type": "Individual", "no_renewal": "1"}, {"account_id": "ACC-F", "type": "Foundation"}]
+    dons = [{"account_id": "ACC-P", "entity": "AF India", "date": "2026-03-31", "amount": "10", "currency": "INR"},
+            {"account_id": "ACC-P", "entity": "AF India", "date": "2026-04-01", "amount": "5", "currency": "INR"},
+            {"account_id": "ACC-F", "entity": "AF India", "date": "2024-06-01", "amount": "7", "currency": "INR"}]
+    giving_stages.people_years(out, dons, accts)
+    p, f = out["AF India"]["individuals"][0], out["AF India"]["institutions"][0]
+    assert p["by_year"] == {"26": 10.0, "27": 5.0} and p["no_renewal"] == "1"
+    assert f["by_year"] == {"25": 7.0} and f["no_renewal"] == ""
+
+
+def test_not_renewing_on_a_donor_is_an_editors_logged_change(crm_full):
+    import webdb
+    from tests.conftest import USER
+    aid = webdb.rows("accounts")[0]["account_id"]
+    assert giving_stages.setDonorNoRenewal(USER, aid, True) == {"ok": True, "no_renewal": "1"}
+    assert webdb.one("accounts", "account_id", aid)["no_renewal"] == "1"
+    giving_stages.setDonorNoRenewal(USER, aid, False)
+    assert webdb.one("accounts", "account_id", aid)["no_renewal"] == ""
+    with webdb._conn() as c:
+        n = c.execute("SELECT COUNT(*) FROM changelog WHERE table_name='accounts' AND row_id=? AND field='no_renewal'",
+                      (aid,)).fetchone()[0]
+    assert n == 2

@@ -22,8 +22,6 @@ lacks, for the accounts the sheet shows (`account_ids`, sent by the page):
                     changed (changelog, which starts in June 2026; else the creation date)
   grants[id].renewal  a committed grant's renewal (grant_renewals.renewal_brief), for the Committed
                      sheet's Renewal column
-  renewals_missing  ending grants nobody has renewed (grant_renewals.missing), shown as faint
-                    rows in the Pipeline of the year after they end
 """
 from __future__ import annotations
 
@@ -109,8 +107,7 @@ def _grant_brief(g: dict) -> dict:
 
 
 def getGivingHistory(user, account_ids=None):
-    """See the module doc. account_ids: the accounts on the sheet (a list); the accounts of
-    renewals_missing are always added."""
+    """See the module doc. account_ids: the accounts on the sheet (a list)."""
     import grant_funnel
     import grant_renewals
     import task_states
@@ -119,14 +116,12 @@ def getGivingHistory(user, account_ids=None):
     accts = _rows("accounts")
     by_name = {a.get("account_name") or "": a for a in accts}
     by_id = {a.get("account_id") or "": a for a in accts}
-    name2id = {k: (v.get("account_id") or "") for k, v in by_name.items()}
 
     def _acct(ref):
         return by_id.get(ref or "") or by_name.get(ref or "")
 
     grants = [g for g in _rows("grants") if not str(g.get("archived") or "").strip()]
-    missing = grant_renewals.missing(grants, name2id, today)
-    aids = {a for a in (account_ids or []) if a in by_id} | {m["account_id"] for m in missing if m["account_id"]}
+    aids = {a for a in (account_ids or []) if a in by_id}
 
     hist: dict = {}
     for g in grants:
@@ -192,4 +187,4 @@ def getGivingHistory(user, account_ids=None):
             "board_poc": a.get("board_poc") or "",
             "decision_maker_role": ("Decision maker" if dm[aid][0] == 0 else "Grant Lead") if aid in dm else "",
         }
-    return {"accounts": a_out, "grants": g_out, "renewals_missing": missing}
+    return {"accounts": a_out, "grants": g_out}

@@ -12,8 +12,8 @@ THE MODEL. Two grant columns:
 
 A grant NEEDS a renewal when it is committed (grant_funnel.bucket), it ends within
 RENEW_WINDOW_DAYS (or has already ended), no live grant renews it, and nobody marked it
-`no_renewal`. compliance.flags turns that into a "Renewal not started" issue on the grant, and
-the Giving page's Pipeline shows it as a faint row in the year after it ends (`missing`).
+`no_renewal`. compliance.flags turns that into a "Renewal not started" issue on the grant. The
+Giving page's Renewals and Lapsed stages list them (giving_stages.py).
 """
 from __future__ import annotations
 
@@ -106,24 +106,6 @@ def _amount(g: dict, yy: int) -> float:
         return float(g.get(f"fy{yy}_amount") or 0)
     except ValueError:
         return 0.0
-
-
-def missing(grants: list, acct_id: dict, today: _dt.date | None = None) -> list:
-    """The ending grants nobody has renewed, as the Pipeline's faint rows: the year after the
-    grant ends (`year`, two digits) and its last year's amount, for reference."""
-    renewed, out, f = renewed_ids(grants), [], grant_funnel.funnel()
-    for g in grants:
-        if not needs_renewal(g, renewed, today, f):
-            continue
-        end, ent = _date(g.get("end_date")), g.get("entity") or "AF India"
-        last = year_of(end, ent)
-        out.append({"grant_id": g.get("grant_id"), "grant_name": g.get("grant_name") or "",
-                    "grant_code": g.get("grant_code") or "", "account": g.get("account") or "",
-                    "account_id": acct_id.get(g.get("account") or "", ""), "entity": ent,
-                    "end_date": str(g.get("end_date"))[:10], "year": year_of(end + _dt.timedelta(days=1), ent),
-                    "last_amount": _amount(g, last), "fc_nfc": g.get("fc_nfc") or "",
-                    "grant_type": g.get("grant_type") or ""})
-    return out
 
 
 # ── Writes ──

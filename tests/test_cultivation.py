@@ -139,10 +139,9 @@ def test_an_ending_committed_grant_needs_a_renewal_until_one_is_linked(crm_full)
     renewed = grant_renewals.renewed_ids(gs)
     need = {g["grant_id"] for g in gs if grant_renewals.needs_renewal(g, renewed)}
     assert need == {"GR-SIG"}, "only committed grants ending within the window"
-    m = grant_renewals.missing(gs, {"Acme Trust": "ACC-ACME"})
-    assert [(r["grant_id"], r["account_id"], r["last_amount"]) for r in m] == [("GR-SIG", "ACC-ACME", 900.0)]
     grant_renewals.setRenews(USER, "GR-ACME", "GR-SIG")
-    assert not grant_renewals.missing(webdb.rows("grants"), {})
+    gs = webdb.rows("grants")
+    assert not [g for g in gs if grant_renewals.needs_renewal(g, grant_renewals.renewed_ids(gs))]
 
 
 def test_not_renewing_clears_the_flag_and_can_be_undone(crm_full):
@@ -151,7 +150,8 @@ def test_not_renewing_clears_the_flag_and_can_be_undone(crm_full):
     _signed(webdb)
     grant_renewals.setNoRenewal(USER, "GR-SIG", True)
     assert webdb.one("grants", "grant_id", "GR-SIG")["no_renewal"] == "1"
-    assert not grant_renewals.missing(webdb.rows("grants"), {})
+    gs = webdb.rows("grants")
+    assert not [g for g in gs if grant_renewals.needs_renewal(g, grant_renewals.renewed_ids(gs))]
     grant_renewals.setNoRenewal(USER, "GR-SIG", False)
     assert webdb.one("grants", "grant_id", "GR-SIG")["no_renewal"] == ""
 

@@ -235,7 +235,10 @@ GIVING_GRANT_FIELDS = ("ops_poc", "cost_centre", "currency", "likelihood", "peri
                        # explicitly on the row (getPipeline); this is the other half.
                        "budget_link",
                        # MoU status filter + the editable Utilised fields (grant_mou_utilised; the row's % is budget_utilisation.utilised)
-                       "mou_status", "utilised_amount", "utilised_as_of")
+                       "mou_status", "utilised_amount", "utilised_as_of",
+                       # The Renewals lane holds an ask that renews an earlier grant until it is won
+                       # (giving_stages; giving_sheet.js _shLane).
+                       "renews_grant_id")
 
 
 # Grant statuses that mean the grant is no longer live: they said no, or it ran its course.

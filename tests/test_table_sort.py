@@ -133,14 +133,14 @@ def test_the_sheet_sorts_by_account_name_and_keeps_grants_under_their_account():
 def test_days_since_sorts_as_numbers_and_blanks_go_last_both_ways():
     hist = json.loads(json.dumps(HIST))
     hist["accounts"]["ACC-Gamma"].update(last_heard="2026-11-01", last_heard_days=40)
-    hist["accounts"]["ACC-Epsilon"] = {"given": {}, "grants": [], "next_step": None,
-                                       "last_heard": "2026-12-15", "last_heard_days": 5}
+    hist["accounts"]["ACC-Eta"] = {"given": {}, "grants": [], "next_step": None,
+                                   "last_heard": "2026-12-15", "last_heard_days": 5}
     pre = "window._HIST=" + json.dumps(hist) + ";"
     col = _col("pipeline", "Days since")
     asc = _order(_render("pipeline", pre=pre + _state("pipeline", col, "asc")))
     desc = _order(_render("pipeline", pre=pre + _state("pipeline", col, "desc")))
-    assert asc[:2] == ["ACC-Epsilon", "ACC-Gamma"], "5 days before 40"
-    assert desc[:2] == ["ACC-Gamma", "ACC-Epsilon"], "the accounts with no interaction stay last"
+    assert asc[:2] == ["ACC-Eta", "ACC-Gamma"], "5 days before 40"
+    assert desc[:2] == ["ACC-Gamma", "ACC-Eta"], "the accounts with no interaction stay last"
     assert len(asc) > 2
 
 

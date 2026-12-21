@@ -1397,10 +1397,42 @@ counts, see Issues and needs below.) Per-tab column sets
 (Pipeline: Ask / Likelihood / Decision from the existing payload keys; Cultivation: Stage / Funder
 type) — no server change. Open needs (`getNeedsCounts`) are patched into fixed-width `.gneeds[data-aid]`
 slots by `_dshPatchNeeds`; the view is redrawn only when the "Has open needs" filter is on, because
-then the counts decide which rows show. Renewals due drop donors whose `last_date` is more than
-`_DSH_LAPSE_YEARS` (3) before the viewed year, from the list and the Pipeline tile together, unless
-`CUR_DSH_LAPSED`. `grant_budget_flags.TOLERANCE` went from ₹1 to ₹1,000. Tests:
+then the counts decide which rows show. (The `_DSH_LAPSE_YEARS` toggle for lapsed renewal asks
+gave way to the Lapsed stage in Dec 2026, below.) `grant_budget_flags.TOLERANCE` went from ₹1 to ₹1,000. Tests:
 `tests/test_giving_view_render.py` renders every tab under node and checks the cells line up.
+
+### Giving stages (`giving_stages.py`, 21 Dec 2026)
+Six lanes on Giving instead of three: **Prospecting** (Qualified lead, Outreach made) →
+**Cultivation** (In conversation, Concept note) → **Pipeline** (new money: Sent, Final stages) →
+**Renewals** → **Committed** → **Lapsed**. `getPipeline` ends with `giving_stages.attach(out, …)`,
+which adds per entity:
+
+- `renewals`: every won grant (`grant_renewals.won`: committed, or Ended) whose `end_date` falls in
+  the viewed year (`grant_renewals.year_of`), unless `no_renewal`. State `not_started` / `started`
+  (a live grant renews it: `renewals_by_id`), the renewal's id, stage and next-year amount, the
+  grant's three years, `days_left` and `soon` (inside `RENEW_WINDOW_DAYS`, which now only sets the
+  colour).
+- `lapsed`: won grants that ended in the three years before the viewed year, not started (or
+  marked Not renewing), whose account has nothing live in the year: no grant row of the view in a
+  funnel bucket, no open or won grant running into the year. The account test is there because
+  renewals made before Dec 2026 are not linked.
+- `w` on each grant row: Budgeted × stage probability for open asks (pipeline or cultivation
+  bucket), 0 otherwise and for past years. Each tile sums its own lane's `w`. The old `weighted`
+  total (kept, other callers read it) counted every non-Approved/Signed grant with money, so an
+  ended grant with money in the year landed at 100% (₹8.1L on AF India FY27).
+- `by_year` (`{"27": amount}`) and `no_renewal` on each individual and gift-only institution row.
+  `_shPersonLane` places them: gave in Y → Committed; gave in Y-1 only → Renewals (Lapsed if the
+  account is marked `no_renewal`); last gave in Y-2 or Y-3 → Lapsed; else nowhere. Pipeline keeps
+  individuals' first asks only (`ask_due` and never gave).
+- `setDonorNoRenewal(user, account_id, on)` marks a gift-only donor Not renewing
+  (`accounts.no_renewal`, TEXT flag, changelog).
+
+In the browser `_shLane` puts an open ask that renews a grant (Renewal due, or `renews_grant_id`,
+now in `GIVING_GRANT_FIELDS`) in Renewals and a Qualified lead / Outreach made in Prospecting.
+Renewal and lapsed grants are row kind `'ren'` (`_shBriefRow`), with `exp`, the amount at stake,
+summed into **Up for renewal** / **Last amount**. `grant_renewals.missing` and getGivingHistory's
+`renewals_missing` (the faint rows in next year's Pipeline) were removed. Tests:
+`tests/test_giving_stages.py`, `tests/test_giving_view_render.py`.
 
 ### Giving sheet (`apps_script/modules/giving_sheet.js`, December 2026)
 The Giving page's table is one compact sheet, replacing the per-account organisations table, the

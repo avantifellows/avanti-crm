@@ -78,12 +78,14 @@ def test_open_needs_sit_in_a_fixed_slot_that_opens_the_account():
     assert _run("_needsText(0)") == "" and _run("_needsText(1)") == "1 need"
 
 
-def test_renewals_older_than_three_years_are_lapsed():
-    cut = "2023-11-08"
-    assert _run(f"_indLapsed({{last_date:'2011-05-01',ask_due:true}},'{cut}')") is True
-    assert _run(f"_indLapsed({{last_date:'2025-05-01',ask_due:true}},'{cut}')") is False
-    assert _run(f"_indLapsed({{last_date:'',ask_due:true}},'{cut}')") is False      # a first ask
-    assert _run(f"_indLapsed({{last_date:'2011-05-01',grant_open:5}},'{cut}')") is False  # open grant
+def test_a_gift_only_donor_stands_in_one_stage_a_year():
+    lane = lambda by, **k: _run("_shPersonLane(" + json.dumps(dict(by_year=by, **k)) + ",27)")  # noqa: E731
+    assert lane({"27": 5}) == "committed"
+    assert lane({"26": 5}) == "renewals", "gave last year, not yet this year"
+    assert lane({"26": 5}, no_renewal="1") == "lapsed", "marked Not renewing"
+    assert lane({"25": 5}) == "lapsed" and lane({"24": 5}) == "lapsed", "missed one or two years"
+    assert lane({"23": 5}) == "", "three years with no gift: off the page"
+    assert _run("_shPersonLane({cur_fy:0},27)") == "", "an older server sends no by_year"
 
 
 def test_needs_landing_patches_cells_instead_of_redrawing_the_page():

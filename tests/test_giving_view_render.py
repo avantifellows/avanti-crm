@@ -47,7 +47,7 @@ function tbRow(l,r){return '<div class="tb">'+l+'</div>'+(r||'');}
 function _yLabel(e,y){return (e==='AF USA'?'CY':'FY')+y;}
 function _yLabelBoth(y){return 'FY/CY '+y;}
 var _OUT=''; function setView(h){_OUT=h;}
-function run(m,a,cb){if(m==='getGivingHistory')cb(window._HIST||{accounts:{},grants:{},renewals_missing:[]});}
+function run(m,a,cb){if(m==='getGivingHistory')cb(window._HIST||{accounts:{},grants:{}});}
 function _shRedraw(){}
 var _DSH_GFIELDS=[{f:'fr_poc',label:'FR POC',who:true,any:true},{f:'status',label:'Status'},
   {f:'grant_type',label:'Grant type',any:true},{f:'cost_centre',label:'Cost centre',list:true},
@@ -78,7 +78,21 @@ DATA = {"pipeline": {"AF India": {
         G(id="G6", status="Renewal due", acct="Epsilon", amt=400),
         G(id="G7", status="Signed", acct="Acme", amt=50),
         G(id="G8", status="Signed", acct="Pat", amt=90),          # an individual's own grant
+        G(id="G10", status="Sent", acct="Eta", amt=150),
+        G(id="G11", status="In conversation", acct="Theta", amt=0),
     ],
+    # giving_stages.grant_stages: a grant ending this year with no renewal, one that ended last
+    # year and did not renew.
+    "renewals": [{"grant_id": "Z1", "grant_name": "Zeta Centre", "grant_code": "ZET-CEN", "account": "Zeta",
+                  "account_id": "ACC-Zeta", "entity": "AF India", "end_date": "2027-03-31", "end_year": 27,
+                  "days_left": 100, "soon": True, "state": "not_started", "renewal_id": "", "renewal_status": "",
+                  "renewal_amount": 0, "yr": [60, 70, 0], "last_amount": 70, "grant_type": "CSR", "fc_nfc": "FC",
+                  "fr_poc": "TM-1", "status": "Signed"}],
+    "lapsed": [{"grant_id": "K1", "grant_name": "Kappa Labs", "grant_code": "KAP-LAB", "account": "Kappa",
+                "account_id": "ACC-Kappa", "entity": "AF India", "end_date": "2026-03-31", "end_year": 26,
+                "days_left": -265, "soon": True, "state": "not_started", "renewal_id": "", "renewal_status": "",
+                "renewal_amount": 0, "yr": [80, 0, 0], "last_amount": 80, "grant_type": "Foundation", "fc_nfc": "FC",
+                "fr_poc": "TM-1", "status": "Grant Complete / Ended"}],
     "individuals": [
         {"account_id": "ACC-P1", "account_name": "Pat", "fr_poc": "TM-1", "cur_fy": 10, "prev_fy": 5,
          "last_date": "2026-06-01", "total": 15, "count": 2, "target_amount": 20, "ask_due": True,
@@ -87,10 +101,24 @@ DATA = {"pipeline": {"AF India": {
          "last_date": "2011-01-01", "total": 9, "count": 1, "target_amount": 30, "ask_due": True,
          "type": "Individual", "grant_type": "Individual"},
         {"account_id": "ACC-P3", "account_name": "Gita", "fr_poc": "TM-1", "cur_fy": 25, "prev_fy": 0,
-         "last_date": "2026-08-01", "total": 25, "count": 1, "type": "Individual", "grant_type": "Individual"},
+         "last_date": "2026-08-01", "total": 25, "count": 1, "type": "Individual", "grant_type": "Individual",
+         "by_year": {"27": 25}},
+        # gave last year, not yet this year: Renewals
+        {"account_id": "ACC-P4", "account_name": "Ravi", "fr_poc": "TM-1", "cur_fy": 0, "prev_fy": 40,
+         "last_date": "2025-12-01", "total": 40, "count": 1, "type": "Individual", "grant_type": "Individual",
+         "by_year": {"26": 40}},
+        # last gave two years ago: Lapsed
+        {"account_id": "ACC-P5", "account_name": "Lata", "fr_poc": "TM-1", "cur_fy": 0, "prev_fy": 0,
+         "last_date": "2024-11-01", "total": 12, "count": 1, "type": "Individual", "grant_type": "Individual",
+         "by_year": {"25": 12}},
+        # a first ask: never gave
+        {"account_id": "ACC-P6", "account_name": "Neha", "fr_poc": "TM-1", "cur_fy": 0, "prev_fy": 0,
+         "last_date": "", "total": 0, "count": 0, "target_amount": 35, "ask_due": True,
+         "type": "Individual", "grant_type": "Individual"},
     ],
     "institutions": [{"account_id": "ACC-DAF", "account_name": "Example Fund", "grant_type": "Foundation",
-                      "fr_poc": "TM-1", "cur_fy": 60, "prev_fy": 40, "cur_fy_count": 1, "last_date": "2026-07-01"}]}},
+                      "fr_poc": "TM-1", "cur_fy": 60, "prev_fy": 40, "cur_fy_count": 1, "last_date": "2026-07-01",
+                      "by_year": {"26": 40, "27": 60}}]}},
     "counts": {"ACC-Acme": 4}}
 DATA["pipeline"]["AF India"]["individuals"][0]["grant_cur"] = 90      # Pat's money IS grant G8
 DATA["pipeline"]["AF India"]["grants"][7]["account_id"] = "ACC-P1"
@@ -98,17 +126,17 @@ for _g in DATA["pipeline"]["AF India"]["grants"]:          # what compliance.dec
     _g["issues"] = __import__("flag_engine").issue_items(_g)
 
 
-def _render(tab: str, sel: bool = False, lapsed: bool = False, pre: str = "") -> str:
-    return _render_src(tab, DATA, sel, lapsed, pre)
+def _render(tab: str, sel: bool = False, pre: str = "") -> str:
+    return _render_src(tab, DATA, sel, pre)
 
 
-def _render_src(tab: str, data: dict, sel: bool = False, lapsed: bool = False, pre: str = "") -> str:
+def _render_src(tab: str, data: dict, sel: bool = False, pre: str = "") -> str:
     js = (_STUBS + pre + preview_js("var _GF_FALLBACK=", "function _gfBucket(",
                                     "function _fyLabel(", "function _grpByAcct(", "function _nAccts(",
                                     "function _dshSel(", "function _dshActive(", "function _dshTokens(",
                                     "function _dshMatch(")
           + "\n" + (MODS / "giving_view.js").read_text() + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text() + "\n" + (MODS / "cultivation.js").read_text()
-          + f"\nCUR_DTAB={json.dumps(tab)};window.CUR_GSEL={json.dumps(sel)};window.CUR_DSH_LAPSED={json.dumps(lapsed)};"
+          + f"\nCUR_DTAB={json.dumps(tab)};window.CUR_GSEL={json.dumps(sel)};"
           + f"_dashView({json.dumps(data)});process.stdout.write(JSON.stringify(_OUT));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)
@@ -118,7 +146,7 @@ def _render_src(tab: str, data: dict, sel: bool = False, lapsed: bool = False, p
 
 
 # Every account with something to expand, expanded.
-EXPAND = "window._shExp={'ACC-Acme':1,'ACC-Gamma':1,'ACC-P1':1,'ACC-Zeta':1,'ACC-Delta':1};"
+EXPAND = "window._shExp={'ACC-Acme':1,'ACC-Gamma':1,'ACC-P1':1,'ACC-Zeta':1,'ACC-Delta':1,'ACC-Kappa':1};"
 # What getGivingHistory returns for the fixture: Acme had an earlier, ended grant; Zeta's grant
 # ended with no renewal; Delta is a cultivation prospect with a decision maker.
 HIST = {"accounts": {
@@ -138,9 +166,7 @@ HIST = {"accounts": {
                   "last_heard_days": 17, "decision_maker": "Asha Example", "decision_maker_role": "Decision maker",
                   "next_step": {"title": "Send the concept note", "deadline": "2099-01-05", "assignee": "TM-1"},
                   "given": {}, "grants": []}},
-    "grants": {"G5": {"stage_since": "2026-08-20", "in_stage_days": 120}},
-    "renewals_missing": [{"grant_id": "Z1", "grant_name": "Zeta Centre", "account": "Zeta", "account_id": "ACC-Zeta",
-                          "entity": "AF India", "end_date": "2026-03-31", "year": 27, "last_amount": 70, "grant_type": "CSR"}]}
+    "grants": {"G5": {"stage_since": "2026-08-20", "in_stage_days": 120}}}
 WITH_HIST = "window._HIST=" + json.dumps(HIST) + ";"
 
 
@@ -170,7 +196,10 @@ def _kid(html, name):
     return [r for r in _sheet(html)[1] if f'<span class="text-zinc-600">{name}</span>' in r][0]
 
 
-@pytest.mark.parametrize("tab,sel", [(t, s) for t in ("committed", "pipeline", "cultivation", "all") for s in (False, True)])
+LANES = ("prospecting", "cultivation", "pipeline", "renewals", "committed", "lapsed", "all")
+
+
+@pytest.mark.parametrize("tab,sel", [(t, s) for t in LANES for s in (False, True)])
 def test_every_row_has_as_many_cells_as_the_header(tab, sel):
     html = _render(tab, sel, pre=EXPAND + WITH_HIST)
     for t in _tables(html):
@@ -204,6 +233,11 @@ def test_each_lane_has_its_own_columns():
         "the 17 lead fields plus the giving columns, the daily ones first"
     assert sorted(lab("cultivation")) == sorted(["Account", "Board POC"] + giving + lead + ["Potential ask", "Expected closure",
                                                  "Decision date", "Decision maker", "In stage since"]), "nothing dropped"
+    assert lab("prospecting") == lab("cultivation"), "Prospecting works from the same fields"
+    assert lab("renewals") == ["Account", "Stage", "Next step", "FR owner", "Ends", "Up for renewal"] + yrs \
+        + ["Type", "FC", "Last interaction", "Giving till date", "Next action owner"]
+    assert lab("lapsed") == ["Account", "Stage", "Last gave", "Last amount", "FR owner", "Last interaction",
+                             "Giving till date", "Type", "FC", "Next step"]
 
 
 def test_given_by_year_reads_gifts_by_year_else_the_won_grants_that_year():
@@ -259,17 +293,21 @@ def test_a_chase_shows_the_accounts_grants_in_other_stages():
     assert 'class="opacity-70"' in old, "an ended grant stays grey"
 
 
-def test_a_renewal_not_started_shows_faintly_in_the_pipeline_and_adds_nothing():
-    plain = _render("pipeline")
-    html = _render("pipeline", pre=EXPAND + WITH_HIST)
+def test_renewals_hold_ending_grants_renewal_asks_and_donors_due():
+    """Renewals: a grant ending this year with no renewal (rose: inside six months), the asks that
+    renew a grant (Renewal due), and a donor who gave last year but not yet this year."""
+    html = _render("renewals", pre=EXPAND + WITH_HIST)
     zeta = _acct(html, "Zeta")
-    assert "Renewal not started" in zeta and "gghost" in html
-    assert "last ₹70" in _kid(html, "Zeta Centre")
-    heads = _sheet(html)[0]
-    at = [i for i, h in enumerate(heads) if re.fullmatch(r"FY\d\d", h)]
-    years = lambda ln: [re.findall(r"<td[^>]*>([^<]*)</td>", ln)[i] for i in at]  # noqa: E731
-    assert years(_sheet(html)[2][0]) == years(_sheet(plain)[2][0]), "faint rows add nothing to the year totals"
-    assert re.findall(r"gcur\">([^<]*)<", _sheet(html)[2][0]) == re.findall(r"gcur\">([^<]*)<", _sheet(plain)[2][0])
+    assert "Not started" in zeta and "bg-rose-100" in zeta and "₹70" in zeta, "ends this year: this year's money is at stake"
+    assert "go('grant','Z1')" in zeta, "one grant: the row opens it"
+    assert ">Epsilon<" in html and ">Renewal due<" in _acct(html, "Epsilon")
+    ravi = _acct(html, "Ravi")
+    assert "Due to renew" in ravi and "₹40" in ravi
+    for gone in ("Gamma", "Eta", "Gita", "Lata", "Kappa"):
+        assert f">{gone}</a>" not in html, gone
+    tile = re.search(r"Renewals</div><div class=\"num[^>]*>([^<]*)<", html).group(1)
+    assert tile == "₹510", "Up for renewal: Zeta 70 + Epsilon's ask 400 + Ravi 40"
+    assert "(1 not started)" in html
 
 
 def test_gifts_and_people_are_account_rows():
@@ -282,23 +320,26 @@ def test_gifts_and_people_are_account_rows():
 
 def test_all_stages_stacks_one_table_per_lane():
     html = _render("all")
-    assert len(_tables(html)) == 3
+    assert len(_tables(html)) == 6
     labels = re.findall(r'<tr class="glane"><td[^>]*>([^<·]*)', html)
-    assert [x.strip() for x in labels] == ["Committed", "Pipeline", "Cultivation"]
+    assert [x.strip() for x in labels] == ["Committed", "Renewals", "Pipeline", "Cultivation", "Prospecting", "Lapsed"]
 
 
 def test_an_account_with_one_grant_edits_it_on_its_own_row():
-    ep = _acct(_render("pipeline"), "Epsilon")
+    eta = _acct(_render("pipeline"), "Eta")
     for f in ("status", "likelihood", "decision_date", "fc_nfc", "fy27_amount"):
+        assert f'data-id="G10" data-f="{f}"' in eta, f
+    assert "go('grant','G10')" in eta, "nothing to expand: the row opens the grant"
+    ep = _acct(_render("renewals"), "Epsilon")
+    for f in ("status", "fc_nfc", "fy27_amount"):
         assert f'data-id="G6" data-f="{f}"' in ep, f
-    assert "go('grant','G6')" in ep, "nothing to expand: the row opens the grant"
     gamma = _acct(_render("pipeline"), "Gamma")
     assert "data-f=" not in gamma and "2 grants" in gamma, "two asks: totals, edited on the grant rows"
     assert 'data-id="G3" data-f="likelihood"' in _kid(_render("pipeline", pre=EXPAND), "G3")
     assert 'data-f="likelihood"' not in _render("committed")
 
 
-@pytest.mark.parametrize("tab", ["committed", "pipeline", "cultivation", "all"])
+@pytest.mark.parametrize("tab", LANES)
 def test_the_sheet_draws_values_not_controls(tab):
     """A cell is text until clicked; one editor is created on click (_shOpen), never at render time."""
     html = _render(tab, pre=EXPAND + WITH_HIST)
@@ -320,7 +361,7 @@ def test_an_account_shows_its_grants_issues_as_three_counts():
 
 
 def test_cultivation_row_shows_every_lead_field_in_its_own_cell():
-    html = _render("cultivation", pre=WITH_HIST)
+    html = _render("prospecting", pre=WITH_HIST)
     heads = _sheet(html)[0]
     row = _acct(html, "Delta")
     cells = [re.sub(r"<[^>]+>", " ", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
@@ -359,11 +400,16 @@ def test_four_pills_show_and_the_rest_wait_behind_more():
     assert 'pill-ops_poc"' not in html and "More filters" in html
 
 
-def test_lapsed_renewals_leave_the_list_and_the_tile_together():
-    shown = _render("pipeline")
-    assert ">Old<" not in shown and "Show 1 lapsed" in shown and "1 renewal" in shown and "1 renewals" not in shown
-    every = _render("pipeline", lapsed=True)
-    assert ">Old<" in every and "2 renewals" in every
+def test_lapsed_holds_grants_that_did_not_renew_and_donors_who_missed_a_year():
+    html = _render("lapsed", pre=EXPAND + WITH_HIST)
+    kappa = _acct(html, "Kappa")
+    assert "Did not renew" in kappa and "₹80" in kappa and "Mar" in kappa
+    lata = _acct(html, "Lata")
+    assert "Lapsed" in lata and "₹12" in lata
+    assert ">Old<" not in html, "no gift in three years: off the page"
+    assert ">Old<" not in _render("pipeline") and ">Old<" not in _render("renewals")
+    assert "Show " not in _render("pipeline"), "the old lapsed toggle is gone"
+    assert re.search(r"Lapsed</div><div class=\"num[^>]*>2 donors<", html)
 
 
 def test_the_status_line_drops_zero_counts_and_the_old_caption():
@@ -373,10 +419,12 @@ def test_the_status_line_drops_zero_counts_and_the_old_caption():
     assert "need attention" not in html
 
 
-def test_renewal_due_sits_in_the_pipeline_lane_and_is_counted_on_the_tile():
+def test_pipeline_holds_new_money_only():
     pipe = _render("pipeline")
-    assert ">Epsilon<" in pipe and "(1 renewal due)" in pipe
-    assert ">Epsilon<" not in _render("cultivation") and ">Epsilon<" not in _render("committed")
+    assert ">Gamma<" in pipe and ">Eta<" in pipe and ">Neha<" in pipe, "new asks, and a first ask from a person"
+    for other in ("Epsilon", "Zeta", "Ravi", "Delta", "Theta"):
+        assert f">{other}<" not in pipe, other
+    assert ">Theta<" in _render("cultivation") and ">Delta<" not in _render("cultivation")
 
 
 def test_lane_rule_drops_ended_grants_with_no_money_this_year():
@@ -395,7 +443,7 @@ def test_a_tile_and_its_lane_total_agree(tab, tile):
     """The tile and the lane's total row add up the same rows: every grant once, a donor's
     gifts only where the donor holds no grant in that lane."""
     html = _render(tab)
-    big = re.search(tile + r'</div><div class="num text-xl font-semibold mt-0.5">([^<]*)<', html).group(1)
+    big = re.search(tile + r'</div><div class="num[^>]*>([^<]*)<', html).group(1)
     lane = _sheet(html)[2][0]
     if tab == "committed":
         assert big == re.findall(r'<td class="text-right num gcur">([^<]*)</td>', lane)[0]

@@ -2165,7 +2165,7 @@ function _downloadCsv(name,text){
 // "<entity> <period> grants.csv" (e.g. "AF India FY27 grants.csv").
 // The grant ids of a flat grant list — what the CSV exports.
 function _gids(list){return (list||[]).map(function(g){return g.grant_id;}).filter(Boolean);}
-var _DSH_TAB_LABEL={cultivation:'cultivation',pipeline:'pipeline',committed:'committed'};
+var _DSH_TAB_LABEL={prospecting:'prospecting',cultivation:'cultivation',pipeline:'pipeline',renewals:'renewals',committed:'committed',lapsed:'lapsed'};
 // The budget-app warnings on a grant — "No budget" / "Budget mismatch · ₹X over" /
 // "Under-allocated · ₹X" (server:
 // grant_budget_flags). ONE renderer for all four places they appear: the Giving list, its

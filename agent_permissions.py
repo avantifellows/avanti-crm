@@ -50,7 +50,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                        "addNote", "editNote", "pinNote", "setInlineField", "setInlineFields", "setInlineCells",
                        "setSummary", "setTaskStatus", "closeTask", "addFlagTask", "assignContact", "unassignContact", "setAccountInstitution",
                        "setContactInstitution", "setAccountType", "setGivingVehicle", "setVehiclePerson",
-                       "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setCommsTag",
+                       "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "setDonorNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setCommsTag",
                        "setCommsTags", "editStory", "setStoryStudent", "tagPostStudent", "removeStoryPhoto",
                        "writeGrantFields", "saveTargetGift", "setTargetGiftStatus", "accountForInstitution",
                        "resolveQuestion"})),

@@ -1659,7 +1659,7 @@ _COLUMN_MIGRATIONS = {
                           "grant_id", "quarter", "due_date", "plan_key"],
     "donor_notes": ["pinned"],   # one note per account may be the pinned dossier steer
     "contact_notes": ["pinned"],
-    "accounts": ["discord_channel", "summary", "next_steps", "archived", "legal_name", "institution_id", "location", "geoname_id", "location_note", "loc_review", "priority", "summary_override", "engagement", "engagement_tier", "dossier", "engagement_detail", "champion_override", "folder_link", "report", "report_at",
+    "accounts": ["no_renewal", "discord_channel", "summary", "next_steps", "archived", "legal_name", "institution_id", "location", "geoname_id", "location_note", "loc_review", "priority", "summary_override", "engagement", "engagement_tier", "dossier", "engagement_detail", "champion_override", "folder_link", "report", "report_at",
                  # In HUMAN_DDL but were missing here, so an accounts table predating
                  # them never gained the column (repo rule: new columns go here, not
                  # just the DDL). domain = the org's email/web domain; board_poc = the
