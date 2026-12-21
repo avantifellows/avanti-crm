@@ -10,7 +10,7 @@ THE MODEL. Two grant columns:
     (which creates the renewal already linked) or by hand with `setRenews`.
   * `no_renewal`       "1" when an ending grant will not be renewed (TEXT flag, "" = unset).
 
-A grant NEEDS a renewal when it is committed (Approved / Signed), it ends within
+A grant NEEDS a renewal when it is committed (grant_funnel.bucket), it ends within
 RENEW_WINDOW_DAYS (or has already ended), no live grant renews it, and nobody marked it
 `no_renewal`. compliance.flags turns that into a "Renewal not started" issue on the grant, and
 the Giving page's Pipeline shows it as a faint row in the year after it ends (`missing`).
@@ -19,11 +19,14 @@ from __future__ import annotations
 
 import datetime as _dt
 
+import grant_funnel
 import webdb
 
 RENEW_WINDOW_DAYS = 183          # six months' notice before a grant ends
+# What Start renewal accepts and suggestRenewalLinks offers: a grant we won. Not the flag gate:
+# needs_renewal asks grant_funnel.bucket(), like every other "is it committed?" question.
 COMMITTED = ("Approved", "Signed")
-RENEWABLE = COMMITTED + ("Grant Complete / Ended",)   # what Start renewal accepts: a grant we won
+RENEWABLE = COMMITTED + ("Grant Complete / Ended",)
 
 
 def _live(g) -> bool:
@@ -50,10 +53,12 @@ def renewed_ids(grants: list) -> set:
     return {g.get("renews_grant_id") for g in grants if _live(g) and g.get("renews_grant_id")}
 
 
-def needs_renewal(g: dict, renewed: set, today: _dt.date | None = None) -> bool:
+def needs_renewal(g: dict, renewed: set, today: _dt.date | None = None, f: dict | None = None) -> bool:
+    """Committed (grant_funnel.bucket; pass `f`, a funnel(), in a loop), ends within
+    RENEW_WINDOW_DAYS or has ended, no live grant renews it, and not marked Not renewing."""
     today = today or _dt.date.today()
     end = _date(g.get("end_date"))
-    return bool(_live(g) and (g.get("status") or "") in COMMITTED and end
+    return bool(_live(g) and grant_funnel.bucket(g.get("status"), f) == "committed" and end
                 and (end - today).days <= RENEW_WINDOW_DAYS
                 and (g.get("grant_id") or "") not in renewed
                 and (g.get("no_renewal") or "") != "1")
@@ -69,9 +74,9 @@ def _amount(g: dict, yy: int) -> float:
 def missing(grants: list, acct_id: dict, today: _dt.date | None = None) -> list:
     """The ending grants nobody has renewed, as the Pipeline's faint rows: the year after the
     grant ends (`year`, two digits) and its last year's amount, for reference."""
-    renewed, out = renewed_ids(grants), []
+    renewed, out, f = renewed_ids(grants), [], grant_funnel.funnel()
     for g in grants:
-        if not needs_renewal(g, renewed, today):
+        if not needs_renewal(g, renewed, today, f):
             continue
         end, ent = _date(g.get("end_date")), g.get("entity") or "AF India"
         last = year_of(end, ent)

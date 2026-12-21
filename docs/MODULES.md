@@ -1512,6 +1512,36 @@ after the page draws). Needs are `getTodos` items that are open and near-term, c
 (they are an issue already), the focus lane first. The Overview card is `<details id="dTasks">` so
 `_taskDone` redraws the account page from its cache. No server change.
 
+### The flag engine (`flag_engine.py`, `flag_rules_*.py`, December 2026)
+Every grant flag is one `Rule` in one registry, `flag_engine.registry()`: its code (the ids in
+`docs/FLAGS.md`, e.g. `REP-OVERDUE`, `DOC-MOU`, `BUD-NONE`), its family, the grant-page box it
+belongs to, the funnel buckets it applies to (`stages`), its severity, whether a person may switch it
+off, and `check(grant, ctx)`. A check says **fired** (with label, detail and the item it is about),
+**clear**, or **unknown** (it could not be checked: the Budget app unreadable, a source missing from
+the context). A rule outside its stages gives no result at all, so "the grant moved to Ended" never
+reads as "every flag cleared". The rules sit by family: `flag_rules_delivery.py` (reporting),
+`flag_rules_docs.py` (MoU and budget document), `flag_rules_money.py` (Budget app vs CRM, FR's line
+check) and `flag_rules_stage.py` (renewal, the AI concern).
+
+- **The gate is `grant_funnel.bucket()`**, not the hand-kept ("Approved", "Signed") pair it replaced
+  in `compliance.flags`, `compliance.health` and `grant_renewals.needs_renewal`. A committed status an
+  admin adds in Settings → Lists now gets flags; so does the legacy "Awarded". `compliance.COMMITTED`
+  and `grant_renewals.COMMITTED` remain only for the Compliance tracker's tracked statuses and for
+  what Start renewal accepts.
+- **`evaluate(grants, ctx=None)`** runs every rule on every grant with the context built once
+  (`context()` = `compliance.health_context()` plus the Budget app's codes and Committed totals and
+  `server._funds_available`). Rules never read the database, so Giving can check every grant at once.
+- **`counts(rows)`** is the Issues rule from `issues.js` `_issueBuckets` (info dropped, concerns and
+  account-level overdue reports once per account, three counts). The browser still runs the JS; a
+  test runs both on the same input. The grant page moves to the server's counts in PR 4.
+- **The old entry points are adapters.** `compliance.flags(g, budget_flags, ctx)` and
+  `grant_budget_flags.flags(...)` return only what fired, in the shape they always had; `server.py`'s
+  call sites are unchanged. `tests/test_flag_engine_parity.py` holds them to output captured from
+  the pre-engine code on fake grants that fire every rule (`tests/flag_parity_expected.py`).
+  A rule that is meant to change regenerates that file in its own PR.
+- Nothing user-visible changed with the engine (PR 2 of `docs/PLAN-grant-page-redesign.md`).
+  Switch-offs with notes, the new grant page and flag-linked tasks build on it.
+
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
 The Giving page's three adjacent flag cells — Docs, Budget, and the ⚠ open-needs count — are one
 **Flags** list plus a **Health** rating per row. It lives here rather than in a new module because
@@ -1522,7 +1552,8 @@ disagree (asserted against live data when this shipped: both `{DEX-COE}`).
 
 Inputs, all reused, none re-derived: reporting rows from `_reporting_index`; `grant_budget_flags.flags()`
 passed through verbatim (its detail strings are user-visible); the two documents the Giving cell always
-used (`mou_link`, `budget_link`); `_cadence`. `health_context()` is built once per request, the same
+used (`mou_link`, `budget_link`); `_cadence`. Since December 2026 the rules themselves live in the
+flag engine (above) and `flags()` is its adapter. `health_context()` is built once per request, the same
 shape as `grant_budget_flags.context()`. `decorate(row, g, ctx)` sets `row["flags"]` / `row["health"]`
 **explicitly** — never through `GIVING_GRANT_FIELDS`, which is a raw grant-column passthrough and would
 write `""` over them. Wired into `getPipeline`, `getDonations` (the ▸ drawer) and `exportGivingView`
@@ -1531,7 +1562,7 @@ write `""` over them. Wired into `getPipeline`, `getDonations` (the ▸ drawer) 
 The rules were calibrated against live data because the first design was not. Rating a row red if
 *any* flag was red, and not gating by status, gave **49 red / 14 amber / 0 green of 63** committed grants
 — and docs alone flagged 229 of 272 live grants, every Qualified lead included. Now:
-- Only **committed** grants (Approved/Signed) get flags or a rating; anything else is `""`.
+- Only **committed** grants (`grant_funnel.bucket`; Approved/Signed by default) get flags or a rating; anything else is `""`.
 - **Red** needs a *grant-tied* overdue report, or problems in **two families** at once. An
   *account-level* overdue row scores **amber**, because it is fanned onto every grant of the account and
   would otherwise redden a whole donor.

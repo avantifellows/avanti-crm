@@ -21,7 +21,10 @@ module is the list-shaped version, and it delegates rather than re-deciding:
     passed in;
   * the committed vocabulary stays `server._grant_phase`, passed in.
 
-The one thing defined here is the mismatch itself, and its direction.
+The one thing defined here is the mismatch itself, and its direction. Since Dec 2026 its body
+lives in flag_rules_money (rules BUD-NONE / BUD-OVER / BUD-UNDER in the flag engine) and `flags`
+below is an adapter returning the shape it always had; the constants, `inr`, `committed_by_code`
+and `context` stay here.
 
 WHY BOTH DIRECTIONS. Only the over-commitment half was ever surfaced (`committed_excess`),
 on the reasoning that the CRM owns what a donor promised so an excess is the Budget app's to
@@ -81,38 +84,16 @@ def flags(grant, phase, funds, budget_codes, committed) -> list[dict]:
     `budget_codes`  grant_guards.budget_codes(); None disables BOTH rules (can't tell).
     `committed`     the map from committed_by_code().
 
-    Scope is deliberately `budget_gap`'s: a grant that does not yet owe a budget cannot be
-    mismatched against one either, so an open ask is never flagged for failing to agree with
-    a budget nobody has written.
+    An adapter (Dec 2026): the rules are BUD-NONE / BUD-OVER / BUD-UNDER in flag_rules_money,
+    run through flag_engine. This returns only what fired, in the shape it always had. No stage
+    gate here: the caller's `phase` decides scope, as it always did.
     """
-    gap = grant_guards.budget_gap(grant, budget_codes, phase)
-    if gap:
-        return [{"code": "no_budget", "label": NO_BUDGET, "detail": gap,
-                 "direction": "", "delta": 0.0}]
-    # No gap means either "budgeted, and fine" or "out of scope" (archived / not committed /
-    # AF USA / rule disabled). Only the first earns a mismatch check. ASK the guard — an
-    # earlier version of this restated three of its four conditions and lost the AF USA
-    # exemption, which made every committed AF USA grant mismatch-eligible.
-    if not grant_guards.owes_budget(grant, budget_codes, phase):
-        return []
-    code = grant_guards.key(grant.get("grant_code"))
-    delta = round((committed or {}).get(code, 0.0) - (funds or 0.0), 2)
-    if abs(delta) <= TOLERANCE:
-        return []
-    over = delta > 0
-    detail = (
-        ("Budget mismatch: the Budget app commits %s MORE than this grant has funds for. The "
-         "CRM is the record of what the donor promised, so this is the Budget app's to fix -- "
-         "check its line items for a duplicate: a lump sum entered beside its own breakdown, "
-         "or the same line twice under slightly different names.") % inr(delta)
-        if over else
-        ("Under-allocated: the Budget app has allocated %s LESS than this grant holds. The "
-         "money is real; that part of it has no plan against it yet -- allocate it in the "
-         "Budget app.") % inr(delta))
-    # The amount rides in the label so the chip alone answers "which problem, how big".
-    label = f"{MISMATCH} · {inr(delta)} over" if over else f"{UNDER} · {inr(delta)}"
-    return [{"code": "mismatch", "label": label, "detail": detail,
-             "direction": "over" if over else "under", "delta": delta}]
+    import flag_engine
+    import flag_rules_money
+    ctx = {"budget_codes": budget_codes, "committed": committed,
+           "funds_of": lambda g: funds, "phase_of": lambda s: phase}
+    return [r["data"] for r in flag_engine.run(grant, ctx, flag_rules_money.BUDGET_RULES, gate=False)
+            if r["state"] == flag_engine.FIRED]
 
 
 def context(fy):

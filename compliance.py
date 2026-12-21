@@ -21,12 +21,18 @@ import datetime as _dt
 import re as _re
 
 import concern_tasks
+import flag_engine
 import grant_funnel
 import task_states
 import webdb
 from apierrors import UserError
+from flag_rules_delivery import REPORT_SOON_DAYS
+from flag_rules_delivery import cadence as _cadence
+from flag_rules_docs import GIVING_DOCS  # noqa: F401  (re-exported: the two docs Giving flags)
 
-# Statuses that mean the money is committed — the same pair the Giving page counts.
+# The Compliance tracker's tracked statuses start from this pair (TRACKED_STATUSES below). It is
+# NOT the flag gate: flags() and health() ask grant_funnel.bucket(), so a committed status an
+# admin adds in Settings → Lists gets flags like Approved and Signed do.
 COMMITTED = ("Approved", "Signed")
 
 # label -> grant column, in the order the CFO reads them.
@@ -69,20 +75,6 @@ def _reporting_index() -> tuple[dict, dict]:
         aid = (r.get("account_id") or "").strip()
         (by_grant.setdefault(gid, []) if gid else by_acct.setdefault(aid, [])).append(r)
     return by_grant, by_acct
-
-
-def _cadence(g: dict) -> str:
-    """What the grant says it owes — the explicit frequency, else whichever
-    per-cadence report dates are filled in."""
-    freq = (g.get("reporting_frequency") or "").strip()
-    if freq:
-        return freq
-    named = [label for label, col in (("Monthly", "monthly_report_date"),
-                                      ("Quarterly", "quarterly_report_date"),
-                                      ("Half-yearly", "half_yearly_report_date"),
-                                      ("Annual", "annual_report_date"))
-             if (g.get(col) or "").strip()]
-    return " + ".join(named)
 
 
 def getAgreements(user, include_pipeline: bool = False):
@@ -169,17 +161,15 @@ def getAgreements(user, include_pipeline: bool = False):
 # It is paperwork and budget hygiene, not "the donor is unhappy". The escalations that started
 # this work (a funder forcing an audit, a tranche being held) are not CRM fields at all.
 #
-# Owners reused, never re-derived:
+# The rules themselves live in flag_engine's registry (flag_rules_*.py, Dec 2026); flags() below
+# is an adapter that returns what fired, in the shape this list has always had. Owners reused:
 #   reporting  → _reporting_index (this module; the only indexer of reporting_timelines)
 #   budget     → grant_budget_flags.flags(), passed in verbatim (detail strings unchanged)
-#   docs       → DOC_FIELDS, narrowed to the two the Giving cell has always used
-#   cadence    → _cadence (this module)
+#   docs       → flag_rules_docs.GIVING_DOCS, the two the Giving cell has always used
+#   cadence    → flag_rules_delivery.cadence
 
 # Severity order shared by health() and the UI, so there is one ordering, not two.
-SEV_RANK = {"red": 3, "amber": 2, "info": 1}
-REPORT_SOON_DAYS = 14        # the same lead time the Tasks page uses (server.REPORTING_LEAD_DAYS)
-# The Giving cell has always flagged just these two; the Agreements page owns the full four.
-GIVING_DOCS = [("No MoU", "mou_link"), ("No budget doc", "budget_link")]
+SEV_RANK = flag_engine.SEV_RANK
 
 
 def health_context() -> dict:
@@ -195,112 +185,27 @@ def health_context() -> dict:
             # grants a live grant renews (grant_renewals.py), for the Renewal not started flag
             "renewed": __import__("grant_renewals").renewed_ids(webdb.rows("grants")),
             # FR's check of the Committed line budgets against the MoU (budget_utilisation)
-            "line_checks": __import__("budget_utilisation").check_context()}
-
-
-def _flag(family: str, severity: str, label: str, detail: str) -> dict:
-    return {"family": family, "severity": severity, "rank": SEV_RANK[severity],
-            "label": label, "detail": detail}
-
-
-def _days_between(a: str, b: str) -> int | None:
-    try:
-        return (_dt.date.fromisoformat(b[:10]) - _dt.date.fromisoformat(a[:10])).days
-    except ValueError:
-        return None
+            "line_checks": __import__("budget_utilisation").check_context(),
+            # the status → bucket map, read once: every flag rule is gated on the bucket
+            "funnel": grant_funnel.funnel()}
 
 
 def flags(g: dict, budget_flags: list, ctx: dict) -> list[dict]:
-    """Consolidated flags for one grant, most severe first.
+    """Consolidated flags for one grant, most severe first, as
+    [{family, severity, rank, label, detail}].
 
-    Only a COMMITTED grant owes paperwork, so a pipeline or cultivation grant gets none of the
-    reporting/docs flags — flagging a Qualified lead for a missing MoU that cannot exist yet is
-    how an ungated version of this lit up 229 of 272 live grants.
+    An adapter over flag_engine (Dec 2026): every rule runs there and this keeps only what
+    fired. `budget_flags` is what grant_budget_flags.flags() already returned for the grant, used
+    as the BUD rules' outcome rather than running them twice.
+
+    Only a COMMITTED grant (grant_funnel.bucket) owes paperwork, so a pipeline or cultivation
+    grant gets none of the reporting/docs flags — flagging a Qualified lead for a missing MoU
+    that cannot exist yet is how an ungated version of this lit up 229 of 272 live grants.
     """
-    if (g.get("status") or "") not in COMMITTED:
-        return []
-    out: list[dict] = []
-    today = ctx["today"]
-    gid = (g.get("grant_id") or "").strip()
-    aid = ctx["acct_id"].get(g.get("account") or "", "")
-    own = ctx["by_grant"].get(gid, [])
-    shared = ctx["by_acct"].get(aid, [])
-
-    # --- reporting ---
-    for r, tied in [(r, True) for r in own] + [(r, False) for r in shared]:
-        d = (r.get("deadline") or "")[:10]
-        if not d:
-            continue
-        what = r.get("report_type") or "Report"
-        where = "" if tied else " (account-level — not tied to a grant)"
-        gap = _days_between(today, d)
-        if d < today:
-            # A report tied to THIS grant and past due is the one thing that is red on its own.
-            # An account-level row is fanned onto every grant of the account, so scoring it red
-            # would let one untied row redden a whole donor — it is amber instead.
-            out.append(_flag("reporting", "red" if tied else "amber",
-                             f"{what} overdue",
-                             f"Due {d}, still open{where}."))
-        elif gap is not None and gap <= REPORT_SOON_DAYS:
-            out.append(_flag("reporting", "amber", f"{what} due in {gap}d",
-                             f"Due {d}{where}."))
-    if not own and not shared and _cadence(g):
-        out.append(_flag("reporting", "info", "No reporting dates",
-                         f"Grant says it reports {_cadence(g)}, but nothing is scheduled."))
-
-    # --- concern: the account's AI summary concern (summaries.py, via concern_tasks.live) ---
-    # About one grant, it rides on that grant; about giving in general, on every committed grant.
-    c = ctx.get("concern", {}).get(aid)
-    if c and (c.get("about") or "") in ("", "gifts", g.get("grant_id")):
-        out.append(_flag("concern", c["level"], c.get("headline") or "Needs attention",
-                         (c.get("why") or "") + (f" (as of {c['as_of']})" if c.get("as_of") else "")
-                         + " — an AI read of the donor's channel and email (the account's AI summary), "
-                         "not a CRM field. Once it is handled, mark it done on Tasks (Concern tab) or "
-                         "resolve it on the account page, and it stops showing."))
-
-    # --- documents ---
-    for label, col in GIVING_DOCS:
-        if not (g.get(col) or "").strip():
-            out.append(_flag("docs", "amber", label,
-                             "Committed grant with no signed agreement on file."
-                             if col == "mou_link" else
-                             "Committed grant with no budget DOCUMENT linked. (Different from "
-                             "'No budget', which means the Budget app has no line items.)"))
-
-    # --- renewal: ends within six months and nobody has started (or ruled out) its renewal ---
-    import grant_renewals
-    if ctx.get("renewed") is not None and grant_renewals.needs_renewal(g, ctx["renewed"], _dt.date.fromisoformat(today[:10])):
-        out.append(_flag("renewal", "amber", "Renewal not started",
-                         f"Ends {str(g.get('end_date'))[:10]} and no renewal is linked to it. Start the "
-                         "renewal on the grant page, link the renewal you already made, or mark it "
-                         "Not renewing."))
-
-    # --- budget: grant_budget_flags verbatim, severity by the rule the UI already uses ---
-    for f in budget_flags or []:
-        sev = "red" if (f.get("code") == "no_budget" or f.get("direction") == "over") else "amber"
-        out.append(_flag("budget", sev, f.get("label") or "Budget", f.get("detail") or ""))
-
-    # --- FR's check of the Committed line budgets against the grant's own documents ---
-    # Unchecked is info, not amber: on 18 Dec 2026 every grant started unchecked, and turning
-    # ~50 rows amber overnight would bury the flags that mean something is wrong.
-    import budget_utilisation
-    lc = budget_utilisation.check_for(g, ctx.get("line_checks"))
-    if lc:
-        amt, st = _inr(lc["total"]), lc["state"]
-        if st == "unchecked":
-            out.append(_flag("budget", "info", "Line budget not checked",
-                             f"FR: check the Budget app's line budgets ({amt}) against the MoU or grant "
-                             "document, in the grant page's Budget section."))
-        elif st == "changed":
-            out.append(_flag("budget", "amber", "Line budget changed since FR check",
-                             f"Checked by {lc['by']} on {lc['at'][:10]} at {_inr(lc['checked_total'])}; the "
-                             f"Budget app now holds {amt}. Check it against the document again."))
-        elif st == "differs":
-            out.append(_flag("budget", "amber", "Line budget differs from MoU",
-                             f"{lc['note']} (FR, {lc['by']}, {lc['at'][:10]})."))
-
-    out.sort(key=lambda f: -f["rank"])
-    return out
+    import flag_rules_money
+    res = flag_engine.run(g, ctx, given=flag_rules_money.given_from_budget_flags(budget_flags))
+    return [{"family": r["family"], "severity": r["severity"], "rank": r["rank"],
+             "label": r["label"], "detail": r["detail"]} for r in flag_engine.fired_only(res)]
 
 
 def health(g: dict, flags_: list[dict]) -> str:
@@ -310,7 +215,7 @@ def health(g: dict, flags_: list[dict]) -> str:
     at once. 'Red if anything is red' turned 23-49 of 63 committed grants red on live
     data — a rating nobody can act on.
     """
-    if (g.get("status") or "") not in COMMITTED:
+    if grant_funnel.bucket(g.get("status")) != "committed":
         return ""
     serious = [f for f in flags_ if f["rank"] >= SEV_RANK["amber"]]
     if not serious:
