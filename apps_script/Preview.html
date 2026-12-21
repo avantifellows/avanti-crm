@@ -229,8 +229,6 @@
         <!-- full screen width on phones (names truncate at the input's width); anchored to the input on desktop -->
         <div id="usearchResults" class="hidden fixed left-2 right-2 top-14 md:absolute md:left-0 md:right-0 md:top-auto mt-1 max-h-[70vh] overflow-y-auto scroll-thin bg-white border border-zinc-200 rounded-xl shadow-xl z-50"></div>
       </div>
-      <!-- desktop only: phones already have the floating chat button -->
-      <button onclick="_chatToggle()" title="Ask the AI assistant" class="hidden md:flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700">💬 AI Chat</button>
       <div class="hidden md:flex ml-auto items-center gap-3 text-sm">
         <span id="whoTop" class="text-zinc-500 truncate max-w-[200px]"></span>
         <a href="/logout" class="px-3 py-1.5 rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-50">Log out</a>
@@ -1294,100 +1292,12 @@ function route(){var s=location.hash.replace(/^#/,'')||'dash';var i=s.indexOf('/
   // token at launch and drops its result if the token has since changed — otherwise a
   // slow RPC from a route the user already left would stomp the current view (#view).
   window._routeSeq=(window._routeSeq||0)+1;
-  render(where,arg);highlightNav(where);_chatInit();
+  render(where,arg);highlightNav(where);
   // Width by route kind: reading/detail routes stay ~75ch; every list/table route goes wide.
   var _mv=document.getElementById('view');
   if(_mv){var _narrow={donor:1,grant:1,learn:1,kb:1,help:1,privacy:1,terms:1};_mv.classList.toggle('view-wide',!_narrow[where]);}
   if(window.innerWidth<768){var n=document.getElementById('nav');n.classList.add('hidden');n.classList.remove('flex');}}
 window.addEventListener('hashchange',route);
-
-// ---- Floating assistant: donor Q&A (current donor) + general CRM help --------
-// One app-wide launcher (injected once by route()). Donor mode uses the donorChat
-// RAG over the donor's KB; Help mode uses helpChat over the docs/help pages.
-function _chatInit(){
-  if(document.getElementById('asstFab'))return;
-  var b=document.createElement('button');
-  b.id='asstFab';b.type='button';b.title='Assistant';b.onclick=_chatToggle;
-  // z-30 so modals (z-50+) and the nav drawer (z-40) sit over it, not the reverse;
-  // bottom-24 on phones clears the quick-add + FAB (bottom-5), bottom-5 on desktop.
-  b.className='fixed bottom-24 right-5 md:bottom-5 z-30 w-12 h-12 rounded-full bg-teal-600 text-white shadow-lg hover:bg-teal-700 flex items-center justify-center text-xl';
-  b.innerHTML='💬';
-  document.body.appendChild(b);
-}
-// Current account from the URL — both #donor/<id> (account detail) and #kb/<id>
-// (knowledge base) are account-scoped routes whose arg is the account_id (legacy
-// "donor" hash name; the entity is an Account). Hash-derived so it's always right,
-// with no dependence on render timing. Name comes from whatever payload is loaded.
-function _curAccountCtx(){
-  var m=location.hash.replace(/^#/,'').match(/^(?:donor|kb)\/(.+)$/);
-  if(!m)return null;
-  var id=decodeURIComponent(m[1]);
-  var dp=(window._dP&&window._dP.account)||{};
-  var name=(dp.account_id===id&&dp.account_name)||(window._kb&&window._kb.account_name)||'';
-  return {id:id,name:name};
-}
-// One always-on assistant: name a donor in your question and it grounds in that donor's
-// KB (confirming which donor it used); ask about several and it asks which; a how-to
-// question with no donor falls back to the help docs. Single conversation thread.
-function _chatToggle(){
-  var ex=document.getElementById('asstPanel');if(ex){ex.remove();return;}
-  window._asstLog=window._asstLog||[];
-  var p=document.createElement('div');p.id='asstPanel';
-  p.className='fixed bottom-20 right-5 z-[95] bg-white rounded-xl shadow-2xl border border-zinc-200 flex flex-col overflow-hidden';
-  p.style.cssText='width:min(440px,92vw);height:min(70vh,640px)';
-  p.innerHTML=
-    '<div class="px-4 py-3 border-b border-zinc-100 flex items-center justify-between shrink-0">'+
-      '<div class="text-sm font-semibold text-zinc-700">Assistant <span class="font-normal text-zinc-400">· whole CRM</span></div>'+
-      '<button onclick="document.getElementById(\'asstPanel\').remove()" class="text-zinc-400 hover:text-zinc-600 text-xl leading-none">×</button></div>'+
-    '<div id="asstMsgs" class="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-sm"></div>'+
-    '<div class="px-3 py-2.5 border-t border-zinc-100 flex gap-2 shrink-0">'+
-      '<input id="asstInput" placeholder="Ask anything — name a donor…" class="flex-1 text-sm border border-zinc-200 rounded-lg px-3 py-2" onkeydown="if(event.key===\'Enter\')_chatSend()">'+
-      '<button onclick="_chatSend()" class="px-3 py-2 text-sm rounded-lg bg-teal-600 text-white hover:bg-teal-700">Send</button></div>';
-  document.body.appendChild(p);
-  _chatRender();
-  var i=document.getElementById('asstInput');if(i)i.focus();
-}
-function _chatRender(){
-  var box=document.getElementById('asstMsgs');if(!box)return;var log=window._asstLog||[];
-  if(!log.length){box.innerHTML='<div class="text-zinc-400">Ask anything about your donors or the CRM. Name a donor (e.g. “how much has Acme Corp committed?”) and I’ll confirm which one and answer from its knowledge base.</div>';return;}
-  box.innerHTML=log.map(function(t){
-    if(t.role==='user')return '<div class="text-right"><div class="inline-block max-w-[85%] text-left px-3 py-2 rounded-lg bg-teal-600 text-white">'+esc(t.text)+'</div></div>';
-    var head='';
-    if(t.account&&t.low_confidence)head='<div class="mb-1 text-[11px]"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">📍 '+esc(t.account.name||t.account.id)+' · weak name match</span> <button onclick="_asstAskHelp('+_kbJ(t.ask||'')+')" class="text-teal-700 hover:underline">ask the help docs instead</button></div>';
-    else if(t.account)head='<div class="inline-flex items-center gap-1 mb-1 text-[11px] px-2 py-0.5 rounded-full bg-teal-50 text-teal-700">📍 '+esc(t.account.name||t.account.id)+'</div><br>';
-    else if(t.source==='help')head='<div class="inline-flex items-center gap-1 mb-1 text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-500">help docs</div><br>';
-    var body='<div class="inline-block max-w-[85%] text-left px-3 py-2 rounded-lg bg-zinc-100 text-zinc-800">'+head+'<div class="md">'+md(t.text)+'</div></div>';
-    if(t.candidates&&t.candidates.length){
-      body+='<div class="mt-1.5 flex flex-wrap gap-1.5">'+t.candidates.map(function(c){
-        return '<button onclick="_asstPick('+_kbJ(c.name)+')" class="text-[11px] px-2.5 py-1 rounded-full border border-zinc-200 hover:bg-zinc-50">'+esc(c.name)+'</button>';
-      }).join('')+'</div>';
-    }
-    return '<div>'+body+'</div>';
-  }).join('');
-  box.scrollTop=box.scrollHeight;
-}
-function _asstPick(name){ _asstSend((window._asstLastMsg||'')+' — '+name); }
-// Exit chip from a low-confidence donor answer: re-run the SAME question against the help docs
-// (force='help' skips donor resolution server-side), so a mis-routed how-to is one click to recover.
-function _asstAskHelp(msg){var log=window._asstLog=window._asstLog||[];log.push({role:'assistant',text:'…'});_chatRender();
-  run('assistantChat',[msg,'','help'],function(r){log.pop();log.push({role:'assistant',text:(r&&r.reply)||'No answer.',source:'help'});_chatRender();});}
-function _chatSend(){
-  var i=document.getElementById('asstInput');if(!i)return;var msg=(i.value||'').trim();if(!msg)return;
-  i.value=''; _asstSend(msg);
-}
-function _asstSend(msg){
-  window._asstLastMsg=msg;
-  var log=window._asstLog=window._asstLog||[];
-  log.push({role:'user',text:msg});
-  log.push({role:'assistant',text:'…'});_chatRender();
-  var ctx=_curAccountCtx();
-  run('assistantChat',[msg,ctx?ctx.id:''],function(r){
-    log.pop();
-    if(r&&r.error){log.push({role:'assistant',text:r.error});}
-    else log.push({role:'assistant',text:(r&&r.reply)||'No answer.',account:r&&r.account,candidates:r&&r.candidates,source:r&&r.source,low_confidence:r&&r.low_confidence,ask:r&&r.ask});
-    _chatRender();
-  });
-}
 
 var NAV=[
   {section:''},
@@ -5625,7 +5535,7 @@ function _showReport(r){
   document.body.appendChild(ov);
 }
 function _copyReport(){navigator.clipboard.writeText(window._rptRaw||'').then(function(){_toast('Report copied');});}
-// ---- Donor knowledge base — full page (refined facts · sources · chat) ----
+// ---- Donor knowledge base — full page (refined facts · sources · photos) ----
 function renderKB(aid){
   if(!aid)return go('donors');
   window._kbAid=aid;window._kbEdit=false;
@@ -5633,7 +5543,7 @@ function renderKB(aid){
   window._kbPhotos=null;window._kbGrade=null;
   run('getDonorKB',[aid],function(kb){
     if(window._kbAid!==aid)return;          // navigated away while loading
-    window._kb=kb||{facts:'',sources:[],chat:[]};
+    window._kb=kb||{facts:'',sources:[]};
     _kbPaint();
   });
   run('gradeAccountKB',[aid],function(g){
@@ -5649,7 +5559,7 @@ function renderKB(aid){
 }
 // JSON-stringify for a JS-string arg, then HTML-escape so the JSON quotes survive
 // inside a double-quoted onclick="" attribute (raw JSON.stringify emitted a bare
-// " that closed the attribute early — every _asstPick/_kbSaveFact/_kbMarkReady
+// " that closed the attribute early — every _kbMarkReady
 // button was silently dead for any non-empty name/id).
 function _kbJ(s){return aesc(JSON.stringify(String(s||'')));}
 function _kbPaint(){
@@ -5679,13 +5589,6 @@ function _kbPaint(){
          '<span onclick="_kbLink()" class="px-2 py-1 text-xs border border-zinc-200 rounded cursor-pointer hover:bg-zinc-50">🔗 Link</span>'].join('')+
       '</div><div id="kbFactsRT" contenteditable="true" class="md text-sm leading-relaxed border border-zinc-200 rounded-lg p-3 overflow-y-auto focus:outline-none focus:ring-2 focus:ring-indigo-200" style="height:56vh">'+(kb.facts?md(kb.facts):'')+'</div>'
     : '<div class="md text-sm leading-relaxed">'+(kb.facts?md(kb.facts):'<span class="text-zinc-400">Empty. Hit Refresh KB to compile from Drive + CRM.</span>')+'</div>';
-  var chat=(kb.chat||[]).map(function(h){
-    var mine=h.role==='user';
-    return '<div class="flex '+(mine?'justify-end':'justify-start')+' mb-2"><div class="max-w-[85%] rounded-lg px-3 py-2 text-sm '+(mine?'bg-teal-50 text-teal-900':'bg-zinc-100 text-zinc-800')+'">'+
-      (mine?esc(h.text||''):'<div class="md">'+md(h.text||'')+'</div>')+
-      (mine?'':'<div class="mt-1"><button onclick="_kbSaveFact(this,'+_kbJ(h.text)+')" class="text-[11px] text-indigo-600 hover:underline">📌 Save to KB</button></div>')+
-      '</div></div>';
-  }).join('')||'<div class="text-xs text-zinc-400 text-center py-4">Ask anything about this donor — grounded in the KB.</div>';
   var ph=window._kbPhotos, photoPanel='', donorNm=(kb.account||'');
   var fsLink='<a onclick="go(\'comms\',\'donor:'+aesc(donorNm)+'\')" class="text-teal-700 hover:underline cursor-pointer">field stream</a>';
   if(ph===null){
@@ -5742,12 +5645,8 @@ function _kbPaint(){
     '<div class="space-y-5">'+
     '<div class="card ring-soft p-5"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">Sources ('+srcs.length+')</div><div class="max-h-56 overflow-y-auto pr-1">'+srcList+'</div></div>'+
     photoPanel+
-    '<div class="card ring-soft p-5"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">Chat</div>'+
-    '<div id="kbChat" class="overflow-y-auto border border-zinc-100 rounded-lg p-2 bg-zinc-50/50" style="height:48vh">'+chat+'</div>'+
-    '<div class="mt-2 flex gap-1.5"><input id="kbMsg" '+(locked?'disabled placeholder="KB locked — finish grant cleanup" ':'placeholder="Ask about this donor…" ')+'class="flex-1 text-sm border border-zinc-200 rounded-lg px-2.5 py-1.5'+(locked?' bg-zinc-100':'')+'" onkeydown="if(event.key===\'Enter\')_kbSend()"><button id="kbSendBtn" onclick="_kbSend()" '+(locked?'disabled style="opacity:.4;cursor:not-allowed" ':'')+'class="px-3 py-1.5 text-sm rounded-lg bg-teal-600 text-white hover:bg-teal-700">Send</button></div>'+_kbProposedHtml()+'</div>'+
     '</div></div>';
   setView(h);
-  var c=document.getElementById('kbChat');if(c)c.scrollTop=c.scrollHeight;
 }
 function _kbMarkReady(gid){
   run('setGrantReviewStatus',[gid,'ready'],function(r){
@@ -5812,16 +5711,6 @@ function _kbSaveFacts(){
     window._kb.facts=v;window._kbEdit=false;_kbPaint();_toast('Facts saved');
   });
 }
-function _kbSaveFact(btn,text){
-  if(btn){btn.disabled=true;btn.textContent='Saving…';}
-  run('appendDonorKBFact',[window._kbAid,text],function(r){
-    if(r&&r.ok){
-      if(btn){btn.textContent='✓ Saved to KB';btn.className='text-[11px] text-emerald-600 font-medium';}
-      _toast('📌 Saved to KB — survives Refresh');
-      run('getDonorKB',[window._kbAid],function(kb){window._kb=kb||window._kb;});  // refresh sources silently
-    } else { if(btn){btn.disabled=false;btn.textContent='📌 Save to KB';} _toast('Nothing to add',true); }
-  });
-}
 function _kbCopyMd(){
   var md=(window._kb&&window._kb.facts)||'';
   if(!md){_toast('Nothing to copy — Refresh KB first',true);return;}
@@ -5837,54 +5726,6 @@ function _kbExportPdf(){
     'ul{padding-left:1.2rem}a{color:#0f766e}li{margin:.12rem 0}</style></head><body>'+
     '<h1>'+esc(kb.account||'')+' — donor brief</h1>'+html+'</body></html>');
   w.document.close();setTimeout(function(){w.print();},300);
-}
-function _kbSend(){
-  var inp=document.getElementById('kbMsg'),b=document.getElementById('kbSendBtn');
-  var msg=(inp&&inp.value||'').trim();if(!msg)return;
-  window._kbProposed=null;window._kbScanFiles=null;window._kbLastQ=msg;
-  if(inp){inp.value='';inp.disabled=true;}if(b){b.disabled=true;b.textContent='…';}
-  (window._kb.chat=window._kb.chat||[]).push({role:'user',text:msg});_kbPaint();
-  run('donorChat',[window._kbAid,msg],function(r){
-    window._kb.chat.push({role:'assistant',text:(r&&r.reply)||'(no answer)'});
-    window._kbProposed=(r&&r.proposed)||null;_kbPaint();
-    var i=document.getElementById('kbMsg');if(i){i.disabled=false;i.focus();}
-  });
-}
-// Deep-read affordance: when chat proposes reading a doc / scanning a folder, show a confirm.
-function _kbProposedHtml(){
-  var p=window._kbProposed;
-  if(window._kbScanFiles){  // a scan returned files → pick a few
-    var rows=window._kbScanFiles.map(function(f,i){return '<label class="flex items-center gap-1.5 text-xs py-0.5"><input type="checkbox" data-fid="'+aesc(f.file_id)+'" class="kbpick"> <span class="text-zinc-400">['+esc(f.kind)+' '+esc(f.modified)+']</span> '+esc(f.name)+'</label>';}).join('')||'<div class="text-xs text-zinc-400">No new files in that folder.</div>';
-    return '<div class="mt-2 p-2 rounded-lg bg-indigo-50 border border-indigo-100"><div class="text-[11px] font-semibold text-indigo-700 mb-1">Pick files to read into the KB</div><div class="max-h-40 overflow-y-auto">'+rows+'</div><div class="mt-1.5 flex gap-1.5"><button onclick="_kbScanRead()" class="px-2.5 py-1 text-xs rounded bg-indigo-600 text-white">Read selected</button><button onclick="window._kbScanFiles=null;_kbPaint()" class="px-2.5 py-1 text-xs rounded border border-zinc-200">Cancel</button></div></div>';
-  }
-  if(!p)return '';
-  var verb=p.action==='read_doc'?'📄 Read':'🔍 Scan';
-  var fn=p.action==='read_doc'?'_kbDoRead()':'_kbDoScan()';
-  return '<div class="mt-2 p-2 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-between gap-2"><span class="text-xs text-indigo-800">'+verb+' <b>'+esc(p.name||'')+'</b> to answer?</span><span class="flex gap-1"><button onclick="'+fn+'" class="px-2.5 py-1 text-xs rounded bg-indigo-600 text-white">Go</button><button onclick="window._kbProposed=null;_kbPaint()" class="px-2.5 py-1 text-xs rounded border border-zinc-200">No</button></span></div>';
-}
-function _kbDoScan(){
-  var p=window._kbProposed;if(!p)return;_toast('Scanning folder…');
-  run('scanDriveDir',[window._kbAid,p.id],function(r){
-    window._kbScanFiles=(r&&r.files)||[];window._kbProposed=null;_kbPaint();
-  });
-}
-function _kbDoRead(){
-  var p=window._kbProposed;if(!p)return;window._kbProposed=null;
-  _kbIngest([p.id]);
-}
-function _kbScanRead(){
-  var ids=[].slice.call(document.querySelectorAll('.kbpick:checked')).map(function(c){return c.getAttribute('data-fid');});
-  if(!ids.length){_toast('Pick at least one file',true);return;}
-  window._kbScanFiles=null;_kbIngest(ids);
-}
-function _kbIngest(ids){
-  _toast('Reading '+ids.length+' doc'+(ids.length>1?'s':'')+'… ~10-30s');
-  run('ingestDriveFiles',[window._kbAid,ids,window._kbLastQ||''],function(r){
-    if(r&&r.reply)(window._kb.chat=window._kb.chat||[]).push({role:'assistant',text:r.reply});
-    else _toast('Read '+((r&&r.ingested)||0)+' into the KB');
-    // refresh the KB view (detail/sources changed)
-    run('getDonorKB',[window._kbAid],function(kb){window._kb=kb||window._kb;_kbPaint();});
-  });
 }
 // The engagement-score breakdown rows (no card wrapper) — embedded in At-a-glance.
 function _engRows(score,tier,detailStr){

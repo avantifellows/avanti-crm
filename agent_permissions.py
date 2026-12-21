@@ -95,13 +95,13 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                      "setContactsSyncLive", "syncMyGoogleTasks", "googleTasksStatus", "saveFundraiser",
                      "setFundraiserStatus", "setFundraiserPhoto", "getFundraiserPitch", "saveFundraiserPitch",
                      "setFundraiserPitchPhoto", "setFundraiserDeck"})),
-    "ai_jobs": ("AI and heavy jobs", "Regenerate summaries and donor reports, the donor chat, KB autofill, "
+    "ai_jobs": ("AI and heavy jobs", "Regenerate summaries and donor reports, KB autofill, "
                 "calendar/Drive/profile ingest, recomputes, email search, one-shot migrations and seeds",
                 frozenset({A}), frozenset({
-                    "generateSummary", "donorChat", "generateDonorReport", "assistantChat", "helpChat",
+                    "generateSummary", "generateDonorReport", "assistantChat", "helpChat",
                     "gradeAccountKB", "classifyCommsPosts", "detectCommsEngagements", "flagKbGaps", "kbAutofill",
                     "proposeGrantDocs", "refreshDonorKB", "ingestCalendar", "ingestContactProfile",
-                    "ingestDriveFiles", "recomputeEngagement", "recomputeTargetGifts", "startEmailSearch",
+                    "recomputeEngagement", "recomputeTargetGifts", "startEmailSearch",
                     "syncStudentStories", "addInstruction", "rereadStoryPhotos", "promoteDiscoveries",
                     "reclassifyDonorFiles", "rescreenRejectedContacts", "mergeHighConfidenceDuplicates",
                     "migrateGrantFunnel", "migrateLocationsToGeoname",

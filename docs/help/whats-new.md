@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · The CRM's chat is gone: use Claude.** The **💬 AI Chat** button in the top bar, the round 💬 button in the corner and the **Chat** box on each donor's knowledge-base page have been removed. Everyone on the team has Claude with the Avanti connector, which reads the same records, summaries and knowledge base, and can make changes too. Ask it there: "What did we last propose to Example Foundation?" or "How do I add a grant?". The Learn pages and their search stay, and so does the "+" add button on a phone. See [Edit the CRM from Claude](page:edit-from-claude).
+
 **21 Dec 2026 · A tidier Tasks header, and Tasks opens faster.** The top of the Tasks page is one short line now: **List / Grid**, **↻ Google Tasks** and **+ Task** sit side by side at the same size, and **+ Task** no longer breaks onto two lines. The longer explanation is in a tooltip on that line and behind **How it works**. The tab is now just **Suggestions** (hover it to see what is on it). On a phone the buttons sit under the title and the tabs wrap instead of running off the screen. The page also loads faster when others are using the CRM: the task list is worked out once and shared, so opening Tasks while someone opens Giving no longer makes both wait for the same list to be built twice. See [Tasks](page:view-tasks).
 
 **21 Dec 2026 · A contact's own email shows on its page.** The **Activity** box on a contact page used to show only its account's timeline. A contact with no account, or one linked to an account that day, showed *No recent emails* even when we had been writing to them, because the account timeline only catches up overnight. The box now also lists the email we exchanged with the contact's own addresses, newest first, with Discord and notes from the account as before. A message held in two of our mailboxes shows once. See [Contacts](page:view-contacts).
@@ -86,7 +88,7 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 **16 Dec 2026 · A refund that fails puts the gift back.** A donor's bank can send a Stripe refund back, up to 30 days after it was made. The CRM missed this: the gift stayed marked refunded and its receipt stayed void, though the money was with us again. Now the gift goes back to the tag it had, its receipt stands again under the same number, and the donor's account log says the refund failed and the donor **has not been repaid**, so someone can arrange it another way. A gift you tagged Reimbursement yourself is left alone. See [Donor receipts](page:receipts).
 
-**16 Dec 2026 · The assistant reads whole help pages.** The 💬 assistant used to see only the start of each Learn page, so it could say something wasn't covered when it was further down. It now finds the parts that match your question on any page, includes the warnings that go with the steps, and links the page it used. See [The assistant](page:assistant).
+**16 Dec 2026 · The assistant reads whole help pages.** The 💬 assistant used to see only the start of each Learn page, so it could say something wasn't covered when it was further down. It now finds the parts that match your question on any page, includes the warnings that go with the steps, and links the page it used.
 
 **16 Dec 2026 · Employer matches paid through Fidelity keep their tag.** When you tagged a Fidelity or other platform bank credit as a *Workplace-Match*, the next reconcile turned it back into a plain bank deposit, and the match dropped out of the donor's giving. It now stays as you tagged it. Also, when a Fidelity donor withholds their name but shares their fund's, the gift's notes now show the fund, so someone who knows it can tag the donor. See [Bank Recon](page:view-bank-recon).
 
@@ -1323,7 +1325,7 @@ Your **[My tasks](page:view-tasks)** list gets quieter and more actionable as th
 A how-to question that happened to contain a generic word (e.g. *"how do I open a donor's **giving**
 page"*) used to match donor accounts named "…Giving" and reply *"3 donors match — which one?"*. Now
 product/how-to questions route straight to the help docs; naming a donor exactly still gets you a
-donor-grounded answer. See [The assistant](page:assistant).
+donor-grounded answer.
 
 **Report type is now a standard picklist.**
 When you add a reporting deadline, **Report type** offers the standard kinds — Program Update, Finance /
@@ -1464,8 +1466,7 @@ posts those acknowledgements or ingests channel messages.
 
 **"AI Chat" button in the top bar.**
 The assistant now has a clear **💬 AI Chat** button in the top bar (next to search) — no more hunting
-for the floating bubble, which was easy to miss on desktop. Opens the same assistant. See
-[The assistant](page:assistant).
+for the floating bubble, which was easy to miss on desktop. Opens the same assistant.
 
 **Reassign an owner or Board POC in place — anywhere it shows.**
 The **Owner (FR POC)** and **Board POC** are now editable inline on the account page, the contact
@@ -1611,7 +1612,7 @@ engagement**. (That board was folded into the [comms grid](page:view-comms-plan)
 
 **Ask the assistant about a donor's comms.**
 The 💬 assistant now answers "what are the next comms events for <donor>?" straight from that
-donor's comms-engagement tiles. See [The assistant](page:assistant).
+donor's comms-engagement tiles.
 
 **Comms engagement — spot the moments worth a post.**
 Each donor's account page has a new **Comms** tab: an AI pass over their email + Discord surfaces
@@ -1629,7 +1630,7 @@ one. See [The account page](page:view-account-detail).
 The 💬 assistant is now one box: name a donor in your question ("how much has Sample IT committed?")
 and it answers from their knowledge base and shows which donor it used; ask about an ambiguous name
 and it asks which one; ask a how-to and it answers from these Learn pages. It also knows the CRM's
-features now, so it can point you to the right place. See [The assistant](page:assistant).
+features now, so it can point you to the right place.
 
 **Donor chat & search got sharper.**
 The donor knowledge-base chat now retrieves with **both** keywords (for exact things like grant

@@ -13,7 +13,7 @@ company, emails, phones and city.
 ## What's private about it
 
 - These contacts live in a separate, owner-locked store. The shared Contacts list, search, exports,
-  and the assistant never see them.
+  and the Claude connector never see them.
 - Every teammate has their own "My contacts" — you only ever see your own. Someone else searching
   finds nothing of yours.
 

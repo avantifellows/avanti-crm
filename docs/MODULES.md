@@ -2155,7 +2155,7 @@ record's fingerprint has moved since it was written.
 ## Funder context (`_dossier_context`)
 The retired funder dossier (`enrichAccountDossier` / `recomputeDossiers`, `accounts.dossier`)
 left one live piece: `server._dossier_context(accId)` builds the CRM context the KB Summary, the
-donor report and donor chat send to Gemini (pinned note, notes thread, emails, grants, gifts,
+donor report send to Gemini (pinned note, notes thread, emails, grants, gifts,
 people, events, open tasks), and appends `summaries.context_lines(accId)`, the account's AI
 summary labelled as AI. `accounts.dossier` and `accounts.summary` stay in the table (unread) as
 the 30-day rollback.
@@ -3975,8 +3975,6 @@ drag-fill. Two traps worth remembering: the owner dropdown's options ship **in t
 are read at *render* time — an option list built at config time is empty when the fetch returns, and
 an empty `<select>` silently CLEARS the field it was meant to set; and the grid's table id is
 `cg_tbl` (the engine names it `<key>_tbl`).
-**Assistant**: `donorChat` injects the funder's engagement tiles (`_comms_context`) so "next comms
-events for <donor>?" answers from the module, not generic KB.
 
 ## Donor Files (July 2026)
 
@@ -4071,17 +4069,19 @@ engine's `whenOff` default-on filter). RPCs `previewDuplicateFiles` (dry run) / 
 reported by `photo_report` / `junk_rows`. Deferred because they are Drive *writes*: co-locating split
 format-pairs, and consolidating photos into one FY-organised folder.
 
-## The assistant (chat)
-A floating **💬** launcher (`_chat*` in `Preview.html`), app-wide — one box, no mode toggle.
-`assistantChat` resolves a donor NAMED in the message (`_resolve_accounts`) → `donorChat` over that
-KB (with an account chip / disambiguation candidates); else `helpChat` over these Learn pages. A
-`_CRM_OVERVIEW` module map is injected so it can answer feature questions and ask clarifying ones.
-All on Gemini via the web host's GCE service account (`gemini_available()` recognises ADC/metadata).
-Retrieval is a shared embedding index (`_embed_docs`/`_cos`, `text-embedding-004`, content-hash
-cache): help search is semantic; what `helpChat` gives the model is picked by `help_passages.context` (Dec 2026):
-the opening of the top pages plus the passages from **every** page that best match the question (BM25, no model
-call), about 12,000 characters. It used to be the first 2,500 characters of four pages. Donor KB (`_kb_retrieve`) is **hybrid** — keyword ∪ vector fused
-with RRF, chunked passages — falling back to keyword when embeddings are off.
+## No in-app chat (removed 21 Dec 2026)
+The CRM had a floating 💬 assistant and an **AI Chat** top-bar button (`assistantChat` → `helpChat` over
+the Learn pages, or `donorChat` over a donor's KB), plus a **Chat** card on the KB page (`donorChat`,
+with `scanDriveDir` / `ingestDriveFiles` to read more Drive files on request). The buttons, the panel,
+the KB chat card and `donorChat` / `scanDriveDir` / `ingestDriveFiles` were removed because everyone
+on the team has Claude with the Avanti connector, which reads the same records and can write through
+`crm_call`. `assistantChat` and `helpChat` (with `help_passages.py`) stay on the server with no UI
+caller, for the separate work that re-grounds the assistant's donor answers on CRM data; until then a
+donor-named question is answered from the help docs with the account named. What stayed besides: the Learn pages and their semantic search (`searchHelp`
+over the shared embedding index `_embed_docs`/`_embed_query`/`_cos`, `text-embedding-004`,
+content-hash cache in `help_embeddings.json`, falling back to the client's keyword ranker when
+Gemini is off), and `appendDonorKBFact` (a manual KB note). The `donor_chat` table is kept, unread.
+Don't rebuild a chat in the CRM: point people at the connector.
 
 ## Discord: on-demand only (July 2026, PR-D1)
 **The CRM makes no automated Discord writes.** The grant committed/signed alert

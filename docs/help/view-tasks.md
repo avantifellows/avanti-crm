@@ -101,6 +101,5 @@ this default view.)*
 ## Related
 
 - [The nightly routine](page:nightly-routine) — the job behind the dated and tagging items.
-- [The assistant](page:assistant) — ask about an account without leaving the page.
 - [Overdue tasks, the Monday email and Grid mode](page:tasks-overdue-grid): the **Overdue** tab, the Monday email, and typing updates into a grid.
 - [CRM tasks in Google Tasks](page:tasks-in-google) — your open tasks on your phone and in Gmail; **↻ Google Tasks** syncs now.

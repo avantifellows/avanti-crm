@@ -86,7 +86,6 @@
     {
       "title": "Tools",
       "pages": [
-        "assistant",
         "calendar-invites",
         "edit-from-claude",
         "stripe-bank-link",

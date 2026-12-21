@@ -1676,19 +1676,6 @@ def _embed_query(q):
     return v[0] if v else None
 
 
-def _chunk(text, size=900, overlap=150):
-    """Split a long extract into overlapping passages so retrieval scores a passage, not a
-    whole 40 KB blob (chunking is the biggest RAG quality lever)."""
-    text = (text or "").strip()
-    if len(text) <= size:
-        return [text] if text else []
-    out, i = [], 0
-    while i < len(text):
-        out.append(text[i:i + size])
-        i += size - overlap
-    return out
-
-
 def _help_embeddings():
     global _HELP_EMBED
     if _HELP_EMBED is not None:
@@ -2928,7 +2915,7 @@ _KB_READ_CAP = 20   # API reads (export/convert/PDF) per refresh; rest pulled ne
 # reporting attached); _grant_completeness is the checklist, gradeAccountKB the
 # card the UI shows, and setGrantReviewStatus flips a grant to "ready". An account
 # is kb_ready only when all its non-archived grants are review_status="ready".
-# Until then refreshDonorKB / donorChat hard-block. See the internal KB-GATE-PLAN doc, not in this repo.
+# Until then refreshDonorKB hard-blocks. See the internal KB-GATE-PLAN doc, not in this repo.
 # ---------------------------------------------------------------------------
 
 # Per-grant checklist. Each entry: (key, label, predicate(grant, has_budget_lines)).
@@ -3402,7 +3389,6 @@ def getDonorKB(user, accId):
     kb = webdb.one("donor_kb", "account_id", accId) or {}
     srcs = sorted(webdb.rows("donor_kb_sources", "account_id=?", (accId,)),
                   key=lambda s: s.get("name") or "")
-    chat = sorted(webdb.rows("donor_chat", "account_id=?", (accId,)), key=lambda h: h.get("ts") or "")
     acc = webdb.one("accounts", "account_id", accId) or {}
     return {"account_id": accId, "account": acc.get("account_name", ""),
             "folder_link": acc.get("folder_link", ""),
@@ -3411,8 +3397,7 @@ def getDonorKB(user, accId):
             "report_at": acc.get("report_at", "") or "",
             "sources": [{"name": s.get("name"), "link": s.get("link"), "kind": _source_kind(s),
                          "modified": str(s.get("fingerprint") or "")[:10],
-                         "has_extract": bool((s.get("extract") or "").strip())} for s in srcs],
-            "chat": [{"role": h.get("role"), "text": h.get("text"), "ts": h.get("ts")} for h in chat]}
+                         "has_extract": bool((s.get("extract") or "").strip())} for s in srcs]}
 
 
 def getDonorReport(user, accId):
@@ -3431,210 +3416,8 @@ def saveDonorKBFacts(user, accId, facts):
     return {"ok": True}
 
 
-def _chat_append(accId, role, text):
-    with webdb._conn() as c:
-        c.execute("INSERT INTO donor_chat(account_id,ts,role,text) VALUES(?,?,?,?)",
-                  (accId, webdb.now_iso(), role, text))
-
-
-_KB_CHAT_SYS = (
-    "You are a fundraising analyst for Avanti Fellows (an Indian education nonprofit) answering "
-    "questions about ONE funder, grounded in that funder's SUMMARY + RETRIEVED SOURCE EXTRACTS + COMMS "
-    "ENGAGEMENTS + CRM context. Answer concisely and factually FROM those - amounts/numbers exactly as "
-    "written, and cite the doc with its inline link when you use it. You may draft emails, asks, or "
-    "summaries. For questions about comms events/opportunities or 'the comms module', answer from the "
-    "COMMS ENGAGEMENTS section (the funder's Comms-tab tiles).\n"
-    "If the answer ISN'T in what you were given, you can ask to read more, by ending your reply with ONE "
-    "line, exactly one of:\n"
-    "  ACTION:read_doc:<file_id>   (to read a specific UNREAD DOC listed below)\n"
-    "  ACTION:scan_dir:<folder_id> (to scan a DRIVE FOLDER listed below for more files)\n"
-    "Put the ACTION line LAST, nothing after it, and first say in plain words which doc/folder and why. "
-    "Only propose an ACTION when the given context truly can't answer.")
-
-
-def _kb_retrieve(accId, query, k=5, max_chunks=240):
-    """Top-k source PASSAGES for the query — HYBRID retrieval: keyword overlap (catches exact
-    CRM tokens like grant codes / "80G" / "FY26") fused with semantic vector similarity (catches
-    paraphrase) via reciprocal-rank fusion. Falls back to pure keyword when Gemini embeddings are
-    unavailable (offline/staging). Returns [{name, link, extract}] (extract = the matched passage)
-    — the shape donorChat expects."""
-    chunks = []
-    for s in webdb.rows("donor_kb_sources", "account_id=?", (accId,)):
-        ext = (s.get("extract") or "").strip()
-        if not ext:
-            continue
-        for ch in _chunk(ext):
-            chunks.append({"name": s.get("name", ""), "link": s.get("link", ""), "extract": ch})
-            if len(chunks) >= max_chunks:
-                break
-        if len(chunks) >= max_chunks:
-            break
-    if not chunks:
-        return []
-    qtok = {t for t in re.split(r"[^a-z0-9]+", (query or "").lower()) if len(t) >= 3}
-
-    def _kwscore(i):
-        txt = (chunks[i]["name"] + " " + chunks[i]["extract"]).lower()
-        return sum(txt.count(t) for t in qtok)
-    kw = [i for i in sorted(range(len(chunks)), key=lambda i: -_kwscore(i)) if _kwscore(i) > 0]
-
-    vec = []
-    qv = _embed_query(query)
-    if qv:
-        cvs = _embed_docs([c["extract"] for c in chunks])
-        if cvs:
-            vec = sorted([i for i in range(len(chunks)) if cvs[i]], key=lambda i: -_cos(qv, cvs[i]))
-    if not vec:                                   # embeddings off → pure keyword (legacy behaviour)
-        return [chunks[i] for i in kw[:k]]
-
-    # reciprocal-rank fusion of the keyword + vector rankings (no score normalisation needed).
-    score = {}
-    for rank, i in enumerate(kw):
-        score[i] = score.get(i, 0.0) + 1.0 / (60 + rank)
-    for rank, i in enumerate(vec):
-        score[i] = score.get(i, 0.0) + 1.0 / (60 + rank)
-    top = sorted(score, key=lambda i: -score[i])[:k]
-    return [chunks[i] for i in top]
-
-
-def _kb_unread_and_folders(accId):
-    """(unread indexed docs, donor Drive folders) the chat may propose to read/scan."""
-    unread = [s for s in webdb.rows("donor_kb_sources", "account_id=?", (accId,)) if not (s.get("extract") or "").strip()]
-    acc = webdb.one("accounts", "account_id", accId) or {}
-    nm = acc.get("account_name", "")
-    folders = []
-    if _drive_folder_id(acc.get("folder_link") or ""):
-        folders.append(("account folder", _drive_folder_id(acc["folder_link"])))
-    for g in _rows("grants"):
-        if g.get("account") == nm and not str(g.get("archived") or "").strip():
-            for k in ("folder_link", "reports_link", "kpi_link"):
-                fid = _drive_folder_id(g.get(k) or "")
-                if fid:
-                    folders.append((f"{g.get('grant_name', 'grant')} {k.replace('_link', '')}", fid))
-    return unread, folders
-
-
-def _comms_context(accId):
-    """The account's comms-engagement tiles (the Comms module) as a compact block for the
-    assistant, so 'what are the next comms events?' answers from the module, not generic KB."""
-    rows = [r for r in webdb.rows("comms_engagements")
-            if r.get("account_id") == accId and (r.get("status") or "") != "Dismissed"]
-    if not rows:
-        return "(none yet — run Detect on the funder's Comms tab)"
-    rows.sort(key=lambda r: (r.get("event_date") or "~"))   # dated soonest-first, undated last
-    out = []
-    for r in rows[:20]:
-        line = f"- {r.get('type', '')} · {r.get('event_date') or 'no date'} · {r.get('title', '')} [{r.get('status', '')}]"
-        if r.get("comms_suggestion"):
-            line += f" — {r['comms_suggestion']}"
-        out.append(line)
-    return "\n".join(out)
-
-
-def donorChat(user, accId, message):
-    """RAG Q&A: retrieve relevant source extracts + the Summary + the funder's comms-engagement
-    tiles; answer cited. If it can't answer, returns a `proposed` action (read_doc/scan_dir) for
-    the user to confirm. Persists the turn pair."""
-    import llm_utils
-    summary = (webdb.one("donor_kb", "account_id", accId) or {}).get("facts", "") or ""
-    retr = _kb_retrieve(accId, message)
-    snippets = "\n\n".join(f"### {s.get('name')} ({s.get('link')})\n{(s.get('extract') or '')[:3000]}" for s in retr)
-    unread, folders = _kb_unread_and_folders(accId)
-    unread_idx = "\n".join(f"- read_doc:{s['source_id'].replace('file:', '')} — {s.get('name')}" for s in unread[:30])
-    folder_idx = "\n".join(f"- scan_dir:{fid} — {label}" for label, fid in folders)
-    acc, ctx = _dossier_context(accId)
-    fn = acc.get("account_name", "this funder")
-    hist = sorted(webdb.rows("donor_chat", "account_id=?", (accId,)), key=lambda h: h.get("ts") or "")[-12:]
-    convo = "\n".join(f"{(h.get('role') or '').upper()}: {h.get('text') or ''}" for h in hist)
-    prompt = (f"FUNDER: {fn}\n\nSUMMARY:\n{summary or '(empty — run Refresh KB)'}\n\n"
-              f"RETRIEVED SOURCE EXTRACTS:\n{snippets or '(none matched)'}\n\n"
-              f"COMMS ENGAGEMENTS (the Comms-tab opportunity tiles for this funder — these ARE\n"
-              f"'the comms module'; use them for questions about comms events/opportunities):\n"
-              f"{_comms_context(accId)}\n\n"
-              f"UNREAD DOCS (propose read_doc:<id>):\n{unread_idx or '(none)'}\n\n"
-              f"DRIVE FOLDERS (propose scan_dir:<id> for more files):\n{folder_idx or '(none)'}\n\n"
-              f"CRM CONTEXT:\n{ctx}\n\nCONVERSATION SO FAR:\n{convo}\n\nUSER: {message}\nASSISTANT:")
-    reply = llm_utils.llm_complete(_KB_CHAT_SYS, prompt, max_tokens=1100)
-    proposed = None
-    m = re.search(r"ACTION:(read_doc|scan_dir):([A-Za-z0-9_-]{10,})", reply)
-    if m:
-        act, rid = m.group(1), m.group(2)
-        if act == "read_doc":
-            name = next((s.get("name") for s in unread if s["source_id"].endswith(rid)), rid)
-        else:
-            name = next((label for label, fid in folders if fid == rid), rid)
-        proposed = {"action": act, "id": rid, "name": name}
-        reply = reply[:m.start()].rstrip()
-    _chat_append(accId, "user", message)
-    _chat_append(accId, "assistant", reply)
-    return {"reply": reply, "proposed": proposed}
-
-
-def scanDriveDir(user, accId, folderId):
-    """List a Drive folder's readable files NOT already in the donor's KB corpus, for
-    the user to pick from (chat 'scan_dir' confirm)."""
-    if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", folderId or ""):
-        return {"files": []}
-    svc = _drive_svc()
-    have = {s["source_id"].replace("file:", "") for s in webdb.rows("donor_kb_sources", "account_id=?", (accId,))}
-    out, tok = [], None
-    while True:
-        r = svc.files().list(q=f"'{folderId}' in parents and trashed=false",
-                             fields="nextPageToken,files(id,name,mimeType,modifiedTime)", pageSize=200,
-                             supportsAllDrives=True, includeItemsFromAllDrives=True).execute()
-        for f in r.get("files", []):
-            if f["mimeType"] == "application/vnd.google-apps.folder" or f["id"] in have:
-                continue
-            if f["mimeType"] not in _READABLE_MTS:
-                continue
-            out.append({"file_id": f["id"], "name": f["name"],
-                        "kind": _classify_source(f["name"], f["mimeType"]),
-                        "modified": (f.get("modifiedTime") or "")[:10]})
-        tok = r.get("nextPageToken")
-        if not tok:
-            break
-    return {"files": out[:50]}
-
-
-def ingestDriveFiles(user, accId, fileIds, question=""):
-    """Read the chosen Drive files (deep-read, larger cap), upsert their markdown into
-    donor_kb_sources (DB), re-assemble the master Detail. Optionally answer a question
-    from the new content. The 'fold a read doc into the master md' path."""
-    import llm_utils
-    svc = _drive_svc()
-    n = 0
-    for fid in (fileIds or [])[:10]:
-        if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", str(fid)):
-            continue
-        try:
-            meta = svc.files().get(fileId=fid, fields="id,name,mimeType,modifiedTime", supportsAllDrives=True).execute()
-            mt = meta.get("mimeType")
-            if mt not in _READABLE_MTS:
-                continue
-            ext = _read_source_extract(svc, fid, meta.get("name", ""), mt, max_chars=20000)
-            _kb_upsert_source({"account_id": accId, "source_id": "file:" + fid,
-                               "kind": _classify_source(meta.get("name", ""), mt), "name": meta.get("name", ""),
-                               "fingerprint": meta.get("modifiedTime", ""), "extract": ext or "",
-                               "link": "https://drive.google.com/file/d/" + fid + "/view", "pulled_at": webdb.now_iso()})
-            n += 1
-        except Exception as e:  # noqa: BLE001
-            print("[kb] ingest skip", fid, type(e).__name__, e)
-    _assemble_detail(accId)
-    reply = ""
-    if (question or "").strip() and n:
-        retr = _kb_retrieve(accId, question)
-        snip = "\n\n".join(f"### {s.get('name')} ({s.get('link')})\n{(s.get('extract') or '')[:4000]}" for s in retr)
-        reply = llm_utils.llm_complete(_KB_CHAT_SYS,
-                                          f"Just read new docs for this funder. Answer from them, cite links.\n\n"
-                                          f"EXTRACTS:\n{snip}\n\nUSER: {question}\nASSISTANT:", max_tokens=900)
-        reply = re.sub(r"ACTION:\S+.*$", "", reply).rstrip()
-        if reply:
-            _chat_append(accId, "assistant", reply)
-    return {"ingested": n, "reply": reply}
-
-
 def appendDonorKBFact(user, accId, text):
-    """Save a chat finding into the KB as a persistent MANUAL NOTE — a donor_kb_sources
+    """Save a finding into the KB as a persistent MANUAL NOTE — a donor_kb_sources
     row (DB), folded into the master Detail. Unlike appending to the Summary, this
     survives Refresh (which regenerates the Summary from the Detail) and informs the
     next Summary."""
@@ -4638,11 +4421,10 @@ def _looks_like_howto(msg: str) -> bool:
 
 
 def assistantChat(user, message, accId="", force=""):
-    """The always-on general assistant. Resolves any account NAMED in the message and answers
-    grounded in that account's KB (reusing donorChat); if several accounts match, returns
+    """The general assistant (no CRM UI calls it since the in-app chat was removed, 21 Dec 2026;
+    kept for the fix-assistant work). Resolves any account NAMED in the message; if several match, returns
     candidates to confirm BEFORE answering. With no account named, falls back to the page's
-    account (accId) or the how-to help docs. A read RPC (works for viewers — donorChat is
-    called internally, bypassing its own editor gate).
+    account (accId) or the how-to help docs. A read RPC (works for viewers).
 
     force='help' skips donor resolution and answers from the help docs — the client's
     "ask the help docs instead" exit chip uses it to recover from a low-confidence donor match."""
@@ -4678,8 +4460,11 @@ def assistantChat(user, message, accId="", force=""):
         nm = next((a.get("account_name") for a in _rows("accounts") if a.get("account_id") == accId), accId)
         chosen = {"id": accId, "name": nm}
     if chosen:
-        r = donorChat(user, chosen["id"], msg)
-        out = {"reply": r.get("reply", ""), "proposed": r.get("proposed"),
+        # donorChat (the KB-page chat) was removed on 21 Dec 2026, so for now a donor question is
+        # answered from the help docs with the account still named. The fix-assistant work
+        # re-grounds this path on CRM data.
+        h = helpChat(user, msg)
+        out = {"reply": h.get("reply", ""), "source": "help", "pages": h.get("pages"),
                "account": {"id": chosen["id"], "name": chosen["name"]}}
         if low_conf:                 # weak name match — surface the routing + an exit to the help docs
             out["low_confidence"] = True
@@ -9248,10 +9033,9 @@ RPC = {f.__name__: f for f in [
     declineCalendar, ingestCalendar, revokeGmail, tokenScopes, bulkSetGrantStatus,
     getLists, saveListOption, setListOptionActive, reorderList,
     recomputeEngagement, generateDonorReport,
-    refreshDonorKB, getDonorKB, saveDonorKBFacts, donorChat, appendDonorKBFact, getDonorPhotos,
+    refreshDonorKB, getDonorKB, saveDonorKBFacts, appendDonorKBFact, getDonorPhotos,
     getDonorReport, gradeAccountKB, setGrantReviewStatus, kbAutofill,
     proposeGrantDocs, writeGrantFields, flagKbGaps,
-    scanDriveDir, ingestDriveFiles,
     recomputeTargetGifts, _target_gifts.setTargetGiftStatus, _target_gifts.deleteTargetGift, saveTargetGift,
     bulkSetInlineField, mergeHighConfidenceDuplicates,
     migrateGrantFunnel, getHostOptions, morningPreview, sendTestDMs,
@@ -9278,7 +9062,7 @@ _READ_OK = {
     "getUnresolvedLocations", "previewLocationMigration",
     "getCommsEngagements", "getCommsPlan", "getCommsGrid", "getAgreements", "getComplianceTracker", "assistantChat",
     "getArchived", "getHostOptions", "getDriveTree", "morningPreview", "getGrantMeetings",
-    "getTeam", "getDonorKB", "getDonorPhotos", "getDonorReport", "gradeAccountKB", "scanDriveDir",
+    "getTeam", "getDonorKB", "getDonorPhotos", "getDonorReport", "gradeAccountKB",
     "exportGivingView", "getDonorPageUrl", "searchLocations", "searchPrivateContacts", "contactsPushReport", "contactsPushDryRun", "googleTasksStatus",
     "getMailingLists", "getMailingListMembers", "getContactLists", "getListSuggestions", "getSummary", "getSummarySources",
 }

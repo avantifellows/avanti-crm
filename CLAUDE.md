@@ -76,7 +76,7 @@ any data file. Git history is forever: a leaked line cannot be taken back by a l
   see [docs/DESIGN.md](docs/DESIGN.md). **Tests** that need the parquet-derived layers use the
   `crm_full` fixture in `tests/conftest.py`.
 - **A new feature ships its Learn page** (`docs/help/`), a `whats-new` entry and a `docs/MODULES.md`
-  section, or the in-app assistant cannot answer about it.
+  section, so the team (and Claude reading them) can find out how it works.
 
 ## Hard rules
 - **Write data through the API, not raw SQL.** Create/edit via the `saveRecord` RPC (the path the web

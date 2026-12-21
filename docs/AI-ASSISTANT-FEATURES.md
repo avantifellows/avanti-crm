@@ -1,10 +1,13 @@
 # AI assistant — features
 
+> **Retired 21 Dec 2026.** The in-app chat (💬 button, AI Chat, the KB page's Chat card) was removed:
+> everyone on the team uses Claude with the Avanti connector instead. This doc is kept as history.
+> See `docs/MODULES.md` → "No in-app chat".
+
 Working doc for the CRM's in-app AI assistant (the **💬** chat). Seeded 2026-06-29 from the
 current shipped state. Designer + EA fill the **Proposed** section with the features we brainstormed.
 
-Sources grounding the "today" section: [docs/help/assistant.md](help/assistant.md),
-[docs/help/whats-new.md](help/whats-new.md), [docs/help/view-kb.md](help/view-kb.md).
+Sources grounding the "today" section: [docs/help/whats-new.md](help/whats-new.md), [docs/help/view-kb.md](help/view-kb.md).
 
 ---
 

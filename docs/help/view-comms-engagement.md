@@ -44,4 +44,3 @@ success story, the donor championing the work.
   **Needed** tab for donors with nothing planned (the comms lead's view).
 - [The account page](page:view-account-detail) — Comms is one of its tabs; meetings are on Activity.
 - [Field stream](page:view-field-stream) — the field-photo feed comms posts draw from.
-- [The assistant](page:assistant) — ask "what is comms engagement?" anywhere.
