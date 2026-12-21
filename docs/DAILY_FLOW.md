@@ -404,4 +404,17 @@ When the team resolves a tagging task in the web app (`server.resolveTagging`), 
 
 ---
 
+## When a deploy lands during the day (or the night)
+
+A deploy restarts the web app, which is down for 20 seconds to 3 minutes while it starts. Since
+December 2026 the CRM **pauses** for the whole deploy instead of showing errors: `deploy.sh` raises a
+flag on the VM before it copies code and clears it after the health gate, the server refuses web and
+connector **saves** while the flag is up (reads keep working), and every open tab shows *Updating the
+CRM*, then reloads by itself onto the new version (`deploy_pause.py`; Learn page *When the CRM is
+updating*). The pause covers what people do in the browser and through the connector. It does **not**
+stop the cron jobs: they write the database directly, not through the RPC, and keep running through a
+deploy as before.
+
+---
+
 *Prompts are quoted from source; if they drift, the linked file is the source of truth. See [SCRIPTS.md](SCRIPTS.md) for the module map, [LLM_PROMPTS.md](LLM_PROMPTS.md) for the prompt reference, and [../README.md](../README.md) for architecture & deployment.*

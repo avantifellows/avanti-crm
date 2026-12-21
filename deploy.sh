@@ -11,6 +11,11 @@ set -euo pipefail
 # was still in the working tree. It was harmless only because the two trees were identical.
 # Every other script here (run_local, pull_snapshot, run_pipeline) already anchors this way.
 cd "$(dirname "$0")"
+# Pause the CRM while this deploy runs (scripts/deploy_pause.sh): pause_up below, before any code
+# is copied; cleared on ANY exit — done, a failed gate, an early refusal, Ctrl-C.
+. ./scripts/deploy_pause.sh
+trap pause_down EXIT
+trap 'exit 130' INT TERM HUP
 
 VM=avanti-crm-vm
 ZONE=asia-south1-a
@@ -175,6 +180,8 @@ ROLLBACK="$SSH $RUSER@$IP 'sudo test -f $PREV_OK && sudo test -d $REMOTE.prev ||
 # deploy mid-rsync. Litestream + the live DB are the real recovery; these are short-term.
 $SSH "$RUSER@$IP" "sudo bash -c 'ls -t /data/crm.pre-*.sqlite 2>/dev/null | tail -n +7 | xargs -r rm -f'" || true
 
+pause_up "$REMOTE" "$COMMIT"   # from here until the health gate passes, open tabs show "Updating the CRM"
+
 # code only — no data, no secrets, no venv (those live on the box / in Secret Manager).
 # Root *.py sync WITH --delete so a script removed from the repo is removed from the VM
 # too. Orphaned modules used to linger and get run by cron — the retired Discord digest
@@ -309,4 +316,5 @@ if [ -z "$ok" ]; then
   exit 1
 fi
 # --- end health gate ----------------------------------------------------------------------
+pause_down   # open tabs reload onto the new version
 echo "✓ deploy done"

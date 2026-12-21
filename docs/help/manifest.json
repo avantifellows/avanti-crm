@@ -104,7 +104,8 @@
         "nightly-routine",
         "virtual-office-archive",
         "finance-reconciliation",
-        "admin-lists"
+        "admin-lists",
+        "crm-updating"
       ]
     }
   ]

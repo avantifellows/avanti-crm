@@ -20,6 +20,11 @@ set -euo pipefail
 # script ships whatever directory it happens to be invoked from. Same fix as deploy.sh; see
 # the note there for the deploy it silently mis-sourced.
 cd "$(dirname "$0")"
+# Pause the CRM while this staging deploy runs (scripts/deploy_pause.sh): pause_up below, before any code
+# is copied; cleared on ANY exit — done, a failed gate, an early refusal, Ctrl-C.
+. ./scripts/deploy_pause.sh
+trap pause_down EXIT
+trap 'exit 130' INT TERM HUP
 
 VM=avanti-crm-vm
 ZONE=asia-south1-a
@@ -59,6 +64,9 @@ fi
 RSYNC_SHARED="--no-perms --no-group --omit-dir-times"
 SSH="ssh -i $KEY -o StrictHostKeyChecking=accept-new"
 echo "→ deploying to STAGING $RUSER@$IP:$REMOTE (:$PORT)"
+
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo '?')"
+pause_up "$REMOTE" "$COMMIT"   # before --refresh-db: a save made now would be lost with the old DB
 
 if [ "${1:-}" = "--refresh-db" ]; then
   echo "→ refreshing /data/crm.staging.sqlite from a fresh prod copy (VACUUM INTO)"
@@ -117,4 +125,5 @@ for i in $(seq 1 45); do                         # ~90s grace: startup briefly b
   sleep 2
 done
 [ -n "$ok" ] || { echo "✗ STAGING /healthz not OK after ~90s (prod is unaffected). Check: sudo journalctl -u avanti-crm-staging -n 30 --no-pager"; exit 1; }
+pause_down
 echo "✓ staging deploy done — verify, then ./deploy.sh to prod"

@@ -103,6 +103,14 @@ A second instance on the prod VM, deployed-to-first:
   Cloudflare. (The `staging-crm` hostname was removed on 2026-12-09.) Public paths such as the
   giving webhooks are the exception, which is why a quick tunnel works for Razorpay below. This makes staging the **deploy target** (old Phase 4) with no second VM.
 
+- **Deploy pause:** `deploy-staging.sh` pauses staging exactly as `deploy.sh` pauses prod
+  (`scripts/deploy_pause.sh`, flag `/opt/avanti-crm-staging.deploying`, raised before `--refresh-db`
+  and lifted after the `:8081` health gate). So staging is where the pause is checked before prod:
+  open staging through the tunnel, run `./deploy-staging.sh` in another terminal, and the open tab
+  shows *Updating the CRM*, then *The CRM is restarting*, then reloads by itself. To look at the
+  cover without a deploy, raise the flag by hand on the VM (JSON `{"since": <now>, "until": <now+300>}`
+  in that file); it lifts itself at `until`. See MODULES.md, "Deploy pause".
+
 **Caveats (must respect):**
 1. **Same VM = shared blast radius.** (Resized to e2-medium, 4 GB, on 2026-11-21; the rest of this caveat describes the e2-micro era.) e2-micro ≈ 1GB RAM already running prod uvicorn + bot +
    Litestream. A staging process + any local pipeline run can OOM and take *prod* down. Mitigate:

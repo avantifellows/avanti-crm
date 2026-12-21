@@ -2870,6 +2870,31 @@ a no-op. The unit runs `vm/deploy_from_vm.sh <target>`: reset `~/avanti-crm-depl
 `<target>.deployed` (sha|subject|time of the last button deploy) and `git ls-remote` of main. Setup:
 `vm/deploy_button_setup.sh` (internal runbook, "Deploy button").
 
+### Deploy pause (`deploy_pause.py`, `scripts/deploy_pause.sh`, `apps_script/modules/deploy_pause.js`, December 2026)
+The CRM pauses while a deploy goes out. `deploy.sh` and `deploy-staging.sh` source `scripts/deploy_pause.sh`:
+`pause_up "$REMOTE" "$COMMIT"` writes the flag `<remote tree>.deploying` on the VM
+(`/opt/avanti-crm.deploying`, staging `/opt/avanti-crm-staging.deploying`) as JSON `{since, until, commit}`,
+`until` = start + `DEPLOY_PAUSE_MINUTES` (default 20); `trap pause_down EXIT` (plus `INT TERM HUP` → exit) clears
+it on every exit. Prod raises it after the code backup and before the first rsync; staging before
+`--refresh-db`. Both lift it after the health gate. A flag that can't be raised or cleared is reported, never
+fatal. Every deploy path runs these scripts (laptop, cloud session over IAP, the Deploy button's
+`vm/deploy_from_vm.sh`), so all are covered.
+**Server:** `deploy_pause.install(app)` (beside `giving.install`) adds `GET /api/deploy-state` →
+`{deploying, since, until, boot}` (`boot` = a random id per process, `Cache-Control: no-store`, behind the
+login gate) and the ASGI middleware `PauseWrites`: while the flag is active, a POST to `/api/rpc` or
+`/api/agent/rpc` whose method is not in `server._READ_OK` (or `ALSO_OK` = `getDeployStatus`) gets **503**
+`{error, updating: true}` with `Retry-After: 30`, before the route runs. Flag rules (`state()`): absent →
+not paused; past `until` → not paused; never honoured past `MAX_AGE` (1 h) after `since`/mtime; unreadable →
+paused for `DEFAULT_TTL` from its mtime, logged. `AVANTI_DEPLOY_FLAG` overrides the path (tests, local).
+**Tab:** `deploy_pause.js` polls `/api/deploy-state` every 15 s (3 s while paused; at once when an `/api/rpc`
+fetch returns ≥502 or fails; on `visibilitychange`/`online`). Flag up → full-screen cover *Updating the CRM*;
+two failed checks in a row → *The CRM is restarting*; a slim top bar instead on `#deploy`. Back with a new
+`boot` and no flag → `location.reload()`, unless `editing()` (a changed text field / textarea / select outside
+search boxes, or a focused contenteditable): then a bottom bar *The CRM has been updated… Reload*. Same `boot`
+→ the cover is removed with no reload. Not covered: a fresh page load while the process is down gets
+Cloudflare's error page (no Worker fronts crm.avantifellows.org). Learn page `crm-updating`.
+Tests: `tests/test_deploy_pause.py` (flag rules, the 503, the shell helper against a fake VM, the tab under node).
+
 ### Fundraiser page and its editable pitch (`fundraiser_page.py`, `apps_script/modules/fundraiser_content.js`, Nov 2026)
 `fundraisers.page_html` hands the public page to `fundraiser_page.page_html`: ONE charity per fundraiser
 (`home` india|usa; the dollar/rupee second side is gone from page and form; `home` can't change once the
