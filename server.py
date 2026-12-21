@@ -9561,7 +9561,7 @@ def _user(req: Request) -> str:
 def _is_public(path: str) -> bool:
     # Login-exempt: each gates itself in-route (/admin/refresh X-Admin-Token; budget feed + /api/agent/* bearer).
     return (path in ("/login", "/healthz", "/admin/refresh", "/admin/warm-comms",
-                     "/admin/migrate-comms-thumbs", "/legal", "/api/budget/grants", "/api/agent/rpc", "/api/agent/methods")
+                     "/admin/migrate-comms-thumbs", "/legal", "/api/budget/grants", "/api/agent/rpc", "/api/agent/methods", "/api/deploy-state")
             or path.startswith("/privacy") or path.startswith("/terms")
             or path.startswith("/donor/") or path == "/give" or path.startswith("/give/")   # donor portal, giving page
             or path.startswith("/oauth") or path.startswith("/auth"))

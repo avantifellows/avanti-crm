@@ -2880,8 +2880,8 @@ it on every exit. Prod raises it after the code backup and before the first rsyn
 fatal. Every deploy path runs these scripts (laptop, cloud session over IAP, the Deploy button's
 `vm/deploy_from_vm.sh`), so all are covered.
 **Server:** `deploy_pause.install(app)` (beside `giving.install`) adds `GET /api/deploy-state` →
-`{deploying, since, until, boot}` (`boot` = a random id per process, `Cache-Control: no-store`, behind the
-login gate) and the ASGI middleware `PauseWrites`: while the flag is active, a POST to `/api/rpc` or
+`{deploying, since, until, boot}` (`boot` = a random id per process, `Cache-Control: no-store`; public in
+`server._is_public`, so polling tabs don't count as user activity) and the ASGI middleware `PauseWrites`: while the flag is active, a POST to `/api/rpc` or
 `/api/agent/rpc` whose method is not in `server._READ_OK` (or `ALSO_OK` = `getDeployStatus`) gets **503**
 `{error, updating: true}` with `Retry-After: 30`, before the route runs. Flag rules (`state()`): absent →
 not paused; past `until` → not paused; never honoured past `MAX_AGE` (1 h) after `since`/mtime; unreadable →

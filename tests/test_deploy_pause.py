@@ -87,6 +87,10 @@ def test_state_endpoint_reports_the_flag_and_this_boot(flag, rpcs):
     assert rpcs.get("/api/deploy-state").json()["deploying"] is True
 
 
+def test_state_endpoint_needs_no_login_so_polling_is_not_activity():
+    assert server._is_public("/api/deploy-state")
+
+
 def test_saves_are_refused_while_paused_and_reads_still_work(flag, rpcs):
     assert rpcs.post("/api/rpc", json={"method": "zzWrite", "args": ["x"]}).json() == {"result": "saved x"}
     _raise(flag)

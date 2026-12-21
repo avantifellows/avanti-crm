@@ -9,6 +9,8 @@ it exits. This module reads that flag:
   GET /api/deploy-state   {deploying, boot}: what every open tab checks (apps_script/modules/deploy_pause.js).
                           `boot` changes each time the server starts, so a tab can tell "the new
                           version is up" from "the deploy stopped before the restart".
+                          Public (server._is_public): every open tab polls it, and behind the login
+                          gate each poll would count as user activity. It says nothing but this.
   write RPCs              refused with 503 while the flag is up (web and connector), so nothing is
                           saved into a tree that is being replaced. Reads keep working.
 
