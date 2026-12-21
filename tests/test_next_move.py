@@ -65,7 +65,23 @@ def test_prospecting_chases_an_unanswered_email():
     assert (m["code"], m["level"]) == ("no_reply", "red") and "1 Dec 2026" in m["line"]
     assert top([g("G1", "Outreach made")], sent="2026-12-01", heard="2026-12-05") is None, "they replied"
     assert top([g("G1", "Outreach made")], sent="2026-12-18") is None, "too soon to chase"
-    assert top([g("G1", "Qualified lead")])["code"] == "reach_out"
+    assert top([g("G1", "Qualified lead", created_at="2026-10-01")])["code"] == "reach_out"
+    assert top([g("G1", "Qualified lead", created_at="2026-12-10")])["code"] == "new_lead", "a new lead is green"
+
+
+def test_a_qualified_lead_we_have_heard_from_needs_its_stage_moved():
+    """Live, 21 Dec 2026: 13 of 57 Qualified-lead accounts had written to us or had notes."""
+    m = top([g("G1", "Qualified lead", created_at="2026-06-01")], heard="2026-11-20")
+    assert (m["code"], m["level"]) == ("stage_behind", "amber") and "20 Nov 2026" in m["line"]
+
+
+def test_a_won_renewal_reads_renewed():
+    m = top([g("G1", "Signed", end_date="2027-03-31"), g("G2", "Signed", renews_grant_id="G1", end_date="2028-03-31")])
+    assert any(x["code"] == "renewed" and x["line"] == "Renewed: Grant G2 is Signed."
+               for x in next_move.account_moves([g("G1", "Signed", end_date="2027-03-31"),
+                                                 g("G2", "Signed", renews_grant_id="G1", end_date="2028-03-31")],
+                                                [], "", "", TODAY, F))
+    assert m["level"] == "green"
 
 
 def test_lapsed_names_the_grant_that_ended():

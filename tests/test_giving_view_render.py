@@ -525,3 +525,14 @@ def test_the_next_move_shows_the_crms_colour_and_the_summarys_words():
     assert "_gmTask(" not in cell(_acct(html, "Acme"), "Next move"), "a task already covers it"
     html = _render("cultivation", pre=WITH_HIST)
     assert "Donor summary" in _sheet(html)[0]
+
+
+def test_an_af_usa_mirror_grant_is_marked_on_the_sheet():
+    data = json.loads(json.dumps(DATA))
+    for g in data["pipeline"]["AF India"]["grants"]:
+        if g.get("account_id") == "ACC-Acme":
+            g["mirror"] = "1"
+    html = _render_src("committed", data, pre=EXPAND + WITH_HIST)
+    acme = _acct(html, "Acme")
+    assert "AF USA mirror</span>" in acme and "left out of Renewals" in acme
+    assert "AF USA mirror</span>" not in _acct(html, "Beta")

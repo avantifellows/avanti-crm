@@ -28,7 +28,7 @@ THE RULES (the code decides; the page only draws):
       missed). After three years with no gift they drop off.
 
 The AF USA mirror (Akshay, 21 Dec 2026: "leave out the mirror"). US-raised money is booked on AF
-India's side as grants on the AF USA account (MIRROR_ACCOUNT). The donors behind them renew,
+India's side as grants on the AF USA account (grant_renewals.is_mirror). The donors behind them renew,
 or lapse, on the AF USA view, so the mirror grants stay out of Renewals and Lapsed: counted on
 both sides they doubled the renewal figure. They stay on Committed, where they are AF India's
 money. Grant rows carry `mirror` = "1" so the browser keeps a mirror's renewal ask out of the
@@ -54,12 +54,6 @@ import grant_renewals
 import webdb
 
 LAPSE_YEARS = 3          # a donor stays on Lapsed this many years after the cycle they missed
-MIRROR_ACCOUNT = "ACC-AFUSA"   # AF USA's own account: its AF India grants mirror US-raised money
-
-
-def is_mirror(g: dict, aid: str) -> bool:
-    """An AF India grant on the AF USA account: US-raised money mirrored onto AF India's books."""
-    return aid == MIRROR_ACCOUNT and (g.get("entity") or "AF India") == "AF India"
 
 
 def _live(g) -> bool:
@@ -144,7 +138,7 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) ->
             if not end:
                 continue
             aid = g.get("account_id") or name2id.get(g.get("account") or "", "")
-            if is_mirror(g, aid):
+            if grant_renewals.is_mirror(g, aid):
                 continue
             acct = id2acct.get(aid) or {}
             st, ey = _state(g, renewals), grant_renewals.year_of(end, ent)
@@ -156,7 +150,7 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) ->
         E["lapsed"].sort(key=lambda r: r["end_date"], reverse=True)
         for r in E.get("grants", []):
             r["w"] = weight(r, back, f)
-            if is_mirror(r, r.get("account_id") or name2id.get(r.get("account") or "", "")):
+            if grant_renewals.is_mirror(r, r.get("account_id") or name2id.get(r.get("account") or "", "")):
                 r["mirror"] = "1"
 
 

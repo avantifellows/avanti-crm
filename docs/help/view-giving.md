@@ -190,12 +190,15 @@ The CRM decides the move and how urgent it is from the data. The AI only puts it
 | Renewals | A grant ends within 90 days, or the year ends within 90 days (31 Mar for AF India, 31 Dec for AF USA), and no renewal has started | red |
 | Renewals | A grant ends this year or within six months, no renewal started | amber |
 | Renewals | The renewal is under way: keep it moving | green |
+| Renewals | Already renewed: the new grant is won | green |
 | Pipeline | The decision date has passed | red |
 | Pipeline | The decision is due within 14 days, or nothing from them in 30 days | amber |
 | Cultivation | Nothing from them in 60 days, or no contact on record | red |
 | Cultivation | Nothing from them in 30 days | amber |
 | Prospecting | We emailed 10 or more days ago and they have not replied | red |
-| Prospecting | A qualified lead nobody has approached | amber |
+| Prospecting | Still a Qualified lead, but we have heard from them: move the stage on | amber |
+| Prospecting | A qualified lead untouched for more than 30 days | amber |
+| Prospecting | A newer qualified lead: make the first contact | green |
 | Lapsed | A grant ended with no renewal: reconnect, or mark it Not renewing | amber |
 
 When more than one applies, the reddest wins: an overdue report comes before a renewal to start.
@@ -561,6 +564,11 @@ or link a renewal you already made, or mark it **Not renewing**. See [Grant page
 on AF India's side as grants on the AF USA account. The donors behind it renew, or lapse, on the
 **AF USA** view, so counting the mirror on AF India's Renewals as well doubled the figure. The
 mirror grants stay on **Committed**, where they are AF India's money, and raise no renewal move.
+They are marked **AF USA mirror** wherever they appear: beside the account and the grant on the
+Giving sheet, in Committed's next-year column (in place of Not started), and in the **Renewal**
+box on the grant page. Hover the marker for why. None of them raises a *Renewal not started*
+flag, and none is marked Not renewing: the CRM knows them by their account, so a new mirror
+grant is handled the same way without anyone marking it.
 ## When to use it
 
 - Start of day, to see where the quarter stands.

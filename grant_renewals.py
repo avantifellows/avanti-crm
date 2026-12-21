@@ -70,14 +70,49 @@ def renewed_ids(grants: list) -> set:
 # the Giving page's Committed sheet shows it for grants ending in the viewed year; the grant
 # page's renewal flags read it too. One definition, here.
 NOT_STARTED, STARTED, NOT_RENEWING = "not_started", "started", "not_renewing"
+# The AF USA mirror (Akshay, 21 Dec 2026: "rely on the code"). AF India's grants on AF USA's own
+# account mirror US-raised money; the donors behind them renew on the AF USA side. Their state is
+# MIRROR, so no Renewal not started flag fires, Giving keeps them off Renewals and Lapsed, and the
+# grant page and Committed sheet say why.
+MIRROR = "mirror"
+MIRROR_ACCOUNT = "ACC-AFUSA"
+_MIRROR_NAME: dict = {}     # {db stamp: the mirror account's name}: one read per database change
+
+
+def _mirror_name() -> str:
+    stamp = webdb._db_stamp()
+    if stamp is None or stamp not in _MIRROR_NAME:
+        r = webdb.rows("accounts", "account_id=?", (MIRROR_ACCOUNT,))
+        name = ((r[0].get("account_name") if r else "") or "").strip()
+        if stamp is None:
+            return name
+        _MIRROR_NAME.clear()
+        _MIRROR_NAME[stamp] = name
+    return _MIRROR_NAME[stamp]
+
+
+def is_mirror(g: dict, aid: str | None = None) -> bool:
+    """An AF India grant on the AF USA account. `aid` is the grant's account id when the caller has
+    it; else it is read from the grant (account_id, or `account`, which holds an id or a name)."""
+    if (g.get("entity") or "AF India") != "AF India":
+        return False
+    if aid is None:
+        aid = g.get("account_id") or ""
+        ref = (g.get("account") or "").strip()
+        if not aid and ref:
+            aid = MIRROR_ACCOUNT if ref == MIRROR_ACCOUNT or ref == _mirror_name() else ""
+    return aid == MIRROR_ACCOUNT
 
 
 def renewal_state(g: dict, renewed, f: dict | None = None) -> str:
     """For a live committed grant with an end date (grant_funnel.bucket; pass `f`, a funnel(), in a
-    loop): NOT_RENEWING when marked Not renewing, STARTED when a live grant renews it (`renewed`:
-    renewed_ids or renewals_by_id), else NOT_STARTED. "" for any other grant."""
+    loop): MIRROR for an AF USA mirror grant (is_mirror), NOT_RENEWING when marked Not renewing,
+    STARTED when a live grant renews it (`renewed`: renewed_ids or renewals_by_id), else
+    NOT_STARTED. "" for any other grant."""
     if not (_live(g) and _date(g.get("end_date")) and grant_funnel.bucket(g.get("status"), f) == "committed"):
         return ""
+    if is_mirror(g):
+        return MIRROR
     if (g.get("no_renewal") or "") == "1":
         return NOT_RENEWING
     return STARTED if (g.get("grant_id") or "") in renewed else NOT_STARTED

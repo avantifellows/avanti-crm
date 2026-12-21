@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**21 Dec 2026 · Mirror grants are marked, and two next-move fixes.** AF USA's mirror grants now carry an **AF USA mirror** marker on the Giving sheet, in Committed's next-year column and in the grant page's Renewal box, and no longer raise a *Renewal not started* flag. A grant whose renewal is already won now reads **Renewed**. On Prospecting, a Qualified lead we have already heard from asks you to move its stage on, and only a lead untouched for more than 30 days turns amber; newer leads are green. See [Giving](page:view-giving).
+
 **21 Dec 2026 · AF USA's mirror grants are off Renewals.** The AF India grants that mirror money raised in the US no longer show on AF India's **Renewals** or **Lapsed**: their donors renew on the AF USA view, so the renewal figure had counted them twice. They stay on Committed. See [Giving](page:view-giving).
 
 **21 Dec 2026 · Giving shows each donor's next move, and a donor summary.** Every stage has a **Next move** column: the most urgent thing to do with the donor, in a line or two, with a red, amber or green dot. The CRM decides it from the data: an overdue or upcoming report on Committed, a grant ending near the year end with no renewal started on Renewals (31 Mar for AF India, 31 Dec for AF USA), a passed decision date on Pipeline, a long silence on Cultivation, an unanswered email on Prospecting. The AI summary puts it in plain words overnight. When no task covers it, **+ Task** makes one from it. Prospecting, Cultivation and Pipeline also show a **Donor summary**: where the relationship stands, from the AI summary. See [Giving](page:view-giving).

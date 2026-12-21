@@ -493,7 +493,8 @@ function _givingSheet(ctx){
       var to=canOpen?"_shToggle('"+esc(A.aid)+"')":(A.one&&(A.one.k==='grant'||A.one.k==='ren')?"go('grant','"+esc(A.one.id)+"')":(A.aid?"go('donor','"+esc(A.aid)+"')":''));
       h+='<tr class="gacct'+(to?' click':'')+(A.rs.every(function(r){return r.k==='ghost';})?' gghost':'')+'"'+(to?' onclick="if(!_shCell(event))'+to+'"':'')+'>'+
         (ctx.sel?'<td onclick="event.stopPropagation()">'+(ids?'<input type="checkbox" title="Select this account’s grants" onchange="_gtoggleMany(\''+esc(ids)+'\',this.checked)">':'')+'</td>':'')+
-        '<td class="gname'+(ind?' pl-6':'')+'" title="'+esc(A.acct)+'">'+chev+link+(sub?'<div class="gsub" title="'+esc(sub)+'">'+esc(sub)+'</div>':'')+'</td>'+
+        '<td class="gname'+(ind?' pl-6':'')+'" title="'+esc(A.acct)+'">'+chev+link+
+          (A.gs.some(function(r){return (r.g||{}).mirror==='1';})?' '+_crMirrorChip():'')+(sub?'<div class="gsub" title="'+esc(sub)+'">'+esc(sub)+'</div>':'')+'</td>'+
         cols.map(function(k){return '<td class="'+(k.num?'text-right':'')+(k.cur?' gcur':'')+(k.cls?' '+k.cls:'')+'">'+k.a(A)+'</td>';}).join('')+'</tr>';
       if(!open)return;
       A.gs.concat(A.ghosts,A.rens,A.hist).forEach(function(R){
@@ -504,6 +505,7 @@ function _givingSheet(ctx){
           (ctx.sel?'<td onclick="event.stopPropagation()">'+(R.k==='grant'?'<input type="checkbox" title="Select grant" onchange="_gtoggleMany(\''+esc(R.id)+'\',this.checked)">':'')+'</td>':'')+
           '<td class="gname" title="'+esc((g.grant_name||'')+(g.grant_code?' ('+g.grant_code+')':'')+(term?'\n'+term:'')+(ren?'\nRenews '+(ren.grant_name||ren.grant_code):'')+_shUtilTip(g))+'">'+
             '<span class="text-zinc-600">'+esc(nm)+'</span>'+(ren?' <span class="text-[11px] text-teal-700" title="Renews '+esc(ren.grant_name||'')+'">↻</span>':'')+
+            (g.mirror==='1'?' '+_crMirrorChip():'')+
             (term?'<span class="gterm">'+esc(term)+'</span>':'')+'</td>'+
           cols.map(function(k){return '<td class="'+(k.num?'text-right':'')+(k.cur?' gcur':'')+(k.cls?' '+k.cls:'')+'">'+k.g(R)+'</td>';}).join('')+'</tr>';});
     };

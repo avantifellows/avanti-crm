@@ -119,7 +119,7 @@ def past_giving(donations: list, account_ids: set) -> dict:
     return out
 
 
-def _grant_brief(g: dict) -> dict:
+def _grant_brief(g: dict, aid: str = "") -> dict:
     fy = {}
     for y in _YEARS:
         v = _num(g.get(f"fy{y}_amount")) + _num(g.get(f"fy{y}_carry"))
@@ -130,7 +130,9 @@ def _grant_brief(g: dict) -> dict:
             "entity": g.get("entity") or "", "start_date": str(g.get("start_date") or "")[:10],
             "end_date": str(g.get("end_date") or "")[:10], "fc_nfc": g.get("fc_nfc") or "",
             "grant_type": g.get("grant_type") or "", "renews_grant_id": g.get("renews_grant_id") or "",
-            "no_renewal": g.get("no_renewal") or "", "fy": fy}
+            "no_renewal": g.get("no_renewal") or "", "fy": fy,
+            # an AF USA mirror grant (grant_renewals.is_mirror): the grant page and sheet mark it
+            "mirror": "1" if aid and __import__("grant_renewals").is_mirror(g, aid) else ""}
 
 
 def getGivingHistory(user, account_ids=None):
@@ -154,7 +156,7 @@ def getGivingHistory(user, account_ids=None):
     for g in grants:
         a = _acct(g.get("account"))
         if a and a["account_id"] in aids:
-            hist.setdefault(a["account_id"], []).append(_grant_brief(g))
+            hist.setdefault(a["account_id"], []).append(_grant_brief(g, a["account_id"]))
     for lst in hist.values():
         lst.sort(key=lambda b: (b["start_date"] or b["end_date"] or ""), reverse=True)
 

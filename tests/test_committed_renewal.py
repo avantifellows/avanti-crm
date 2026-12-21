@@ -98,3 +98,14 @@ def test_the_column_shows_only_grants_ending_in_the_viewed_year():
     assert "1 of 2 not started" in got["acct"]
     assert "Started · Sent" in got["one"] and got["none"] == ""
     assert got["loading"] == "…"
+
+
+def test_an_af_usa_mirror_grant_has_its_own_state_and_raises_no_flag():
+    """Akshay, 21 Dec 2026: rely on the code, not a Not renewing mark, and say so on screen."""
+    soon = (TODAY + dt.timedelta(days=30)).isoformat()
+    m = _g("G-M", account_id=grant_renewals.MIRROR_ACCOUNT, end_date=soon)
+    assert grant_renewals.renewal_state(m, set()) == grant_renewals.MIRROR == "mirror"
+    assert not grant_renewals.needs_renewal(m, set(), TODAY), "no Renewal not started flag"
+    assert grant_renewals.renewal_state({**m, "entity": "AF USA"}, set()) == "not_started", \
+        "AF USA's own grants on its account are not a mirror"
+    assert grant_renewals.renewal_state(_g("G-N", account_id="ACC-EXAMPLE", end_date=soon), set()) == "not_started"

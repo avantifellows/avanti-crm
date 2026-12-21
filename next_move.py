@@ -24,6 +24,7 @@ the first in RULES order:
                renew_soon       amber   a won grant ends this year or inside RENEW_WINDOW_DAYS,
                                         no renewal started
                renewal_started  green   its renewal is under way: keep it moving
+               renewed          green   its renewal is already won
   pipeline     decision_passed  red     an open ask's decision date has passed
                decision_soon    amber   one inside DECISION_SOON_DAYS
                pipeline_quiet   amber   an open ask and nothing from them in QUIET_AMBER days
@@ -32,12 +33,14 @@ the first in RULES order:
                quiet            amber   nothing in QUIET_AMBER days
   prospecting  no_reply         red     we wrote NO_REPLY_DAYS or more ago and have heard nothing
                                         since
-               reach_out        amber   a qualified lead nobody has approached
+               stage_behind     amber   still a Qualified lead, but we have heard from them
+               reach_out        amber   a qualified lead untouched for LEAD_AMBER_DAYS
+               new_lead         green   a newer qualified lead: make the first contact
   lapsed       lapsed           amber   nothing live, and a won grant ended in the last three years
 
 "Last heard" is last_heard.latest (email or WhatsApp from them, a note, a meeting held); "we
 wrote" is last_heard.latest_sent. A grant marked Not renewing raises no renewal move, and nor does an AF USA mirror grant
-(giving_stages.is_mirror): its donors renew on the AF USA side. The task
+(grant_renewals.is_mirror): its donors renew on the AF USA side. The task
 that covers the move is the account's soonest open task (giving_history `next_step`); with
 none, the sheet offers to make one from `line`.
 """
@@ -45,7 +48,6 @@ from __future__ import annotations
 
 import datetime as _dt
 
-import giving_stages
 import grant_funnel
 import grant_renewals
 import task_states
@@ -57,12 +59,13 @@ DECISION_SOON_DAYS = 14
 QUIET_AMBER = 30
 QUIET_RED = 60
 NO_REPLY_DAYS = 10
+LEAD_AMBER_DAYS = 30      # a qualified lead untouched this long turns amber
 LAPSE_YEARS = 3
 
 LEVEL = {"red": 3, "amber": 2, "green": 1}
 RULES = ("report_overdue", "renew_now", "decision_passed", "no_reply", "quiet_long",
-         "report_due", "renew_soon", "decision_soon", "pipeline_quiet", "quiet", "reach_out",
-         "lapsed", "renewal_started", "on_track")
+         "report_due", "renew_soon", "decision_soon", "pipeline_quiet", "quiet", "stage_behind", "reach_out",
+         "lapsed", "renewal_started", "renewed", "new_lead", "on_track")
 
 
 def _date(s):
@@ -144,7 +147,11 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
         if end > ye and left > grant_renewals.RENEW_WINDOW_DAYS:
             continue
         ren = renewals.get(g.get("grant_id"))
-        if ren:
+        if ren and grant_renewals.won(ren.get("status"), f):
+            add("renewed", "green", "renewals",
+                f"Renewed: {_name(ren)} is {ren.get('status')}.",
+                grant_id=g.get("grant_id"), renewal_id=ren.get("grant_id"))
+        elif ren:
             add("renewal_started", "green", "renewals",
                 f"Renewal of {_name(g)} is at {ren.get('status') or 'an early stage'}: keep it moving.",
                 grant_id=g.get("grant_id"), renewal_id=ren.get("grant_id"))
@@ -190,7 +197,16 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
             add("no_reply", "red", "prospecting",
                 f"No reply to our email of {_fmt(sd)}: follow up.", sent=sd.isoformat())
         elif all(str(g.get("status") or "").strip().lower() == "qualified lead" for g in prospect) and not sd:
-            add("reach_out", "amber", "prospecting", "Not approached yet: make the first contact.")
+            if hd:      # they wrote, we met, or a call was written up: the stage is behind
+                add("stage_behind", "amber", "prospecting",
+                    f"In touch since {_fmt(hd)} but still a Qualified lead: move the stage on.")
+            else:
+                since = min((d for g in prospect if (d := _date(g.get("created_at")))), default=None)
+                if since and (today - since).days > LEAD_AMBER_DAYS:
+                    add("reach_out", "amber", "prospecting",
+                        f"A qualified lead since {_fmt(since)}, not approached yet: make the first contact.")
+                else:
+                    add("new_lead", "green", "prospecting", "New lead: make the first contact.")
 
     # Lapsed: nothing live, a won grant that ended in the last three years.
     if not committed and not any(bucket[g.get("grant_id")] in ("pipeline", "cultivation") for g in live):
@@ -223,8 +239,8 @@ def for_accounts(aids, heard: dict, today: _dt.date | None = None) -> dict:
         ref = g.get("account") or ""
         aid = ref if ref in ids else name2id.get(ref)       # grants name their account, by id or name
         if aid in aids:
-            # giving_stages.is_mirror: AF USA's mirror grants raise no renewal or lapsed move
-            grants.setdefault(aid, []).append({**g, "_mirror": True} if giving_stages.is_mirror(g, aid) else g)
+            # grant_renewals.is_mirror: AF USA's mirror grants raise no renewal or lapsed move
+            grants.setdefault(aid, []).append({**g, "_mirror": True} if grant_renewals.is_mirror(g, aid) else g)
             gid2aid[g.get("grant_id")] = aid
     reports: dict = {}
     for r in webdb.rows("reporting_timelines"):
