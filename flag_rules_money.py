@@ -251,7 +251,7 @@ RULES = BUDGET_RULES + [
          "The line budgets changed after FR checked them."),
     Rule("FR-DIFFERS", "budget", "budget", COMMITTED, "amber", True, _fr("differs"), 70,
          "FR found the line budgets differ from the MoU."),
-    Rule("PAY-OVERDUE", D.FAMILY["PAY-OVERDUE"], "payouts", COMMITTED, D.SEVERITY["PAY-OVERDUE"], True,
+    Rule("PAY-OVERDUE", D.FAMILY["PAY-OVERDUE"], "money", COMMITTED, D.SEVERITY["PAY-OVERDUE"], True,
          _pay_overdue, 80, "A scheduled payout is past due and nothing linked to the grant covers it."),
     Rule("BUD-LINE-OVER", D.FAMILY["BUD-LINE-OVER"], "budget", COMMITTED, D.SEVERITY["BUD-LINE-OVER"], True,
          _line_over, 81, "A donor line's year-end is over its line budget, on a grant held to line items."),

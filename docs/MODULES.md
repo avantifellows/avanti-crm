@@ -1739,7 +1739,7 @@ PR 7 of `docs/PLAN-grant-page-redesign.md`.
 
 | Rule | File | Box | Waits on (docs/FLAGS.md) | Setting in `flag_decisions.py` |
 |---|---|---|---|---|
-| PAY-OVERDUE | `flag_rules_money.py` | Disbursement schedule | red or amber; whether Ended grants count (problem 2) | `PAY_OVERDUE_STATUSES`, `SEVERITY` |
+| PAY-OVERDUE | `flag_rules_money.py` | Committed and received (`money`, PR 6) | red or amber; whether Ended grants count (problem 2) | `PAY_OVERDUE_STATUSES`, `SEVERITY` |
 | BUD-LINE-OVER | `flag_rules_money.py` | Budget | decision 2: the Budget app's definition | `LINE_OVER_ADHERENT_ONLY` |
 | BUD-UNSPENT | `flag_rules_money.py` | Budget | decisions 2 and 8 | `UNSPENT_BELOW_PCT` |
 | CONTACT-30 | `flag_rules_stage.py` | Meetings | decision 6: one threshold with Giving's 90 days | `CONTACT_DAYS` |

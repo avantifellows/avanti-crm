@@ -70,11 +70,11 @@ import flag_suppressions
 import webdb
 from apierrors import UserError
 
-# The engine's `box` names → the grant page's box keys. Renewal is drawn inside Details, the AI
-# concern in the AI read, payouts in the Disbursement schedule. Anything the map does not name
-# keeps its own name (meetings, comms: the proposed rules switched off in flag_decisions.py).
+# The engine's `box` names → the grant page's box keys. Renewal is drawn inside Details, and the
+# AI concern in the AI read. Anything the map does not name keeps its own name (money, meetings,
+# comms: the proposed rules switched off in flag_decisions.py; `money` is PR 6's box).
 PAGE_BOX = {"renewal": "details", "ai_read": "ai", "budget": "budget",
-            "documents": "documents", "reporting": "reporting", "payouts": "disb"}
+            "documents": "documents", "reporting": "reporting"}
 
 
 def page_box(r: dict) -> str:
