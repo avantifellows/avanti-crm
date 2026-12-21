@@ -29,9 +29,17 @@ function _gmPill(st,title){if(!st)return '<span class="text-xs text-zinc-400" ti
   var p=_GM_PILL[st]||_GM_PILL.upcoming;
   return '<span class="inline-block px-2 py-0.5 rounded-full border text-xs whitespace-nowrap '+p[1]+'"'+(title?' title="'+aesc(title)+'"':'')+'>'+p[0]+'</span>';}
 
+// Six columns of inputs fit the grant page's column only with tighter cells than table.modern's;
+// on a phone (under 700px) the table is cards (ui_table.js) and this does not apply.
+function _gmCss(){
+  if(typeof document==='undefined'||!document.head||document.getElementById('gmCss'))return;
+  var st=document.createElement('style');st.id='gmCss';
+  st.textContent='@media (min-width:700px){#gmTbl td,#gmTbl th{padding-left:.45rem;padding-right:.45rem}}';
+  document.head.appendChild(st);}
+
 // The box body. m = getGrantPage.money (or getGrantMoney); g = the grant row (for the years editor).
 function _gMoneyHtml(m,g){
-  m=m||{};g=g||{};var gid=m.grant_id||g.grant_id||'';
+  _gmCss();m=m||{};g=g||{};var gid=m.grant_id||g.grant_id||'';
   return '<div id="gMoney" data-grant="'+aesc(gid)+'">'+_gmInner(m,g)+'</div>';}
 
 function _gmInner(m,g){
@@ -49,11 +57,13 @@ function _gmInner(m,g){
   if(s.on_way)recSub+=' · '+M(s.on_way)+' clearing';
   var penSub=s.overdue?'<span class="text-rose-700">'+M(s.overdue)+' overdue</span>':(s.pending&&s.unscheduled>=s.pending?'no date set':(s.unscheduled?M(s.unscheduled)+' with no date':''));
   var schSub=s.payouts?s.payouts+' payout'+(s.payouts===1?'':'s'):'no payouts entered';
-  function fig(lbl,val,cls,sub,tip){return '<div'+(tip?' title="'+aesc(tip)+'"':'')+'><div class="text-xs text-zinc-500">'+lbl+'</div><div class="num text-2xl font-semibold '+cls+'">'+val+'</div><div class="text-xs text-zinc-500">'+(sub||'&nbsp;')+'</div></div>';}
-  var h='<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">'+
+  function fig(lbl,val,cls,sub,tip){return '<div class="flex-1 min-w-[8rem]"'+(tip?' title="'+aesc(tip)+'"':'')+'><div class="text-xs text-zinc-500">'+lbl+'</div><div class="num text-2xl font-semibold '+cls+'">'+val+'</div><div class="text-xs text-zinc-500">'+(sub||'&nbsp;')+'</div></div>';}
+    // A wrapping row, not a grid: box.js folds every grid in a box to one column under 900px,
+  // and four short figures read better two to a row on a phone.
+  var h='<div class="flex flex-wrap gap-x-4 gap-y-3 mb-4">'+
     fig('Committed',M(s.committed),'text-zinc-900',esc(comSub),'Every year\u2019s budgeted amount. A carry forward counts only when no earlier year holds an amount: otherwise it is that year\u2019s money already.')+
     fig('Received to date',s.gifts?M(s.received,cur,s.approx):'<span class="text-zinc-400">—</span>','text-emerald-800',recSub,'Gifts linked to this grant and in the bank, 80G-receipted ones included'+(s.approx?'. Gifts in another currency are converted at a fixed rate, so the total is approximate.':'.'))+
-    fig('Pending',M(s.pending),'text-amber-800',penSub,'Committed minus received')+
+    fig('Pending',M(s.pending),'text-zinc-900',penSub,'Committed minus received')+
     fig('Scheduled',s.payouts?M(s.scheduled):'<span class="text-zinc-400">—</span>','text-zinc-900',esc(schSub),'The payouts in the schedule below')+'</div>';
   // One table: payouts and gifts.
   var inp='ed px-1.5 py-0.5 rounded-md border border-transparent hover:border-zinc-200 focus:border-teal-300 bg-transparent text-sm';
@@ -64,13 +74,19 @@ function _gmInner(m,g){
     return '<input type="'+type+'" value="'+aesc(v)+'" placeholder="'+aesc(ph)+'" data-old="'+aesc(v)+'" class="'+inp+' '+(cls||'')+'"'+
       ' onkeydown="_gmKey(event,this)" onchange="_gmSave(\''+aesc(gid)+'\',\''+aesc(r.disb_id)+'\',\''+f+'\',this)">';}
   var C={date:{label:'Date',kind:'lead',cls:'whitespace-nowrap'},pay:{label:'Payout',kind:'num'},rec:{label:'Received',kind:'num'},
-    what:{label:'Receipt / condition',cls:'w-full'},st:{label:'Status',kind:'mark'},x:{kind:'acts',cls:'whitespace-nowrap'}};
-  C.date.cell=function(r){return r.kind==='payout'?edit({disb_id:r.disb_id,due_date:r.date,currency:r.currency},'due_date','date','no date','num'):esc(fmtDate(r.date));};
+    what:{label:'Receipt / condition',cls:'w-full min-w-[10rem]'},st:{label:'Status',kind:'mark'},x:{kind:'acts',cls:'whitespace-nowrap'}};
+  C.date.cell=function(r){return r.kind==='payout'?edit({disb_id:r.disb_id,due_date:r.date,currency:r.currency},'due_date','date','no date','num w-32'):esc(fmtDate(r.date));};
   C.pay.cell=function(r){return r.kind==='payout'?edit({disb_id:r.disb_id,amount:r.amount?String(r.amount):'',currency:r.currency},'amount','text','amount','text-right w-28 num'):'<span class="text-zinc-300">—</span>';};
   C.rec.cell=function(r){
     if(r.kind==='gift')return '<span'+(r.approx?' title="'+aesc('≈ '+fmtMoney(r.value,cur))+'"':'')+'>'+esc(fmtMoney(r.amount,r.currency))+'</span>';
     if(r.covered>0)return M(r.covered,cur,r.currency!==cur);
-    return can||r.received_on?'<span class="text-xs text-zinc-400">on </span>'+edit({disb_id:r.disb_id,received_on:r.received_on},'received_on','date','—','num'):'<span class="text-zinc-300">—</span>';};
+    // Not covered by a linked gift: link one, or say when it came in. The date box stays hidden
+    // until asked for, so an unpaid row is not a wall of empty inputs.
+    var on=edit({disb_id:r.disb_id,received_on:r.received_on},'received_on','date','—','num w-32'+(r.received_on?'':' hidden'));
+    if(r.received_on)return '<span class="text-xs text-zinc-400">received on </span>'+on;
+    if(!can)return '<span class="text-zinc-300">—</span>';
+    return (r.status!=='received'&&(m.linkable||[]).length?'<a class="block text-teal-700 text-sm hover:underline cursor-pointer whitespace-nowrap" onclick="_gmGiftMenu(this,\''+aesc(gid)+'\',\''+aesc(r.disb_id)+'\')">Link a gift ▾</a>':'')+
+      '<a class="block text-xs text-zinc-500 hover:text-teal-700 cursor-pointer whitespace-nowrap" onclick="var i=this.nextElementSibling;i.classList.remove(\'hidden\');this.remove();i.focus()">set date received</a>'+on;};
   C.what.cell=function(r){
     if(r.kind==='payout')return edit({disb_id:r.disb_id,note:r.note},'note','text','condition, e.g. on signing','w-full');
     var rc=r.has_receipt?'<a href="/gift-receipt/'+encodeURIComponent(r.donation_id)+'" target="_blank" rel="noopener" class="text-teal-700 hover:underline">Receipt'+(r.receipt_no?' '+esc(r.receipt_no):'')+' ↗</a>'
@@ -81,18 +97,17 @@ function _gmInner(m,g){
     return _gmPill(r.status==='upcoming'&&!r.date?'nodate':r.status,r.source?'Source: '+r.source:'');};
   C.x.cell=function(r){
     if(r.kind!=='payout')return '';
-    return (r.status!=='received'&&(m.linkable||[]).length?'<a class="text-teal-700 text-sm hover:underline cursor-pointer mr-2" onclick="_gmGiftMenu(this,\''+aesc(gid)+'\',\''+aesc(r.disb_id)+'\')">Link a gift ▾</a>':'')+
-      '<button onclick="_gmRemove(\''+aesc(gid)+'\',\''+aesc(r.disb_id)+'\')" class="text-zinc-400 hover:text-rose-600 px-1" title="Remove this payout">×</button>';};
+    return '<button onclick="_gmRemove(\''+aesc(gid)+'\',\''+aesc(r.disb_id)+'\')" class="text-zinc-400 hover:text-rose-600 px-1" title="Remove this payout">×</button>';};
   var cols=[C.date,C.pay,C.rec,C.what,C.st].concat(can?[C.x]:[]);
   var total='<tr class="font-semibold">'+uiTd(C.date,'Total')+uiTd(C.pay,s.payouts?M(s.scheduled)+' <span class="text-xs text-zinc-500 font-normal">of '+M(s.committed)+'</span>':'<span class="text-zinc-400 font-normal">—</span>')+
     uiTd(C.rec,s.gifts?M(s.received,cur,s.approx):'<span class="text-zinc-400 font-normal">—</span>')+uiTd(C.what,'')+uiTd(C.st,'')+(can?uiTd(C.x,''):'')+'</tr>';
   var enter=' onkeydown="if(event.key===\'Enter\')_gmAdd(\''+aesc(gid)+'\')"';
   var add=can?'<tr class="align-top" id="gmAdd">'+
-    uiTd(C.date,'<input type="date" data-f="due_date" class="'+inp+' border-zinc-200 num"'+enter+'>')+
+    uiTd(C.date,'<input type="date" data-f="due_date" class="'+inp+' border-zinc-200 num w-32"'+enter+'>')+
     uiTd(C.pay,'<input type="text" data-f="amount" placeholder="amount" class="'+inp+' border-zinc-200 text-right w-28 num"'+enter+'>')+
     uiTd(C.rec,'')+
     uiTd(C.what,'<input type="text" data-f="note" placeholder="condition, e.g. on signing" class="'+inp+' border-zinc-200 w-full"'+enter+'>')+
-    uiTd({kind:'acts'},'<button onclick="_gmAdd(\''+aesc(gid)+'\')" class="px-3 py-1 rounded-lg border border-teal-600 text-teal-700 text-sm hover:bg-teal-50 whitespace-nowrap">+ Add payout</button>',' colspan="2"')+'</tr>':'';
+    uiTd({kind:'acts'},'<button onclick="_gmAdd(\''+aesc(gid)+'\')" class="px-2 py-1 rounded-lg border border-teal-600 text-teal-700 text-sm hover:bg-teal-50 whitespace-nowrap">+ Add payout</button>',' colspan="2"')+'</tr>':'';
   h+=table(cols,rows,{id:'gmTbl',foot:(rows.length?total:'')+add,
     empty:'No payouts scheduled and no gifts linked yet.'+(can?' Add each payout from the agreement below.':''),
     rowAttr:function(r){var who=r.updated_by?(_who(String(r.updated_by).split('@')[0])||r.updated_by)+(r.updated_at?' · '+String(r.updated_at).slice(0,10):''):'';
