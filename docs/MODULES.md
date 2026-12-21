@@ -341,6 +341,19 @@ A one-shot migration (since deleted) repaired the incident (idempotent, gated on
 signature and scoped to an explicit account-id list, so a re-run cannot sweep up accounts the new member
 legitimately owns later).
 
+### The global task list is built once and shared (`todos_cache.py`, Dec 2026)
+`getTodos` with no account (the Tasks page, and `getNeedsCounts` behind the Giving badge) returns
+one list that is the same for every user, so `todos_cache.items` builds it once and hands each
+caller fresh copies. Concurrent callers wait for the build in progress instead of starting their
+own: on prod the Tasks page's `getTodos` took 2-3.5 s because a Giving load's `getNeedsCounts` built
+the same list in another thread at the same moment (four RPCs together after a write: 3.1-3.6 s
+each on staging). The stored list is keyed on SQLite's change counter (`webdb._db_stamp`), every
+parquet in `datastore.TABLES_DIR`, `open_questions.PATH`, `channel_links.PATH` and today's date,
+and expires after `TTL_S` (60 s) regardless; `tests/test_todos_cache.py` fails if `getTodos`
+starts reading a file the key does not cover. An account's list (`getTodos(user, accId)`) is not
+cached. The tagging rows (unlinked `-fr` channels, unmatched senders, suggested accounts) moved
+to `task_tagging.py` unchanged.
+
 ### The ⚠ needs badge counts `getTodos`, not the retired `todos` table
 `getNeedsCounts` feeds the ⚠ badge on Giving + Accounts and the Needs filter on both. It now
 counts the items `getTodos` returns — the same unified list those pages render — so the badge

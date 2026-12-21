@@ -120,6 +120,16 @@ def _owner_is_the_suite_user():
         yield
 
 
+@pytest.fixture(autouse=True)
+def _no_stored_task_list():
+    """todos_cache keys the shared task list on the database and files a test changes, not on
+    code a test monkeypatches (a frozen date, a stubbed reader): start each test without one."""
+    m = sys.modules.get("todos_cache")
+    if m:
+        m.clear()
+    yield
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _module_db(request):
     path = os.path.join(_SANDBOX, f"{request.module.__name__}.sqlite")

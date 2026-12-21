@@ -1078,10 +1078,21 @@ function _lvSkeleton(cfg){
   var ths=C.map(function(c){return '<th'+(c.align==='right'?' class="text-right"':'')+'>'+(c.header!=null?c.header:esc(c.label||''))+'</th>';}).join('');
   var row='<tr>'+C.map(function(c){return '<td class="'+(c.align==='right'?'text-right ':'')+'py-3"><span class="inline-block h-3 rounded bg-zinc-200/70 animate-pulse align-middle" style="width:'+(48+((String(c.label||'').length*3)%40))+'px;max-width:85%"></span></td>';}).join('')+'</tr>';
   var body='';for(var i=0;i<8;i++)body+=row;
-  var h='<div class="mb-4"><h2 class="text-xl font-semibold">'+esc(cfg.title||'')+'</h2>'+(cfg.subtitle?'<div class="text-sm text-zinc-500">'+esc(cfg.subtitle)+'</div>':'')+'</div>'+
+  var h=_lvHead(cfg,'','')+
     '<div class="card ring-soft overflow-hidden"><div class="overflow-x-auto scroll-thin lv-scroll"><table class="modern"><thead><tr>'+ths+'</tr></thead><tbody>'+body+'</tbody></table></div></div>';
   setView(h);
 }
+// A list page's title row (docs/DESIGN.md, Area 3): title (count) + subtitle on the left, the
+// page's buttons on the right. The button group never shrinks and no label wraps: on Tasks a long
+// subtitle squeezed "+ Task" onto two lines. Under ~640px the buttons drop below the title.
+// cfg.subtitleTip is the long explanation (a hover tooltip on the subtitle) and cfg.learn a Learn
+// page slug for a "How it works" link, so the subtitle itself can stay one line.
+function _lvHead(cfg,K,right){
+  var sub=cfg.subtitle?'<div class="text-sm text-zinc-500"'+(cfg.subtitleTip?' title="'+aesc(cfg.subtitleTip)+'"':'')+'>'+esc(cfg.subtitle)+
+    (cfg.learn?' <a onclick="go(\'learn\',\''+aesc(cfg.learn)+'\')" class="text-teal-700 hover:underline cursor-pointer whitespace-nowrap">How it works</a>':'')+'</div>':'';
+  return '<div class="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2"><div class="min-w-0 flex-1 basis-72"><h2 class="text-xl font-semibold">'+esc(cfg.title||'')+
+    (K?' <span id="'+K+'_total" class="text-zinc-400 font-normal"></span>':'')+'</h2>'+sub+'</div>'+
+    (right?'<div class="flex flex-wrap items-center gap-2 shrink-0">'+right+'</div>':'')+'</div>';}
 
 // ===== Routing =====
 var ME={};
@@ -2330,15 +2341,16 @@ function _renderListView(cfg){
     // optional leading checkbox column for bulk-select views
     var cols = (cfg.selection && _canEdit()) ? [{thClass:'w-8', nosort:true, header:_selAllCb(K),
                                   cell:function(r){return '<td onclick="event.stopPropagation()">'+((cfg.selection.show&&!cfg.selection.show(r))?'':_selCb(K,cfg.selection.id(r)))+'</td>';}}].concat(C) : C;
-    var addBtn = (cfg.addButton && _canEdit()) ? '<button onclick="'+(cfg.addButton.onclick?aesc(cfg.addButton.onclick):"openForm('"+cfg.addButton.table+"',null,function(){route();})")+'" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">'+esc(cfg.addButton.label)+'</button>' : '';
+    var addBtn = (cfg.addButton && _canEdit()) ? '<button onclick="'+(cfg.addButton.onclick?aesc(cfg.addButton.onclick):"openForm('"+cfg.addButton.table+"',null,function(){route();})")+'" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm whitespace-nowrap hover:bg-zinc-50">'+esc(cfg.addButton.label)+'</button>' : '';
     var T = cfg.tabs||null;
     window._lvTab = window._lvTab||{};
     if(T&&!window._lvTab[K]) window._lvTab[K]=T[0].key;
-    var h='<div class="mb-4 flex items-center justify-between"><div><h2 class="text-xl font-semibold">'+esc(cfg.title)+' <span id="'+K+'_total" class="text-zinc-400 font-normal"></span></h2>'+
-      (cfg.subtitle?'<div class="text-sm text-zinc-500">'+esc(cfg.subtitle)+'</div>':'')+'</div><div class="flex items-center gap-2">'+(cfg.headerExtra||'')+addBtn+'</div></div>';
+    var h=_lvHead(cfg,K,(cfg.headerExtra||'')+addBtn);
     var tabsHtml='';
-    if(T){ tabsHtml='<div class="inline-flex gap-1 bg-zinc-100 rounded-lg p-0.5 mr-1">'+T.map(function(t){var sel=window._lvTab[K]===t.key;
-      return '<button id="'+K+'_tab_'+t.key+'" onclick="window._lvSetTab_'+K+'(\''+t.key+'\')" class="px-4 py-2 rounded-lg text-sm font-medium '+(sel?'bg-teal-700 text-white':'text-zinc-700 hover:bg-zinc-100')+'"><span>'+esc(t.label)+'</span> <span class="lvtc '+(sel?'text-teal-100':'text-zinc-400')+'"></span></button>';}).join('')+'</div>'; }
+    // flex-wrap + max-w-full: on a phone a long strip (Tasks has seven tabs) wraps inside its
+    // grey pill instead of running off the right edge. t.title is an optional hover hint.
+    if(T){ tabsHtml='<div class="inline-flex flex-wrap max-w-full gap-1 bg-zinc-100 rounded-lg p-0.5 mr-1">'+T.map(function(t){var sel=window._lvTab[K]===t.key;
+      return '<button id="'+K+'_tab_'+t.key+'"'+(t.title?' title="'+aesc(t.title)+'"':'')+' onclick="window._lvSetTab_'+K+'(\''+t.key+'\')" class="px-4 py-2 rounded-lg text-sm font-medium '+(sel?'bg-teal-700 text-white':'text-zinc-700 hover:bg-zinc-100')+'"><span>'+esc(t.label)+'</span> <span class="lvtc '+(sel?'text-teal-100':'text-zinc-400')+'"></span></button>';}).join('')+'</div>'; }
     // Typing is debounced; the dropdown filters stay immediate. A filter change is one event, but a
     // search is one event per character, and each one re-filters, re-sorts and re-renders up to
     // rowCap rows — on Donor Files that is 800 rows of 13 cells including four <select>s each.
@@ -7120,10 +7132,16 @@ function renderNeedsPage(arg){
   var grid=_ndGridOn();
   _renderListView({
     key:'nd', rpc:'getTodos', grid:grid, extract:function(d){var it=_ndPrep((d&&d.items)||[],arg);setTimeout(_gtPaint,0);return it;},
-    headerExtra:_ndModeSeg()+'<span id="gtSync"></span>',
+    // empty:hidden: the Google Tasks slot is blank for members not on the opt-in list, and an
+    // empty flex item would still take a gap beside the List/Grid switch.
+    headerExtra:_ndModeSeg()+'<span id="gtSync" class="inline-flex empty:hidden"></span>',
     extraHtml:grid?_ndNewTaskBox:null,
     title:'Tasks', addButton:{label:'+ Task',table:'Tasks',onclick:"openForm('Tasks',null,function(){_routeKeep();})"},   // was only in the rail (FR call, 21 Dec 2026)
-    subtitle:'Overdue: your tasks and reports past their date (Grid lets you fix them like a sheet). My focus: reports due in the next 14 days, your own tasks and meetings, and asks that are due. What the AI picked up from email and Discord is under Suggestions. “Later dates too” (in Filters) shows what is further out.',
+    // One line; the full explanation is the hover tooltip and the Learn page (Akshay, 21 Dec 2026:
+    // the three-line paragraph pushed "+ Task" onto two lines).
+    subtitle:'Overdue first, then your focus. AI picks from email and Discord are under Suggestions.',
+    subtitleTip:'Overdue: your tasks and reports past their date (Grid lets you fix them like a sheet). My focus: reports due in the next 14 days, your own tasks and meetings, and asks that are due. Suggestions: what the AI picked up from email and Discord. “Later dates too” (in Filters) shows what is further out.',
+    learn:'view-tasks',
     splitToolbar:true,   // 7 category tabs + the My/Everyone switch don't fit one strip
     selection:{id:function(r){return String(r._uid);}, actions:_taskBulkActions()},
     searchPlaceholder:'Search owner / account / task / source…',
@@ -7138,7 +7156,7 @@ function renderNeedsPage(arg){
     hideEmptyTabs:true,
     tabs:[{key:'overdue',label:'Overdue',alert:true,filter:function(r){return !!r.overdue;}},
           {key:'focus',label:'My focus',filter:function(r){return _ndLane(r)==='focus';}},
-          {key:'suggest',label:'Suggestions (email/Discord)',filter:function(r){return _ndLane(r)==='suggestion';}},
+          {key:'suggest',label:'Suggestions',title:'What the AI picked up from email and Discord, donor concerns and tagging',filter:function(r){return _ndLane(r)==='suggestion';}},
           {key:'all',label:'All',filter:function(){return true;}}].concat(
       _ND_CATS.map(function(c){return {key:c,label:c,filter:function(r){return _taskCat(r)===c;}};})),
     filters:[

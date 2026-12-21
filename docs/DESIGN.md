@@ -24,7 +24,12 @@ function that builds an HTML string and calls `setView(html)`.
 - **Area 2 — Active tags (right).** Each applied filter is a removable chip on
   the right of the same row; **Clear all** appears at 2+ chips. Empty when
   nothing is filtered.
-- **Area 3 — Additions (header).** *＋ Add* / *＋ Import* in the title row.
+- **Area 3 — Additions (header).** *＋ Add* / *＋ Import* in the title row. In the list engine
+  this is `_lvHead`: the button group never shrinks and no label wraps, and under ~640px it
+  drops below the title. Keep the subtitle to one line: put the long explanation in
+  `subtitleTip` (a hover tooltip) and point `learn` at the page's Learn slug (a *How it works*
+  link). Header buttons are 38px (`px-3 py-2 border text-sm`); a segmented switch beside them
+  uses `p-[3px]` around `py-1.5` pills to match.
 
 **View-switching tabs are not filters.** Segmented controls that change *what
 you're looking at* (AF India/USA, Institutional/Individual, Transactions/Bank

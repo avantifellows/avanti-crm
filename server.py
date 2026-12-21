@@ -38,6 +38,7 @@ import grant_guards as _gg, grant_mou_utilised as _gmu, grant_fcra  # grant-code
 import apierrors as _apierrors, account_names, save_fields  # save_fields: what saveRecord writes, loud on the rest
 import reporting_inputs, org_config   # org_config: private per-org values (org_config.py)
 import task_states   # which task / reporting statuses are closed; Cancelled (5 Dec 2026)
+import task_tagging, todos_cache   # Tasks: tagging rows; the shared global list (getTodos)
 import calendar_ingest, contact_rescreen, form_cascade, email_rekey, contact_dupes, task_owner  # calendar → meetings + attendees; gate rescreen; Tasks-form cascade; a linked contact's mail follows
 import account_domains                  # save an account's domain learnt from its contacts
 import compliance as _compliance       # Compliance → Agreements: docs + reporting, grant by grant
@@ -3920,7 +3921,14 @@ def getTodos(user, accId=""):
     """Single unified task list. The L4 reconcile store (account_tasks) supersedes
     the old derived `todos` + open-question followups; manual web `tasks` are kept
     as a human-authored lane. Each item carries `store` so the UI routes a status
-    change to the right backend (account_tasks → GCS write-back; tasks → SQLite)."""
+    change to the right backend (account_tasks → GCS write-back; tasks → SQLite).
+    The global list is the same for everyone, so it is built once and shared (todos_cache)."""
+    if accId:
+        return {"items": _build_todos(accId)}
+    return {"items": todos_cache.items(_build_todos)}
+
+
+def _build_todos(accId=""):
     accts = _rows("accounts")
     name2poc = {a["account_name"]: a.get("fr_poc", "") for a in accts}
     id2name = {a["account_id"]: a.get("account_name", "") for a in accts}
@@ -3981,14 +3989,14 @@ def getTodos(user, accId=""):
     else:
         # Tagging tasks (unlinked -fr channels + attribution questions) only show
         # in the global list — they have no account yet (that's what they resolve).
-        items += _tagging_items()
+        items += task_tagging.items()
         items += _target_gift_items(None)             # renewals due within the lead window
         items += _grant_deadline_items(None)          # submission deadlines within the lead window
         items += _meeting_items(None)                 # meeting prep (≤7d) + overdue reviews
     # Closest deadline first across every view that renders todos; undated last.
     items.sort(key=lambda t: (not (t.get("deadline") or ""), str(t.get("deadline") or "")))
     _attach_events(task_focus.stamp_lanes(items))   # lane: focus | suggestion (Tasks page tabs)
-    return {"items": items}
+    return items
 
 
 def _is_fr_channel(name: str) -> bool:
@@ -4011,157 +4019,6 @@ def getChannels(user):
                     "ignored": channel_links.is_ignored(nm)})
     out.sort(key=lambda x: x["channel_name"])
     return {"channels": out}
-
-
-_GENERIC_EMAIL_DOMAINS = {
-    "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "yahoo.in", "ymail.com",
-    "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "icloud.com", "me.com",
-    "mac.com", "rediffmail.com", "protonmail.com", "proton.me", "pm.me", "aol.com", "msn.com"}
-_ACCT_STOPWORDS = {"limited", "ltd", "llp", "inc", "pvt", "private", "foundation", "trust",
-                   "fund", "the", "india", "company", "co", "group", "global", "capital"}
-_TLD_LABELS = {"com", "org", "net", "in", "co", "io", "edu", "gov", "us", "uk", "info", "bank", "ngo"}
-
-
-def _norm_acct(s):
-    s = (s or "").lower()
-    s = " ".join(w for w in re.split(r"[^a-z0-9]+", s) if w and w not in _ACCT_STOPWORDS)
-    return re.sub(r"[^a-z0-9]", "", s)
-
-
-def _email_domain(e):
-    e = str(e or "").lower().strip()
-    return e.split("@", 1)[1] if "@" in e else ""
-
-
-def _domain_root(d):
-    labels = [x for x in (d or "").split(".") if x]
-    while len(labels) > 1 and labels[-1] in _TLD_LABELS:
-        labels.pop()
-    return _norm_acct(labels[-1]) if labels else ""
-
-
-def _domain_account_index():
-    """Reusable domain → account suggestion index, built fresh from canonical data:
-      - `strong`: domain → account_id where it's safe to suggest — the account's own
-        `domain` field, or ≥2 tagged contacts on that domain agreeing on one account.
-        (A single tagged contact is excluded, so one mis-filed contact can't seed a
-        wrong suggestion, e.g. a stray kotak.bank.in contact on the HDFC account.)
-      - `names`: [(id, name, norm)] for domain-root ↔ account-name matching.
-    Generic free-mail domains are never indexed."""
-    accts = [a for a in _rows("accounts") if not str(a.get("archived") or "").strip()]
-    id2name = {a.get("account_id"): a.get("account_name", "") for a in accts}
-    strong, votes = {}, {}
-    for a in accts:
-        d = (a.get("domain") or "").lower().strip().lstrip("@")
-        if d and d not in _GENERIC_EMAIL_DOMAINS:
-            strong[d] = a.get("account_id")          # the account's declared domain wins
-    name2id = {a.get("account_name"): a.get("account_id") for a in accts}
-    for c in _rows("contacts"):
-        d = _email_domain(c.get("primary_email"))
-        if not d or d in _GENERIC_EMAIL_DOMAINS:
-            continue
-        for nm in _acct_names(c):
-            aid = name2id.get(nm)
-            if aid:
-                votes.setdefault(d, {}).setdefault(aid, 0)
-                votes[d][aid] += 1
-    for d, tally in votes.items():
-        if d in strong:
-            continue
-        top = sorted(tally.items(), key=lambda kv: -kv[1])
-        if top[0][1] >= 2 and (len(top) == 1 or top[0][1] > top[1][1]):
-            strong[d] = top[0][0]
-    names = [(a.get("account_id"), a.get("account_name", ""), _norm_acct(a.get("account_name")))
-             for a in accts if len(_norm_acct(a.get("account_name"))) >= 4]
-    return {"strong": strong, "names": names, "id2name": id2name}
-
-
-def _suggest_account_for_email(sender, idx):
-    """(account_id, account_name) suggested for an unmatched sender, or ('','')."""
-    d = _email_domain(sender)
-    if not d or d in _GENERIC_EMAIL_DOMAINS:
-        return "", ""
-    aid = idx["strong"].get(d)
-    if aid:
-        return aid, idx["id2name"].get(aid, "")
-    r = _domain_root(d)
-    if len(r) < 5:
-        return "", ""
-    hits = [(i, nm) for (i, nm, n) in idx["names"] if n == r or n.startswith(r) or r.startswith(n)]
-    return hits[0] if len(hits) == 1 else ("", "")
-
-
-def _tagging_items():
-    """Attribution work surfaced as web tasks: (a) -fr Discord channels not yet
-    linked to a donor, (b) open unmatched-email / ambiguous-donor questions."""
-    import channel_links
-    import channel_match
-    import open_questions
-    # Account token index for fuzzy channel→donor suggestions.
-    acct_toks = []
-    for a in _rows("accounts"):
-        toks = channel_match.tokens(a.get("account_name", "")) | channel_match.tokens(a.get("legal_name", ""))
-        if toks:
-            acct_toks.append((a.get("account_id", ""), a.get("account_name", ""), toks))
-
-    def _suggest(channel_name):
-        ct = channel_match.channel_tokens(channel_name)
-        if not ct:
-            return ("", "")
-        best, bestn = ("", ""), 0
-        for aid, nm2, toks in acct_toks:
-            n = len(ct & toks)
-            if n > bestn:
-                bestn, best = n, (aid, nm2)
-        return best if bestn >= 1 else ("", "")
-
-    items, seen = [], set()
-    for r in _rows("channel_summaries"):
-        nm = r.get("channel_name") or ""
-        if not _is_fr_channel(nm) or nm in seen:
-            continue
-        seen.add(nm)
-        if channel_links.account_for(nm) or channel_links.is_ignored(nm):
-            continue
-        sid, sname = _suggest(nm)
-        items.append({"store": "tagging", "kind": "channel", "key": nm,
-                      "text": "Link Discord #" + nm + " to an account"
-                              + (f" — suggested: {sname}" if sname else ""),
-                      "suggested_id": sid, "suggested_name": sname,
-                      "account_id": "", "account_name": "", "owner": "",
-                      "deadline": "", "evidence": "", "source": "discord-channel",
-                      "status": "open"})
-    try:
-        dai = _domain_account_index()
-        oq = open_questions.open_items()
-        for _, q in oq.iterrows():
-            if q.get("kind") not in ("unmatched_email", "ambiguous_donor"):
-                continue
-            try:
-                ctx = json.loads(q["context"]) if q.get("context") else {}
-            except Exception:
-                ctx = {}
-            sender = ctx.get("sender") or ctx.get("query") or q.get("question_id")
-            text = q.get("question_text", "")
-            # Suggest a donor by the sender's email domain (account domain / name /
-            # ≥2 agreeing contacts). The resolver pre-selects suggested_id, so an
-            # obvious one is a single click; bulk "Link to suggested" uses it too.
-            sug_id, sug_name = ("", "")
-            if q.get("kind") == "unmatched_email":
-                sug_id, sug_name = _suggest_account_for_email(sender, dai)
-            items.append({"store": "tagging", "kind": q.get("kind"),
-                          "key": sender,
-                          "question_id": q.get("question_id"),
-                          "text": text,
-                          "candidates": q.get("candidates", ""),
-                          "suggested_id": sug_id, "suggested_name": sug_name,
-                          "account_id": "", "account_name": "",
-                          "owner": q.get("suggested_owner", ""),
-                          "deadline": "", "evidence": "", "source": "tagging",
-                          "status": "open"})
-    except Exception as e:  # noqa: BLE001
-        print(f"[tagging] open_questions read failed: {e}")
-    return items
 
 
 def resolveTagging(user, kind, key, action, donor="", questionId=""):

@@ -33,7 +33,7 @@ Otherwise it opens on **My focus**: your work, in three sections.
 
 What the AI picks up from email, Discord, the notes you write on account and contact pages, and
 WhatsApp chats with donors (its suggested to-dos), donor concerns, follow-ups and tagging are on
-the **Suggestions (email/Discord)** tab. A next step you write in a note after a call ("we will
+the **Suggestions** tab. A next step you write in a note after a call ("we will
 send the report", "we'll arrange a visit") becomes a suggested task the next morning, unless a
 task for it already exists on that account. These work exactly as before; they just
 don't crowd the morning list. **All** shows everything, grouped by account, and the category tabs

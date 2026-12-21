@@ -23,7 +23,8 @@
     var b=function(sel,label,val){return '<button onclick="_ndSetMode('+val+')" aria-pressed="'+(sel?'true':'false')+
       '" title="'+(val?'Type into cells like a spreadsheet: your tasks and reporting rows':'The full task list')+
       '" class="px-3 py-1.5 rounded-lg text-sm font-medium '+(sel?'bg-teal-700 text-white':'text-zinc-700 hover:bg-zinc-100')+'">'+label+'</button>';};
-    return '<div class="inline-flex gap-1 bg-zinc-100 rounded-lg p-0.5">'+b(!on,'List',false)+b(on,'Grid',true)+'</div>';
+    // p-[3px] around py-1.5 pills = 38px, the height of the bordered header buttons beside it.
+    return '<div class="inline-flex gap-1 bg-zinc-100 rounded-lg p-[3px]">'+b(!on,'List',false)+b(on,'Grid',true)+'</div>';
   };
 
   // "12d late", on any row whose date has passed (an AI suggestion included — only `overdue`
