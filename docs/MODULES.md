@@ -1578,6 +1578,40 @@ check) and `flag_rules_stage.py` (renewal, the AI concern).
 - Nothing user-visible changed with the engine (PR 2 of `docs/PLAN-grant-page-redesign.md`).
   Switch-offs with notes, the new grant page and flag-linked tasks build on it.
 
+### Switching a flag off: Don't flag, Not needed, defaults (`flag_suppressions.py`, December 2026)
+A flag can be wrong for a grant: an AF USA transfer has no MoU because it is signed in the US, a
+donor asks for no reports. Since 19 Dec 2026 (`docs/FLAGS.md`, "Two rules for every flag") every
+switch-off carries a note, and the note stays visible with who set it and when.
+
+- **Two tables, all TEXT, created on the first write** (a read never creates them; `ensure_tables()`
+  is upgrade-only and adds any missing column). `flag_suppressions`: one row per Don't flag or Not
+  needed on one grant (grant, account, flag code, `item` or blank for the whole flag, kind
+  `dont_flag` / `not_needed`, note, optional `until`, set by / at). `flag_defaults`: an admin's
+  switch-off for every grant of a kind (entity and/or donor type = `grants.grant_type`, flag code,
+  item, kind, note). Rows are never deleted: lifting fills `lifted_by` / `lifted_at` / `lift_note`,
+  and a second switch-off on the same grant, flag and item lifts the first as "Replaced".
+- **RPCs.** `dontFlag(grant_id, code, item, note)`, `setNotNeeded(grant_id, code, item, note)` and
+  `liftSuppression(id, note)` are editor writes; `setFlagDefault(kind, code, note)` is admin-only,
+  with `kind` written "AF USA", "AF India|CSR" or "|Foundation". Lifting an `FD-` id (a default) is
+  admin-only too. A blank note is refused with a 400 and its message; a permission refusal is a 403.
+  Only rules registered as switchable (`Rule.suppressible`) can be switched off: an overdue report is
+  cancelled with a reason instead. Every write goes to the change log.
+- **How it reaches every page.** `snapshot()` (read through webdb's whole-table cache) rides in the
+  flag context as `suppress`: `compliance.health_context()` and `grant_budget_flags.flags()` add it,
+  and `flag_engine.run()` passes each grant's results to `apply()`. A switched-off result stays in the
+  list with `switched_off` = {source (`grant` | `default`), kind, note, by, at, item, id, and `until`
+  or `default_for`}; `flag_engine.is_open()` is false for it, so `fired_only()`, `counts()` and both
+  adapters drop it. Giving, the account page and the connector therefore lose it at the same time,
+  and the health rating and the Issues counts move together (FLAGS.md, problem 7). A grant's own
+  switch-off wins over a default for its kind. With no rows nothing changes (the parity test).
+- **Not yet.** Nothing on screen draws these until the new grant page (PR 4 of
+  `docs/PLAN-grant-page-redesign.md`), which brings the Learn page. The Agreements page builds its own
+  missing-documents list and does not read flags, so a Not needed MoU still shows there until the
+  documents box (PR 7). Dismissing an AI concern still goes through `summaries.setSummaryOverride`
+  (account-wide, with an until date and no note); it moves here with the account page (PR 8).
+  `grants.no_renewal` ("Not renewing") is unchanged. Nothing is seeded: defaults for real funders are
+  set by admins.
+
 ### Grant health on Giving (`compliance.health_context` / `flags` / `health` / `decorate`, September 2026)
 The Giving page's three adjacent flag cells — Docs, Budget, and the ⚠ open-needs count — are one
 **Flags** list plus a **Health** rating per row. It lives here rather than in a new module because

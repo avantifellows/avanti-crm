@@ -123,6 +123,9 @@ NEVER = frozenset({
     "getContactPhone", "setContactPhone", "backfillPhonesFromMyContacts", "bookPhonesPlan",
     "getDonationPan", "listDonationPans", "searchPrivateContacts",
     "setGrantBudgetCheck",          # FR's own attestation that a grant's line budgets match its MoU
+    # A person's word that a flag does not apply, with their note (flag_suppressions.py): a chat must
+    # not quietly switch the CRM's warnings off. Widen to a group only if the owner asks.
+    "dontFlag", "setNotNeeded", "liftSuppression", "setFlagDefault",
 })
 GROUP_OF = {m: g for g, (_, _, _, ms) in GROUPS.items() for m in ms}
 

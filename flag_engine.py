@@ -20,6 +20,10 @@ THE PARTS.
               unknown.
   evaluate()  every rule over a list of grants, with the context built once (Giving checks
               every grant at once, so nothing in a rule may read the database).
+  suppress    (PR 3) a context may carry flag_suppressions.snapshot() as `suppress`; run() then
+              marks each result a Don't flag / Not needed covers with `switched_off`. The result
+              stays in the list, but is_open() is False for it, so fired_only() and counts()
+              skip it and the health rating and Issues counts drop it together.
   counts()    the Issues rule (three counts), ported from apps_script/modules/issues.js
               `_issueBuckets`. The browser still runs the JS until the grant page moves to
               the server (PR 4 of docs/PLAN-grant-page-redesign.md); a test holds the two equal.
@@ -170,6 +174,9 @@ def run(g: dict, ctx: dict, rules=None, *, gate: bool = True, given: dict | None
         got = given[r.code] if given and r.code in given else r.check(g, ctx)
         for o in (got if isinstance(got, list) else [got]):
             out.append(_result(r, o))
+    if ctx.get("suppress"):
+        import flag_suppressions
+        out = flag_suppressions.apply(out, g, ctx["suppress"])
     return out
 
 
@@ -196,9 +203,15 @@ def evaluate(grants, ctx: dict | None = None) -> dict[str, list[dict]]:
     return {(g.get("grant_id") or ""): run(g, ctx) for g in grants}
 
 
+def is_open(r: dict) -> bool:
+    """Fired and not switched off (flag_suppressions): what counts, rates and shows as a flag."""
+    return r.get("state", FIRED) == FIRED and not r.get("switched_off")
+
+
 def fired_only(results) -> list[dict]:
-    """The results that fired, in today's order: list order, then most severe first."""
-    hits = sorted((r for r in results if r["state"] == FIRED), key=lambda r: (r["order"], r["seq"]))
+    """The open results (fired, not switched off), in today's order: list order, then most
+    severe first."""
+    hits = sorted((r for r in results if is_open(r)), key=lambda r: (r["order"], r["seq"]))
     hits.sort(key=lambda r: -r["rank"])
     return hits
 
@@ -234,7 +247,7 @@ def buckets(rows) -> dict[str, list]:
     seen: set[str] = set()
     for g in rows or ():
         for f in g.get("flags") or ():
-            if f.get("state", FIRED) != FIRED or (f.get("rank") or 0) < 2:
+            if not is_open(f) or (f.get("rank") or 0) < 2:
                 continue
             acct_wide = f.get("family") == "concern" or (
                 f.get("family") == "reporting" and "account-level" in (f.get("detail") or ""))

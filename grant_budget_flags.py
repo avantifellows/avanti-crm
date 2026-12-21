@@ -88,14 +88,17 @@ def flags(grant, phase, funds, budget_codes, committed) -> list[dict]:
 
     An adapter (Dec 2026): the rules are BUD-NONE / BUD-OVER / BUD-UNDER in flag_rules_money,
     run through flag_engine. This returns only what fired, in the shape it always had. No stage
-    gate here: the caller's `phase` decides scope, as it always did.
+    gate here: the caller's `phase` decides scope, as it always did. A flag switched off on the
+    grant, or by a default for its kind (flag_suppressions), is left out.
     """
     import flag_engine
     import flag_rules_money
+    import flag_suppressions
     ctx = {"budget_codes": budget_codes, "committed": committed,
-           "funds_of": lambda g: funds, "phase_of": lambda s: phase}
+           "funds_of": lambda g: funds, "phase_of": lambda s: phase,
+           "suppress": flag_suppressions.snapshot()}
     return [r["data"] for r in flag_engine.run(grant, ctx, flag_rules_money.BUDGET_RULES, gate=False)
-            if r["state"] == flag_engine.FIRED]
+            if flag_engine.is_open(r)]
 
 
 def context(fy):

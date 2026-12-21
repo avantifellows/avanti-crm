@@ -187,7 +187,9 @@ def health_context() -> dict:
             # FR's check of the Committed line budgets against the MoU (budget_utilisation)
             "line_checks": __import__("budget_utilisation").check_context(),
             # the status → bucket map, read once: every flag rule is gated on the bucket
-            "funnel": grant_funnel.funnel()}
+            "funnel": grant_funnel.funnel(),
+            # Don't flag / Not needed switch-offs and admin defaults ({} when there are none)
+            "suppress": __import__("flag_suppressions").snapshot()}
 
 
 def flags(g: dict, budget_flags: list, ctx: dict) -> list[dict]:
