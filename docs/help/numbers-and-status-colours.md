@@ -55,7 +55,7 @@ as it was.
 
 ## Tables on a phone
 
-On a screen narrower than 700 px, the grant page's tables (**Disbursement schedule**, **Line
+On a screen narrower than 700 px, the grant page's tables (**Committed and received**, **Line
 items**, **Documents**) turn each row into a card. The row's title comes first (a payout's due date,
 a line item's or document's name), then its status, then one *label · value* line for each column,
 with the row's buttons at the bottom. Nothing scrolls sideways. On a wider screen they are ordinary

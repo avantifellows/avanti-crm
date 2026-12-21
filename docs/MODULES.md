@@ -1532,8 +1532,38 @@ Status is derived on read, never stored: the live gifts with `donations.grant_id
 (converted with `fx` when in another currency) each go first to an unpaid payout of the same
 amount (±0.5%), the one due nearest the gift's date; money no payout matches is laid over the
 remaining rows in schedule order (undated rows last). Rows due before `TRACKED_FROM` (2026-04-01, AF India's FY27; no backwards reconciliation) take no gift and have no status unless `received_on` is set; covered → received, partly → part, else due (date passed) or upcoming. `received_on` marks a
-row received by hand. The grant page mounts the card with `_gSec('disb', …, _gDisbSlot(id, cur))`
-under Budget by year; it loads its own rows, so `getGrantFull` is unchanged.
+row received by hand. Since grant redesign PR 6 (21 Dec 2026) the rows are drawn by the grant
+page's money box (`grant_money.js`, below), which edits them through these same RPCs; the old
+`grant_disbursements.js` card is gone.
+
+### Committed and received (`grant_money.py`, `receipt_link.py`, `unlinked_gifts.py`, `apps_script/modules/grant_money.js`, `apps_script/modules/unlinked_gifts.js`, December 2026)
+Grant redesign PR 6: the grant's money in one box, page box key `money`, first in the Money group
+(it replaces the Budget by year and Disbursement schedule boxes). Display code writes no money.
+- **`grant_money.view(grant, today)`** (also `getGrantPage.money`; read RPC `getGrantMoney`):
+  `summary` = `committed` (every year's `fyNN_amount`, plus a year's `fyNN_carry` only when no
+  earlier year has an amount: a carry is otherwise last year's money counted twice), `received`
+  (live gifts with `donations.grant_id` = the grant that `account_gifts.counts`, converted with `fx`,
+  `approx` when any was), `on_way` (pending gifts), `pending` = committed − received, `overdue`
+  (the uncovered part of due or part payouts dated on or before today), `scheduled`/`payouts` and
+  `current_year_funds` (`server._funds_available`, the figure Giving shows). `rows` interleaves the
+  payouts (`grant_disbursements.schedule`, so status and coverage are that module's) with the
+  linked gifts, by date, undated last. `linkable`: the account's same-entity gifts tied to no
+  grant, for **Link a gift ▾** (which calls `donation_grants.setDonationGrant`). Tests
+  (`tests/test_grant_money.py`) pin `current_year_funds` to the getPipeline row, received and
+  scheduled to `grant_disbursements.schedule`, and a linked gift leaving the account's `past_giving`.
+- **`receipt_link`**: `RECEIPT_SOURCES` (per entity, the one named list of which archive folders
+  count; roots come from `drive_config.RECEIPTS`). `receiptCandidates(donation_id)` lists the
+  archive's files in the gift's year folder and the next (plus their `Unmatched` subfolder for
+  AF India) that neither `receipt_link` nor `ack_receipt_link` of any gift holds, ranked by amount,
+  account and date matches (an AF India 80G row's `receipt_no` counts). `attachReceipt` takes only
+  a listed candidate; `uploadReceipt` (PDF/JPEG/PNG by magic bytes, ≤15 MB, refused on staging)
+  files into the year folder through `server._drive_rw_svc()` / `_rw_folder` and links it. Both
+  set `donations.receipt_link` and refuse to replace an existing receipt unless `replace=True`.
+  Editor-only, in the `receipts` permission group. They never create or change a gift.
+- **`unlinked_gifts.listUnlinkedGifts`** (read): gifts that count, tied to no grant, on an account
+  with a committed grant (`grant_funnel.bucket`) of the same entity whose term contains the gift's
+  date; each row lists those grants. Page `#unlinked-gifts` (no nav entry; linked from the money
+  box) with a **Link** button per grant.
 
 ### Renewals (`grant_renewals.py`, `apps_script/modules/grant_renewals.js`, December 2026)
 Two grant columns: `renews_grant_id` (the grant this one continues, same account) and `no_renewal`

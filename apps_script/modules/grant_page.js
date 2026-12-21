@@ -7,7 +7,7 @@
 // box open, each from box() (modules/box.js), with the "On this page" rail beside them
 // (modules/page_rail.js):
 //   Needs attention · Tasks · Details ·
-//   Money: Budget and utilisation, Budget by year, Disbursement schedule ·
+//   Money: Committed and received (modules/grant_money.js, PR 6), Budget and utilisation ·
 //   Delivery: Documents, Reporting, MoU summary ·
 //   Relationship: Meetings, Comms plan, Notes, AI read.
 // A box with an open flag is outlined red with the flag listed at its top (modules/flag_ui.js has
@@ -16,7 +16,7 @@
 //
 // [key, title, rail group]. The keys are the server's page boxes (grant_view.PAGE_BOX).
 var GBOXES=[['attention','Needs attention','top'],['tasks','Tasks','top'],['details','Details','top'],
-  ['budget','Budget and utilisation','money'],['years','Budget by year','money'],['disb','Disbursement schedule','money'],
+  ['money','Committed and received','money'],['budget','Budget and utilisation','money'],
   ['documents','Documents','delivery'],['reporting','Reporting','delivery'],['mou','MoU summary','delivery'],
   ['meetings','Meetings','relationship'],['comms','Comms plan','relationship'],['notes','Notes','relationship'],['ai','AI read','relationship']];
 function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
@@ -103,17 +103,10 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
     tasks:[_needLines(_needItems(p.tasks),''),   // no 'this grant' tag: every task here is this grant's
      {count:_needItems(p.tasks).length}],   // p.tasks is {items}, as getTodos
     details:[det],
+    // Committed, received, pending and scheduled, then payouts and gifts in one table; it took in
+    // the Budget by year and Disbursement schedule boxes (PR 6).
+    money:[_gMoneyHtml(p.money,g),{sub:'received = gifts linked to this grant'}],
     budget:[_grantBudgetHtml(p.budget,{g:g,id:id,cur:cur,curY:_curY,yl:_yl,utilised:p.utilised})],   // modules/grant_budget.js
-    years:['<div class="text-xs text-zinc-500 mb-3">Approved grant budget by year'+(cur?' · '+esc(cur):'')+'</div>'+
-      '<div class="flex flex-wrap gap-x-6 gap-y-3">'+(fys.length?fys:[{y:_curY,v:0}]).map(function(x){return '<div><div class="text-xs text-zinc-400">'+_yl(x.y)+'</div><div class="num font-medium">'+_inlineText('grant',id,'fy'+x.y+'_amount',x.v||'','set','',cur)+'</div></div>';}).join('')+'</div>'+
-      '<details class="mt-3"><summary class="cursor-pointer text-xs text-teal-700">Edit all years…</summary>'+
-      // Budget AND carry per year, so next year's carry can be entered before that year is the
-      // current one — the carry columns run to FY32, same horizon as the amounts.
-      '<div class="overflow-x-auto scroll-thin mt-3"><table class="modern" style="margin:0"><thead><tr><th>Year</th>'+fysAll.map(function(y){return '<th class="text-right">'+_yl(y)+'</th>';}).join('')+'</tr></thead><tbody>'+
-        '<tr><td class="text-zinc-500">Budgeted</td>'+fysAll.map(function(y){return '<td class="text-right num">'+_inlineText('grant',id,'fy'+y+'_amount',gnum(g['fy'+y+'_amount'])||'','set','',cur)+'</td>';}).join('')+'</tr>'+
-        '<tr><td class="text-zinc-500">Carry forward</td>'+fysAll.map(function(y){return '<td class="text-right num">'+(y>=26?_inlineText('grant',id,'fy'+y+'_carry',gnum(g['fy'+y+'_carry'])||'','set','',cur):'<span class="text-zinc-300">—</span>')+'</td>';}).join('')+'</tr>'+
-        '</tbody></table></div></details>'],
-    disb:[_gDisbSlot(id,cur)],   // payouts the funder agreed to (modules/grant_disbursements.js)
     // Documents: one row each (ui_table.js), the name and its ↗ on the left, the link to edit on the right.
     documents:[table([{label:'Document',kind:'lead',cls:'whitespace-nowrap',cell:function(d){var v=g[d[1]]||'';return esc(d[0])+(v?' <a href="'+esc(v)+'" target="_blank" class="text-teal-600">↗</a>':'');}},
       {label:'Link',cls:'text-right',cell:function(d){return '<span class="inline-block truncate align-bottom" style="max-width:min(32rem,100%)">'+_inlineText('grant',id,d[1],g[d[1]]||'','— add link')+'</span>';}}],_docs),

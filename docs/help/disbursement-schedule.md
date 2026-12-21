@@ -7,8 +7,10 @@ can see them and act on them.
 
 ## Where it is
 
-On [the grant page](page:view-grant-detail), in the money section, under **Budget by year**. The
-section is called **Disbursement schedule**. Each row shows:
+On [the grant page](page:view-grant-detail), in the **Committed and received** box at the top of
+the Money group. Since 21 Dec 2026 the payouts share one table with the gifts linked to the grant,
+in date order, under four figures: committed, received, pending and scheduled (see
+[Committed and received](page:committed-and-received)). Each payout row shows:
 
 - **Due**: the date the payout is due. It can be blank when the agreement ties the payout to an
   event and not a date (*on signing*, *after the Q2 report*). The condition then goes in the note.
@@ -17,9 +19,8 @@ section is called **Disbursement schedule**. Each row shows:
 - **Status**: worked out by the CRM, never typed in (see below).
 - **Received on**: set this by hand when the money came in and no gift linked to the grant shows it.
 
-Above the table, **Scheduled ₹X of ₹Y committed** compares the payouts with the grant's budgeted
-amounts over its whole term. It turns amber when they don't match, which usually means a payout is
-missing or the yearly amounts need fixing.
+The table's **Total** row sets the payouts scheduled against what the grant has committed over its
+whole term. When they don't match, a payout is usually missing or the yearly amounts need fixing.
 
 Hover a row to see where it came from (for example *MoU 2026-27, cl. 5*) and who changed it last.
 
@@ -35,14 +36,15 @@ Hover a row to see where it came from (for example *MoU 2026-27, cl. 5*) and who
 
 Each linked gift first pays the payout of the same amount, the one due nearest the gift's date, so an 80% *on signing* payment lands on the *on signing* row even though that row has no date. A gift that matches no payout's amount is counted against the remaining payouts in order, oldest first. A gift is *linked* to a
 grant when it is tagged to it on Bank Recon (or through Claude). Most older gifts are not linked yet,
-so a payout can read **Due** when the money has in fact arrived: link the gift, or set *Received on*.
+so a payout can read **Due** when the money has in fact arrived: link the gift with **Link a gift ▾**
+on the payout's row, or set *Received on*.
 A gift in another currency is converted at the CRM's fixed rate, and the line under the table says
 *approx.*
 
 ## How to use it
 
 - **Add a payout**: type the date, the amount and the condition in the last row, then press
-  **Enter** or **Add payout**. The cursor goes back to the date box for the next one.
+  **Enter** or **+ Add payout**. The cursor goes back to the date box for the next one.
 - **Change a payout**: click the date, amount or note, change it, and press **Enter** (or click
   away). **Esc** puts the old value back.
 - **Remove a payout**: the **×** at the end of the row. It is kept in the change log.
@@ -64,5 +66,5 @@ amounts. Filling an empty schedule from the agreement is one confirmation for th
 
 ## Related
 
-- [The grant page](page:view-grant-detail) · [Received vs committed](page:received-vs-committed) ·
+- [Committed and received](page:committed-and-received) · [The grant page](page:view-grant-detail) · [Received vs committed](page:received-vs-committed) ·
   [MoU status and utilised](page:mou-status-and-utilised) · [Bank Recon](page:view-bank-recon)

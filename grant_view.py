@@ -23,6 +23,8 @@ meetings, comms, pickers), plus:
   counts        flag_engine.counts: the same three Issues numbers Giving and the account page show
   switch_offs   flag_suppressions.history: every switch-off on the grant, lifted ones included
   tasks         {items}: this grant's tasks only (FR team, 21 Dec 2026)
+  money         grant_money.view: committed, received, pending, scheduled; by_year; the payouts
+                and linked gifts in date order; the account's gifts that could be linked (PR 6)
 
 WHICH TASKS. An item from getTodos(account) counts when its grant_id is this grant (reporting
 rows, meetings, submission deadlines), or when it is a manual task (`tasks` table) whose Grant
@@ -168,6 +170,7 @@ def grant_tasks(user, g: dict, account_id: str) -> dict:
 def getGrantPage(user, grant_id):
     """Everything the grant page draws, in one call (see the module docstring)."""
     import grant_funnel
+    import grant_money
     p = grant_core(user, grant_id)
     g = p["grant"]
     results = flags_for(g)
@@ -182,7 +185,8 @@ def getGrantPage(user, grant_id):
         counts=flag_engine.counts([{"account_id": p["account_id"], "account": g.get("account"),
                                     "flags": results}]),
         switch_offs=flag_suppressions.history(grant_id),
-        tasks=grant_tasks(user, g, p["account_id"]))
+        tasks=grant_tasks(user, g, p["account_id"]),
+        money=grant_money.view(g))   # the Committed and received box (grant_money.py, PR 6)
     return p
 
 

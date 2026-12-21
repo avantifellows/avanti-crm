@@ -10,8 +10,8 @@ see.
 - **Every box is open.** Nothing is folded away and nothing is remembered in your browser: the
   page looks the same for everyone, every time.
 - **On this page.** A list on the left holds every box, in groups: Needs attention, Tasks and
-  Details at the top, then **Money** (Budget and utilisation, Budget by year, Disbursement
-  schedule), **Delivery** (Documents, Reporting, MoU summary) and **Relationship** (Meetings,
+  Details at the top, then **Money** (Committed and received, Budget and
+  utilisation), **Delivery** (Documents, Reporting, MoU summary) and **Relationship** (Meetings,
   Comms plan, Notes, AI read). Click a name to go to its box. It stays in view as you scroll and
   lights up the box you are in.
   - A **red dot** means the box has an open flag (amber when the worst of them is amber).

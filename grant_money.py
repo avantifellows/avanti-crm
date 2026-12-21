@@ -171,8 +171,23 @@ def view(grant, today: str | None = None) -> dict:
             "updated_by": p["updated_by"], "updated_at": p["updated_at"]} for p in sched["rows"]]
     rows = sorted(pay + gifts, key=lambda r: (r["date"] or "9999", 0 if r["kind"] == "payout" else 1))
     acct = webdb.one("accounts", "account_name", g.get("account") or "") if g.get("account") else None
-    return {"grant_id": g["grant_id"], "entity": g.get("entity") or "", "account_id": (acct or {}).get("account_id") or "",
-            "summary": summary, "by_year": years, "rows": rows}
+    aid = (acct or {}).get("account_id") or ""
+    return {"grant_id": g["grant_id"], "entity": g.get("entity") or "", "account_id": aid,
+            "summary": summary, "by_year": years, "rows": rows, "linkable": linkable(g, aid)}
+
+
+def linkable(g: dict, account_id: str, limit: int = 50) -> list[dict]:
+    """Gifts on the grant's account and entity, in the bank, linked to no grant, newest first:
+    what "Link a gift" on a payout row offers (setDonationGrant does the linking)."""
+    import account_gifts
+    if not account_id or not webdb.has_table("donations"):
+        return []
+    ent = g.get("entity") or "AF India"
+    out = [{"donation_id": d["donation_id"], "date": str(d.get("date") or "")[:10], "amount": _num(d.get("amount")),
+            "currency": (d.get("currency") or "").upper(), "via": d.get("platform") or d.get("payment_method") or ""}
+           for d in webdb.rows("donations", "account_id=? AND IFNULL(grant_id,'')=''", (account_id,))
+           if (d.get("entity") or "") == ent and account_gifts.counts(d) and _num(d.get("amount")) > 0]
+    return sorted(out, key=lambda r: r["date"], reverse=True)[:limit]
 
 
 def summary(grant, today: str | None = None) -> dict:

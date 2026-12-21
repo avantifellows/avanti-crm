@@ -159,7 +159,7 @@ function dotChip(l,v){return '<div class="chip">'+l+': '+v+'</div>';}
 function _archBadge(){return '';}function _arch(v){return v==='1';}function _grantArchiveBtn(){return '';}
 function money(n,c){return c+' '+n;}function gnum(v){return +v||0;}function _yLabel(e,y){return 'FY'+y;}
 function _ccDisplay(){return '';}function _grantRenewalCard(){return '<div id="gRenew"></div>';}
-function _grantBudgetHtml(){return '<div class="card">budget</div>';}function _gDisbSlot(){return '<div id="gDisb"></div>';}
+function _grantBudgetHtml(){return '<div class="card">budget</div>';}function _gMoneyHtml(){return '<div id="gMoney"></div>';}
 function _reportingCard(){return '<div class="card">reporting</div>';}function _meetingsCard(){return '<div class="card">meetings</div>';}
 function _commsPlanCard(){return '<div class="card">comms</div>';}function _summaryCard(){return '<div data-loaded></div>';}
 function _taskIsOpen(r){var s=String((r&&r.status)||'').toLowerCase();return s!=='done'&&s!=='dismissed';}
@@ -183,7 +183,7 @@ def _payload(**kw):
          "flags": {"budget": [_flag("BUD-NONE", "No budget", "budget")],
                    "documents": [_flag("DOC-MOU", "MoU missing", "documents", off=OFF)]},
          "attention": [_flag("BUD-NONE", "No budget", "budget")],
-         "counts": {}, "switch_offs": [],
+         "counts": {}, "switch_offs": [], "money": {},
          "tasks": {"items": [{"task_id": "TASK-MINE", "store": "tasks", "grant_id": "GR-EXF",
                               "text": "Send the Q3 report", "lane": "focus", "status": "Open"}]}}
     p.update(kw)
@@ -193,13 +193,13 @@ def _payload(**kw):
 @needs_node
 def test_render_grant_draws_every_box_open_with_the_rail():
     h = _render(_payload())
-    for k in ("attention", "tasks", "details", "budget", "years", "disb", "documents", "reporting", "mou",
+    for k in ("attention", "tasks", "details", "money", "budget", "documents", "reporting", "mou",
               "meetings", "comms", "notes", "ai"):
         assert f'id="gsec-{k}"' in h, k
     assert h.index('id="gsec-attention"') < h.index('id="gsec-tasks"') < h.index('id="gsec-details"')
     assert 'class="pg-rail"' in h and 'class="pg-jump"' in h
     assert "gchip" not in h and "_gSec" not in h and "gsec-collapsed" not in h, "no chip strip, nothing collapsed"
-    budget = h[h.index('id="gsec-budget"'):h.index('id="gsec-years"')]
+    budget = h[h.index('id="gsec-budget"'):h.index('id="gsec-documents"')]
     assert "gbox-red" in budget and "No budget" in budget
     docs = h[h.index('id="gsec-documents"'):h.index('id="gsec-reporting"')]
     assert "gbox-red" not in docs and "Not flagged: MoU missing." in docs

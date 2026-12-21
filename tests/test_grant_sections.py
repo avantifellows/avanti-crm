@@ -29,7 +29,7 @@ def test_render_grant_draws_boxes_beside_the_rail():
     keys = re.findall(r"\['([a-z]+)','[^']+','(?:top|money|delivery|relationship)'\]", PAGE)
     assert len(keys) == len(set(keys)), "box keys must be unique"
     # Needs attention, then this grant's tasks, then Details; Money, Delivery, Relationship after.
-    assert keys == ["attention", "tasks", "details", "budget", "years", "disb", "documents", "reporting",
+    assert keys == ["attention", "tasks", "details", "money", "budget", "documents", "reporting",
                     "mou", "meetings", "comms", "notes", "ai"], keys
     assert "closed:true" not in src, "every box is open"
 

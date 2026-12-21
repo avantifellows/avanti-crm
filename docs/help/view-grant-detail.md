@@ -38,7 +38,8 @@ with a note, is in [Flags on the grant page](page:grant-flags).
     Budget app.
   - **Renewal**: which grant this one renews and which renews it, with **Start renewal** and
     **Not renewing** buttons on a grant we won.
-- **Then Money** (Budget and utilisation, Budget by year, Disbursement schedule), **Delivery**
+- **Then Money** ([Committed and received](page:committed-and-received), with the payout schedule,
+  the linked gifts and their receipts; then Budget and utilisation), **Delivery**
   (Documents, Reporting, MoU summary) and **Relationship** (Meetings, Comms plan, Notes, and the
   AI read when there is one).
 - **A red box** has an open flag: a red outline, the count in its title and the flags listed at
@@ -180,4 +181,5 @@ A renewal made before December 2026 has no link yet: set **Renews** on it once.
 - [Cost Centres](page:view-cost-centres) · [The account page](page:view-account-detail) ·
   [The pipeline & funnel](page:pipeline)
 - [Calendar invites](page:calendar-invites)
+- [Committed and received](page:committed-and-received)
 - [Disbursement schedule](page:disbursement-schedule)
