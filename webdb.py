@@ -1639,6 +1639,12 @@ _COLUMN_MIGRATIONS = {
     "reporting_timelines": ["series_id", "needs_program", "needs_finance",
                             "proof_link", "submitted_on", "proof_note",
                             "notes"],   # free-text remarks, typed in the Tasks grid (task_grid.py)
+    # Tasks linked to a grant flag, and the note a task closed with (flag_tasks.py, grant page
+    # redesign PR 5, Dec 2026). flag_code + flag_item = the flag "+ Task" made it from (one open
+    # task per grant, flag and item); close_note / closed_by / closed_at = why, who and when it
+    # closed. On an OPEN task close_note may hold "Flag cleared: check …" (the flag cleared with
+    # no edit behind it, decision 7). All TEXT, blank on every task made before.
+    "tasks": ["flag_code", "flag_item", "close_note", "closed_by", "closed_at"],
     # NOTE: one entry per table — a second "comms_engagements" key later in this dict would
     # silently replace this list and its columns would never be added.
     "comms_engagements": ["source_text", "source_link", "source_ts",  # triggering message

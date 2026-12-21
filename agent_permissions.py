@@ -48,7 +48,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                    "institutions, account type, giving vehicle, comms and story tags, grant doc fields",
                    frozenset({E, A}), frozenset({
                        "addNote", "editNote", "pinNote", "setInlineField", "setInlineFields", "setInlineCells",
-                       "setSummary", "setTaskStatus", "assignContact", "unassignContact", "setAccountInstitution",
+                       "setSummary", "setTaskStatus", "closeTask", "addFlagTask", "assignContact", "unassignContact", "setAccountInstitution",
                        "setContactInstitution", "setAccountType", "setGivingVehicle", "setVehiclePerson",
                        "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setGrantReviewStatus", "setCommsTag",
                        "setCommsTags", "editStory", "setStoryStudent", "tagPostStudent", "removeStoryPhoto",
