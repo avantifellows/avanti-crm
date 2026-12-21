@@ -173,6 +173,9 @@ function _drawDonor(){
     '<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">'+meta.join(' <span>·</span> ')+'</div>'+
     '<div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">'+sum.join('')+'</div></div>'+
     '<div class="flex gap-2 flex-wrap items-center">'+
+    // The full account form, first and in plain sight (Akshay, 21 Dec 2026: the header Edit went
+    // in the one-column rebuild, #47, and "All fields…" inside Details was too easy to miss).
+    (_canEdit()?'<button data-edit-account onclick="openForm(\'Accounts\',\''+esc(aid)+'\',function(){route();})" class="px-3 py-1.5 rounded-lg border border-teal-600 text-teal-700 text-sm font-medium hover:bg-teal-50" title="The full account form: name, website and every other field">Edit account</button>':'')+
     (a.folder_link?'<a href="'+esc(a.folder_link)+'" target="_blank" class="px-3 py-1.5 rounded-lg text-sm text-zinc-600 hover:bg-zinc-100">📁 Drive</a>':'')+
     // Merge is irreversible: quiet, set apart from anything that looks like a peer action.
     '<button onclick="mergeAccountInto(\''+esc(aid)+'\',_curAcct)" class="px-3 py-1.5 rounded-lg text-zinc-400 text-sm hover:text-amber-800 hover:bg-amber-50" title="Merge this account into another — irreversible">Merge…</button>'+

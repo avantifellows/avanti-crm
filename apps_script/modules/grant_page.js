@@ -53,7 +53,8 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
         '<span>Ops POC <b class="font-medium text-zinc-700">'+esc(_who(g.ops_poc)||'—')+'</b></span><span>·</span>'+
         '<span title="Set on the account">Board POC <b class="font-medium text-zinc-700" data-board-poc>'+esc(_who(p.board_poc)||p.board_poc||'—')+'</b></span></div></div>'+
       '<div class="flex items-center gap-3 flex-wrap">'+toAcct+
-        '<a onclick="openForm(\'Grants\',\''+id+'\',function(){route();})" class="text-sm text-teal-700 hover:underline cursor-pointer">Edit</a>'+
+        // A button like its neighbours, not bare text between them (Akshay, 21 Dec 2026: it read as gone).
+        (_canEdit()?'<button data-edit-grant onclick="openForm(\'Grants\',\''+id+'\',function(){route();})" class="px-3 py-2 rounded-lg border border-teal-600 text-teal-700 text-sm font-medium hover:bg-teal-50" title="The full grant form: every field">Edit grant</button>':'')+
         '<button onclick="mergeGrantInto(\''+id+'\',_dGrantRaw&&_dGrantRaw.grant_name||\'\')" class="px-3 py-2 rounded-lg border border-amber-300 text-amber-800 text-sm hover:bg-amber-50">Merge…</button>'+
         (g.folder_link?'<a href="'+esc(g.folder_link)+'" target="_blank" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">📁 Drive</a>':'')+
         _grantArchiveBtn(id,_arch(g.archived))+

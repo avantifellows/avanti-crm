@@ -19,8 +19,9 @@ the grant page.
   *What counts as given* below), its **live
   grants** and what they have available in FY27, the biggest **open ask** (or **+ Add an ask** if
   there is none), and the **next task** with its due date.
-- **📁 Drive**, **Merge…** (irreversible, so it is quiet) and, on an archived account,
-  **Unarchive**.
+- **Edit account** opens the full account form: the name, website and every other field (shown
+  to anyone who can edit). Then **📁 Drive**, **Merge…** (irreversible, so it is quiet) and, on an
+  archived account, **Unarchive**.
 
 **On this page**, a list on the left, holds every box under Money, Delivery and Relationship and
 stays in view as you scroll. Click a name to jump to its box. **Needs attention** and **Tasks**
@@ -66,7 +67,8 @@ with no Undo), and **Open** takes you to it. **+ Task on this account** adds one
 ## Details
 
 What used to be the right-hand column, as label and value rows. Every field saves as soon as you
-change it. **All fields…** opens the full account form (the name, website and everything else).
+change it. **All fields…** opens the full account form too, the same as **Edit account** in the
+header.
 
 - **Status**: the **stage** (derived; it says *auto*, and on a Contact-stage account it offers
   **+ Mark for outreach**), the **priority** (H / M / L) and its **reason**, the **engagement**

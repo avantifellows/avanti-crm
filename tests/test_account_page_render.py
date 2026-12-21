@@ -219,6 +219,20 @@ def test_actions_sit_in_their_boxes():
     assert 'data-tl="dTasks"' in _box(v, "tasks"), "the account's task list (task_list.js) has its own box"
 
 
+def test_the_header_has_an_edit_account_button_for_an_editor():
+    # The header Edit went in the one-column rebuild (#47) and nobody could find the full form
+    # (Akshay, 21 Dec 2026). It is a bordered button in the header's action row, before Merge.
+    for page in (ORG, IND):
+        v = _render(page)["view"]
+        header = v[:v.index('id="gMain"')]
+        assert "data-edit-account" in header and ">Edit account</button>" in header
+        btn = header[header.index("data-edit-account"):]
+        assert "openForm('Accounts','" + page["account"]["account_id"] + "'" in btn
+        assert header.index("data-edit-account") < header.index("mergeAccountInto(")
+    ro = _render(ORG, readonly=True)["view"]
+    assert "data-edit-account" not in ro, "a read-only user cannot save the form"
+
+
 def test_details_holds_the_old_rail_fields():
     det = _box(_render(ORG)["view"], "details")
     for label in ("Stage", "Priority", "Engagement", "FR POC", "Board POC", "Type", "Giving vehicle",

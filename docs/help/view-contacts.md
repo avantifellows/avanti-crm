@@ -128,7 +128,9 @@ contacts are done first; older ones are worked through a few dozen a night. Addr
 ## Watch out
 
 - A contact with no account, or tagged to the wrong one, weakens the donor's activity feed. Fix
-  the **organisation / account** field so their email rolls up correctly.
+  the **organisation / account** field so their email rolls up correctly. The contact's own page
+  still shows its email either way: its **Activity** box lists the email we exchanged with the
+  contact's addresses alongside the account's timeline, each message once.
 - A person you expected to be auto-added and wasn't may have been screened out. Add them by hand —
   that sticks, and the screen never removes an existing contact.
 - Two entries for the same person → merge in [Duplicates](page:view-duplicates). A **Possible duplicate** line on the contact page names the twin.
