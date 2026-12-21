@@ -36,6 +36,27 @@ grant_budget_flags.flags(), which already drops a switched-off budget flag, so t
 a switched-off BUD-* reads as clear and its grey line would never draw. flag_engine.run() keeps
 the switched-off result. The open results are the same either way, so this page and Giving
 count the same flags (tests/test_grant_view.py holds them equal).
+ACCOUNT ISSUES (PR 8). getAccountIssues(account_id) is the account page's Needs attention, grouped
+by grant. Until PR 8 that page listed its issues flat, each "Fix on the grant →" opening the TOP
+of the grant, and it counted more than Giving: a "Missing on the grant" row for every grant of
+the account, Cultivation, Rejected and Paused included (docs/FLAGS.md, problem 5). Akshay, 21 Dec
+2026: "the issues likely need to be grouped by grant and clicking should take us to the box in
+the grant." It returns:
+
+  counts        flag_engine.counts over the account's live grants: the sum of what Giving shows
+                for them, nothing added. `total` is their sum.
+  groups        one per grant with something open, most red first: {grant_id, grant_name,
+                grant_code, status, bucket, red, amber, issues}; each issue carries `page_box`,
+                the box it is fixed in, so the page opens go('grant', id, '#' + page_box).
+  account       the whole-account group {red, amber, issues}: the AI concern and an account-level
+                overdue report, ONCE each (flag_engine.is_account_wide). The AI concern is shown
+                here only, not under each grant; whether a grant the concern names should show it
+                too is Akshay's call, still open.
+  clear         committed grants with nothing open.
+  switched_off  every Don't flag / Not needed on these grants' flags, with note, who and when.
+
+The groups are cut from flag_engine.buckets, the pairs the counts are made of, so the lines listed
+and the numbers shown cannot disagree.
 """
 from __future__ import annotations
 
@@ -163,3 +184,88 @@ def getGrantPage(user, grant_id):
         switch_offs=flag_suppressions.history(grant_id),
         tasks=grant_tasks(user, g, p["account_id"]))
     return p
+
+
+# --- the account page (PR 8) ------------------------------------------------------------
+
+def account_grants(account_name: str) -> list[dict]:
+    """The account's live grants: unarchived, matched by name (grants.account holds the name)."""
+    return [g for g in webdb.rows("grants", "account=?", (account_name,))
+            if not str(g.get("archived") or "").strip()]
+
+
+def _issue(r: dict) -> dict:
+    keep = ("code", "family", "severity", "rank", "label", "detail", "item")
+    return dict({k: r.get(k) for k in keep}, page_box=page_box(r))
+
+
+def _tally(issues: list[dict]) -> dict:
+    return {"red": sum(1 for i in issues if i["severity"] == "red"),
+            "amber": sum(1 for i in issues if i["severity"] == "amber")}
+
+
+def account_issues(account: dict, grants: list[dict], ctx: dict | None = None) -> dict:
+    """getAccountIssues' answer for one account (see ACCOUNT ISSUES above); `ctx` is
+    flag_engine.context()."""
+    import grant_funnel
+    ctx = flag_engine.context() if ctx is None else ctx
+    aid = account.get("account_id") or ""
+    results = flag_engine.evaluate(grants, ctx)
+    rows = [{"account_id": aid, "account": g.get("account"), "grant_id": g.get("grant_id"),
+             "flags": results.get(g.get("grant_id") or "", [])} for g in grants]
+    b = flag_engine.buckets(rows)
+
+    by_gid: dict[str, list] = {}
+    whole: list[dict] = []
+    for key in flag_engine.ISSUE_KEYS:
+        for row, f in b[key]:
+            (whole if flag_engine.is_account_wide(f) else by_gid.setdefault(row["grant_id"], [])).append(_issue(f))
+
+    def ordered(xs):
+        return sorted(xs, key=lambda i: -(i["rank"] or 0))
+
+    groups, clear = [], []
+    funnel = ctx.get("funnel")
+    for g in grants:
+        gid = g.get("grant_id") or ""
+        head = {"grant_id": gid, "grant_name": g.get("grant_name") or g.get("grant_code") or gid,
+                "grant_code": g.get("grant_code") or "", "status": g.get("status") or "",
+                "bucket": grant_funnel.bucket(g.get("status"), funnel)}
+        if by_gid.get(gid):
+            its = ordered(by_gid[gid])
+            groups.append(dict(head, issues=its, **_tally(its)))
+        elif head["bucket"] == "committed":
+            clear.append(head)
+    groups.sort(key=lambda x: (-x["red"], -x["amber"], x["grant_name"].lower()))
+
+    names = {g.get("grant_id"): g.get("grant_name") or g.get("grant_code") or "" for g in grants}
+    people = None
+    off = []
+    for gid, rs in results.items():
+        for r in rs:
+            s = r.get("switched_off")
+            if s and r.get("state") == flag_engine.FIRED:
+                people = _names_by_email() if people is None else people
+                off.append({"grant_id": gid, "grant_name": names.get(gid, ""), "code": r["code"],
+                            "label": r.get("label") or "", "page_box": page_box(r),
+                            "kind": s.get("kind"), "source": s.get("source"), "note": s.get("note") or "",
+                            "by": s.get("by") or "",
+                            "by_name": _who(s.get("by"), people), "at": s.get("at") or "",
+                            "default_for": s.get("default_for") or ""})
+
+    counts = flag_engine.counts(rows)
+    whole = ordered(whole)
+    return {"account_id": aid, "account_name": account.get("account_name") or "",
+            "counts": counts, "total": sum(counts.values()), "groups": groups,
+            "account": dict(issues=whole, **_tally(whole)), "clear": clear, "switched_off": off}
+
+
+def getAccountIssues(user, account_id):
+    """The account page's Needs attention, grouped by grant (see ACCOUNT ISSUES above)."""
+    acct = webdb.one("accounts", "account_id", account_id or "")
+    if not acct:
+        raise UserError("Account not found")
+    ctx = flag_engine.context()
+    if "suppress" not in ctx:
+        ctx = dict(ctx, suppress=flag_suppressions.snapshot())
+    return account_issues(acct, account_grants(acct.get("account_name") or ""), ctx)

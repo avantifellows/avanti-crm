@@ -236,6 +236,13 @@ def _js(v) -> str:
     return "" if v is None else str(v)
 
 
+def is_account_wide(f: dict) -> bool:
+    """An AI concern, or an overdue report tied to the account and no grant: it rides on every
+    committed grant of the account, so it is counted, and shown, once per account."""
+    return f.get("family") == "concern" or (
+        f.get("family") == "reporting" and "account-level" in (f.get("detail") or ""))
+
+
 def buckets(rows) -> dict[str, list]:
     """{docs, overdue, other} -> [(row, flag)], as `_issueBuckets` builds them.
 
@@ -249,9 +256,7 @@ def buckets(rows) -> dict[str, list]:
         for f in g.get("flags") or ():
             if not is_open(f) or (f.get("rank") or 0) < 2:
                 continue
-            acct_wide = f.get("family") == "concern" or (
-                f.get("family") == "reporting" and "account-level" in (f.get("detail") or ""))
-            if acct_wide:
+            if is_account_wide(f):
                 k = "|".join([_js(g.get("account_id") or g.get("account") or ""), _js(f.get("family")),
                               _js(f.get("label")), _js(f.get("detail"))])
                 if k in seen:
