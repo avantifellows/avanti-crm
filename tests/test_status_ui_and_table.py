@@ -142,5 +142,5 @@ def test_tables_stack_under_700px():
 
 def test_grant_page_tables_use_it():
     for mod, marker in (("grant_money.js", "table(cols,rows,"), ("grant_budget.js", "table(["),
-                        ("grant_page.js", "table([{label:'Document'")):
+                        ("grant_documents.js", "table([{label:'Document'")):
         assert marker in (MODS / mod).read_text(), mod

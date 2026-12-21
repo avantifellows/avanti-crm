@@ -41,8 +41,11 @@ REPLACES = {"DOC-NEEDED": ("DOC-MOU", "DOC-BUDGET")}
 
 # A switch-off stored under one code also covers these (flag_suppressions._covers): a document
 # marked Not needed is ONE row, code DOC-NEEDED and item = its link column, whichever of the
-# document rules is live.
+# document rules is live. Each old code is about one document (ALIAS_ITEM), so the match is per
+# document: a DOC-NEEDED row on mou_link covers DOC-MOU, a DOC-MOU row covers DOC-NEEDED's
+# mou_link result once that rule is on, and DOC-MOU never covers DOC-BUDGET.
 ALIASES = {"DOC-MOU": "DOC-NEEDED", "DOC-BUDGET": "DOC-NEEDED"}
+ALIAS_ITEM = {"DOC-MOU": "mou_link", "DOC-BUDGET": "budget_link"}
 
 
 def is_on(code: str) -> bool:
@@ -52,9 +55,18 @@ def is_on(code: str) -> bool:
     return not any(SWITCHED_ON.get(new) and code in old for new, old in REPLACES.items())
 
 
-def switch_key(code: str) -> str:
-    """The code a switch-off is matched on: DOC-MOU and DOC-BUDGET read as DOC-NEEDED."""
-    return ALIASES.get(code, code)
+def covers(row_code: str, row_item: str, res_code: str, res_item: str) -> bool:
+    """Does a switch-off (row_code, row_item; a blank item = the whole flag) cover a result?"""
+    if row_code == res_code or ALIASES.get(res_code) == row_code:
+        return not row_item or row_item == res_item          # same rule, or DOC-NEEDED over an old one
+    if ALIASES.get(row_code) == res_code:                     # an old document rule over DOC-NEEDED
+        return (row_item or ALIAS_ITEM[row_code]) == res_item
+    return False
+
+
+def per_item(row_code: str, row_item: str) -> bool:
+    """Is this switch-off about one item (a document, a field)? An old document rule always is."""
+    return bool(row_item) or row_code in ALIAS_ITEM
 
 
 # --- decision 8: one severity scale, or two ---------------------------------------------------

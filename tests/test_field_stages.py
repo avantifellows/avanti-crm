@@ -143,8 +143,10 @@ def test_grant_details_js_never_sends_a_partial_record():
     """The box edits through the inline single-field writers and the full Edit form, never a
     saveRecord of its own (a partial values dict would blank every field it leaves out)."""
     from pathlib import Path
-    src = (Path(__file__).resolve().parent.parent / "apps_script" / "modules" / "grant_details.js").read_text()
-    assert "saveRecord" not in src
+    import re
+    for f in ("grant_details.js", "grant_documents.js"):
+        src = (Path(__file__).resolve().parent.parent / "apps_script" / "modules" / f).read_text()
+        assert not re.search(r"""runF?\(\s*['"]saveRecord""", src), f
 
 
 # --- Documents ----------------------------------------------------------------------------------
@@ -197,3 +199,136 @@ def test_an_admin_default_marks_a_document_not_needed_for_a_kind(crm_full):
     row = next(r for r in v["rows"] if r["col"] == "reports_link")
     assert row["state"] == "not_needed" and row["off"]["source"] == "default"
     assert row["off"]["default_for"] == "AF India"
+
+
+def test_a_switch_off_on_one_document_never_covers_another():
+    import flag_decisions as D
+    assert D.covers("DOC-NEEDED", "mou_link", "DOC-MOU", "mou_link")
+    assert not D.covers("DOC-NEEDED", "mou_link", "DOC-BUDGET", "budget_link")
+    assert D.covers("DOC-MOU", "", "DOC-MOU", "mou_link")
+    assert not D.covers("DOC-MOU", "", "DOC-BUDGET", "budget_link"), "the bug a shared key had"
+    assert D.covers("DOC-MOU", "", "DOC-NEEDED", "mou_link") and not D.covers("DOC-MOU", "", "DOC-NEEDED", "proposal_link")
+    assert D.covers("DOC-NEEDED", "", "DOC-BUDGET", "budget_link"), "a blank DOC-NEEDED row covers every document"
+    assert not D.covers("FIELDS-STAGE", "", "DOC-MOU", "mou_link")
+
+
+def test_a_whole_flag_dont_flag_on_the_mou_shows_on_its_row(crm_full):
+    import webdb
+
+    import flag_suppressions as fsup
+    _seed(webdb)
+    fsup.dontFlag(USER, "GR-EXF", "DOC-MOU", "", "Agreement is a board letter")
+    v = grant_documents.view(webdb.one("grants", "grant_id", "GR-EXF"))
+    rows = {r["col"]: r for r in v["rows"]}
+    assert rows["mou_link"]["state"] == "not_needed" and rows["mou_link"]["off"]["kind"] == "dont_flag"
+    assert rows["budget_link"]["state"] == "missing"
+
+
+# --- the two boxes, run for real under node -------------------------------------------------------
+
+import json  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+MODS = Path(__file__).resolve().parent.parent / "apps_script" / "modules"
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+_JS = r"""
+var window=globalThis;window.ME={lists:{},all_people:[],can_admin:false};var CAN=true;function _canEdit(){return CAN;}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+function aesc(s){return esc(s).replace(/'/g,"\\'");}
+function _who(e){return {'fr@example.org':'Asha Example','board@example.org':'Test Board'}[e]||'';}
+function _cellAttr(){return '';}
+function _inlineText(k,i,f,v,ph){return '<i data-f="'+f+'">'+esc(v||ph||'')+'</i>';}
+function _inlineSelKV(k,i,f,v){return '<i data-f="'+f+'">'+esc(v)+'</i>';}
+function _inlineDate(k,i,f,v){return '<i data-f="'+f+'">'+esc(v||'')+'</i>';}var _inlineDateCell=_inlineDate;
+function dotChip(l,v){return '<div data-l="'+esc(l)+'">'+esc(l)+': '+v+'</div>';}
+function _ccDisplay(i,v){return '<i data-f="cost_centre">'+esc(v||'')+'</i>';}function _grantRenewalCard(){return '<div id="gRenew"></div>';}
+"""
+
+
+def _node(expr: str, p: dict):
+    src = _JS + "".join((MODS / f).read_text() + "\n" for f in ("ui_table.js", "grant_details.js", "grant_documents.js"))
+    js = src + f"\nvar P={json.dumps(p)};process.stdout.write(JSON.stringify({expr}));"
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def _page(**g):
+    grant = _g(**g)
+    return {"grant": grant, "account_id": "ACC-EXAMPLE", "fr_poc": "fr@example.org", "board_poc": "board@example.org",
+            "details": FS.layout(grant, fr_poc="fr@example.org", board_poc="board@example.org"),
+            "documents": grant_documents.view(grant, {}), "flags": {}}
+
+
+def _split(h):
+    i = h.find("data-show-all")
+    return (h, "") if i < 0 else (h[:i], h[i:])
+
+
+@needs_node
+@pytest.mark.parametrize("status,shown,hidden", [
+    ("Concept note", ["Likelihood", "Submission deadline", "Donor type"], ["Decision date", "Term", "Cost centres"]),
+    ("Sent", ["Likelihood", "Decision date", "Term", "FC / NFC"], ["Submission deadline", "Cost centres"]),
+    ("Signed", ["Term", "FC / NFC", "Cost centres", "Line-item adherence", "Board POC"], ["Likelihood", "Submission deadline"]),
+    ("Grant Complete / Ended", ["Term", "Cost centres"], ["Likelihood", "Decision date"]),
+    ("Rejected", ["Rejection or pass reason", "Donor type"], ["Term", "FC / NFC", "Cost centres"]),
+])
+def test_details_draws_each_stage_and_lists_the_rest_under_show_all(status, shown, hidden):
+    h = _node("_gDetailsHtml(P,_gOpts(P.grant))", _page(status=status))
+    main, rest = _split(h)
+    for lab in shown:
+        assert f'data-l="{lab}"' in main, (status, lab)
+    for lab in hidden:
+        assert f'data-l="{lab}"' not in main and f'data-l="{lab}"' in rest, (status, lab)
+    assert 'data-l="Status"' not in h, "status shows once, in the header"
+
+
+@needs_node
+def test_details_view_mode_is_read_only_and_moved_fields_draw_in_their_box():
+    p = _page(status="Signed", comms_cadence="Quarterly", mou_status="Draft")
+    h = _node("_gDetailsHtml(P,_gOpts(P.grant))", p)
+    assert 'data-l="Grant code"' in h and 'data-f="grant_code"' not in h, "the code is read-only once won"
+    assert 'data-f="board_poc"' not in h and "Test Board" in h, "Board POC is the account's, read-only"
+    assert 'data-l="Meeting cadence"' not in _split(h)[0] and 'data-l="MoU status"' not in _split(h)[0]
+    assert 'data-f="comms_cadence"' in _node("_gMovedRow(P,_gOpts(P.grant),'meetings')", p)
+    assert 'data-f="mou_status"' in _node("_gDocumentsHtml(P,_gOpts(P.grant))", p)
+    # Before Signed nothing moves to Documents.
+    assert 'data-f="mou_status"' not in _node("_gDocumentsHtml(P,_gOpts(P.grant))", _page(status="Sent"))
+
+
+@needs_node
+def test_documents_box_rows_and_the_not_needed_note():
+    p = _page(mou_link="https://example.org/mou")
+    off = {"source": "grant", "kind": "not_needed", "note": "An internal transfer", "by": "fr@example.org",
+           "by_name": "Asha Example", "at": "2026-12-20T10:00:00", "id": "FS-1", "item": "proposal_link"}
+    rows = p["documents"]["rows"]
+    next(r for r in rows if r["col"] == "proposal_link").update(state="not_needed", off=off)
+    h = _node("_gDocumentsHtml(P,_gOpts(P.grant))", p)
+    assert h.count("data-doc=") == 6
+    assert 'data-doc="mou_link" data-state="have"' in h and 'data-doc="kpi_link" data-state="optional"' in h
+    assert "\u201cAn internal transfer\u201d · Asha Example, 2026-12-20 · " in h or "“An internal transfer” · Asha Example, 2026-12-20 · " in h
+    assert "_flagUndo(" in h and "Needed again" in h and "Not needed…" in h
+    assert "Not needed…" not in _node("(CAN=false,_gDocumentsHtml(P,_gOpts(P.grant)))", p), "viewers see no buttons"
+    # A switched-off flag a row already shows is not drawn again as a grey line.
+    p["flags"] = {"documents": [{"code": "DOC-MOU", "item": "proposal_link", "switched_off": off},
+                                {"code": "DOC-BUDGET", "item": "budget_link", "open": True}]}
+    assert [r["code"] for r in _node("_gDocResults(P)", p)] == ["DOC-BUDGET"]
+
+
+def test_get_grant_page_sends_details_and_documents(crm_full):
+    import webdb
+
+    import flag_suppressions as fsup
+    import grant_view
+    _seed(webdb)
+    fsup.setNotNeeded(USER, "GR-EXF", "DOC-NEEDED", "mou_link", "Board letter, no MoU")
+    p = grant_view.getGrantPage(USER, "GR-EXF")
+    assert p["details"]["stage"] == "committed"
+    assert {f["key"]: f["where"] for f in p["details"]["fields"]}["comms_cadence"] == "meetings"
+    assert p["documents"]["title"] == "Documents · 0 of 3 needed"
+    mou = next(r for r in p["documents"]["rows"] if r["col"] == "mou_link")
+    assert mou["state"] == "not_needed" and mou["off"]["by_name"]
+    # Today's "No MoU" is off with the same note, so the box is not red for it.
+    assert not any(r["open"] for r in p["flags"]["documents"] if r["code"] == "DOC-MOU")

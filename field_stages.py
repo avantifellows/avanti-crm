@@ -107,6 +107,11 @@ CORE = {
     "committed": ("term", "fr_poc", "fc_nfc", "cost_centre", "grant_flexibility",
                   "line_item_adherence", "utilisation"),
 }
+# The boxes that already draw the fields moving to them. Until a box is listed here, Details keeps
+# drawing its fields, so nothing disappears before its new home exists: the money terms wait for
+# the Budget box's rebuild (grant redesign PR 6), which adds "budget" here in one line.
+BOXES_READY = ("meetings", "documents")
+
 CORE_LABEL = {"amount_ahead": "Amount for FY27–FY29", "renews": "The grant it renews"}
 AMOUNT_AHEAD_YEARS = (27, 28, 29)
 
@@ -174,12 +179,21 @@ def missing(g: dict, stage: str, fr_poc: str = "") -> list[str]:
     return [k for k in core(g, stage) if _blank(g, k, fr_poc)]
 
 
+def where(mode_: str, box: str) -> str:
+    """The box that draws a field by default: 'details', the box it moved to, or '' (hidden)."""
+    if mode_ in (SHOW, VIEW):
+        return "details"
+    if mode_ == MOVE:
+        return box if box in BOXES_READY else "details"
+    return ""
+
+
 def layout(g: dict, *, stage: str | None = None, fr_poc: str = "", board_poc: str = "",
            f: dict | None = None) -> dict:
     """What Details draws for this grant: {stage, stage_label, fields: [...], missing: [...]}.
-    Each field: key, label, group, mode, cols, box (for a move), scope, readonly, core (a core
-    field at this stage), blank. Every field is listed, hidden ones too, so "Show all fields"
-    needs no second call; the browser draws by mode."""
+    Each field: key, label, group, mode, where (see where()), cols, box (for a move), scope,
+    readonly, core (a core field at this stage), blank. Every field is listed, hidden ones too, so
+    "Show all fields" needs no second call. Hiding is display only: no write path reads this."""
     st = stage_of(g.get("status"), f) if stage is None else stage
     keys = set(core(g, st))
     out = []
@@ -187,8 +201,9 @@ def layout(g: dict, *, stage: str | None = None, fr_poc: str = "", board_poc: st
         k = fd["key"]
         blank = (not _s(board_poc)) if k == "board_poc" else (
             False if k in ("budget_app", "renewal") else _blank(g, k, fr_poc))
-        out.append({"key": k, "label": fd["label"], "group": fd["group"], "mode": mode(k, st, _s(g.get("entity"))),
-                    "cols": list(fd["cols"]), "box": fd.get("box", ""), "scope": fd.get("scope", "grant"),
+        m = mode(k, st, _s(g.get("entity")))
+        out.append({"key": k, "label": fd["label"], "group": fd["group"], "mode": m,
+                    "where": where(m, fd.get("box", "")), "cols": list(fd["cols"]), "box": fd.get("box", ""), "scope": fd.get("scope", "grant"),
                     "readonly": bool(fd.get("readonly")), "why": fd.get("why", ""),
                     "core": k in keys, "blank": blank})
     return {"stage": st, "stage_label": STAGE_LABEL.get(st, "Any stage"), "fields": out,

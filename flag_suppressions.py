@@ -135,10 +135,8 @@ def _covers(row: dict, res: dict) -> bool:
     # A document's Not needed is stored once, as DOC-NEEDED, and covers today's DOC-MOU /
     # DOC-BUDGET too (flag_decisions.ALIASES), so it holds whichever document rule is live.
     import flag_decisions
-    if flag_decisions.switch_key(_s(row.get("flag_code"))) != flag_decisions.switch_key(_s(res.get("code"))):
-        return False
-    item = _s(row.get("item"))
-    return not item or item == _s(res.get("item"))
+    return flag_decisions.covers(_s(row.get("flag_code")), _s(row.get("item")),
+                                 _s(res.get("code")), _s(res.get("item")))
 
 
 def kind_label(entity: str, donor_type: str) -> str:
@@ -192,12 +190,14 @@ def covering(snap: dict | None, grant: dict, code: str, item: str) -> dict | Non
     the Documents box, which shows each document's Not needed whether or not its rule runs."""
     if not snap:
         return None
+    import flag_decisions
     probe = {"code": code, "item": item}
+    one = lambda r: flag_decisions.per_item(_s(r.get("flag_code")), _s(r.get("item")))  # noqa: E731
     own = snap["by_grant"].get(_s(grant.get("grant_id")), [])
-    hit = next((r for r in own if _s(r.get("item")) and _covers(r, probe)), None)
+    hit = next((r for r in own if one(r) and _covers(r, probe)), None)
     if hit:
         return _off(hit, "grant")
-    d = next((d for d in snap["defaults"] if _s(d.get("item")) and _default_fits(d, grant)
+    d = next((d for d in snap["defaults"] if one(d) and _default_fits(d, grant)
               and _covers(d, probe)), None)
     return _off(d, "default") if d else None
 

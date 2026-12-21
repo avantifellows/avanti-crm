@@ -37,9 +37,12 @@ def test_render_grant_draws_boxes_beside_the_rail():
 def test_status_shows_once_in_the_header_and_board_poc_beside_it():
     src = _render_grant()
     assert src.count("statusMenu(g,GS)") == 1 and "statusPill(" not in src
-    det = src[src.index("var det="):src.index("_grantRenewalCard(p)")]
-    assert "statusMenu" not in det and "'Status'" not in det
-    head = src[:src.index("var det=")]
+    # Details is drawn by grant_details.js from field_stages.py since PR 7: no status there.
+    det = (ROOT / "apps_script" / "modules" / "grant_details.js").read_text()
+    assert "statusMenu" not in det and "'status'" not in det
+    import field_stages
+    assert "status" not in field_stages.BY_KEY
+    head = src[:src.index("_gDetailsHtml(")]
     assert "statusMenu(g,GS)" in head and "p.board_poc" in head and "Board POC" in head
 
 
@@ -50,11 +53,13 @@ def test_grant_page_links_clearly_to_its_account():
 
 
 def test_details_holds_the_old_rail_and_renewal_buttons():
-    src = _render_grant()
-    det = src[src.index("var det="):src.index("var _docs=")]
+    # Since PR 7 the fields come from field_stages.py and grant_details.js draws them by stage.
+    import field_stages
+    labels = {f["group"] for f in field_stages.FIELDS} | {f["label"] for f in field_stages.FIELDS}
     for label in ("Pipeline", "Term and people", "Classification", "FR POC", "Ops POC", "Line-item adherence", "Cost centres"):
-        assert label in det, label
-    assert "_grantRenewalCard(p)" in det
+        assert label in labels, label
+    assert "_gDetailsHtml(p,opt)" in _render_grant()
+    assert "_grantRenewalCard(p)" in (ROOT / "apps_script" / "modules" / "grant_details.js").read_text()
 
 
 FIT = (ROOT / "apps_script" / "modules" / "fit_rail.js").read_text()

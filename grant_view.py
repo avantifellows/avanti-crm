@@ -26,6 +26,8 @@ meetings, comms, pickers), plus:
                 the closed ones and runs the flag-task sync on read (grant_tasks)
   money         grant_money.view: committed, received, pending, scheduled; by_year; the payouts
                 and linked gifts in date order; the account's gifts that could be linked (PR 6)
+  details       field_stages.layout: each Details field's mode at the grant's stage (PR 7)
+  documents     grant_documents.view: Needed / Not needed per document, "N of M needed" (PR 7)
 
 WHICH TASKS. An item from getTodos(account) counts when its grant_id is this grant (reporting
 rows, meetings, submission deadlines), or when it is a manual task (`tasks` table) whose Grant
@@ -68,10 +70,11 @@ import flag_suppressions
 import webdb
 from apierrors import UserError
 
-# The engine's `box` names → the grant page's box keys. Renewal is drawn inside Details, and the
-# AI concern in the AI read. Anything the map does not name keeps its own name.
+# The engine's `box` names → the grant page's box keys. Renewal is drawn inside Details, the AI
+# concern in the AI read, payouts in the Disbursement schedule. Anything the map does not name
+# keeps its own name (meetings, comms: the proposed rules switched off in flag_decisions.py).
 PAGE_BOX = {"renewal": "details", "ai_read": "ai", "budget": "budget",
-            "documents": "documents", "reporting": "reporting"}
+            "documents": "documents", "reporting": "reporting", "payouts": "disb"}
 
 
 def page_box(r: dict) -> str:
@@ -185,11 +188,14 @@ def grant_tasks(user, g: dict, account_id: str, results: list | None = None) -> 
 
 def getGrantPage(user, grant_id):
     """Everything the grant page draws, in one call (see the module docstring)."""
+    import field_stages
+    import grant_documents
     import grant_funnel
     import grant_money
     p = grant_core(user, grant_id)
     g = p["grant"]
-    results = flags_for(g)
+    snap = flag_suppressions.snapshot()
+    results = flags_for(g, dict(flag_engine.context(), suppress=snap))
     by_box: dict[str, list] = {}
     for r in results:
         by_box.setdefault(r["page_box"], []).append(r)
@@ -202,8 +208,20 @@ def getGrantPage(user, grant_id):
                                     "flags": results}]),
         switch_offs=flag_suppressions.history(grant_id),
         tasks=grant_tasks(user, g, p["account_id"], results),
-        money=grant_money.view(g))   # the Committed and received box (grant_money.py, PR 6)
+        money=grant_money.view(g),   # the Committed and received box (grant_money.py, PR 6)
+        details=field_stages.layout(g, fr_poc=p.get("fr_poc", ""), board_poc=p.get("board_poc", "")),
+        documents=grant_documents.view(g, snap, who=_who_fn()))
     return p
+
+
+def _who_fn():
+    names = None
+
+    def who(email):
+        nonlocal names
+        names = _names_by_email() if names is None else names
+        return _who(email, names)
+    return who
 
 
 # --- the account page (PR 8) ------------------------------------------------------------

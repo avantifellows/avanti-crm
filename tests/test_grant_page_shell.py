@@ -174,7 +174,8 @@ function _taskIsOpen(r){var s=String((r&&r.status)||'').toLowerCase();return s!=
 
 
 def _render(payload: dict) -> str:
-    js = (_DOM + _SRC + _PAGE_STUBS + (MODS / "issues.js").read_text() + "\n" + (MODS / "grant_page.js").read_text() +
+    js = (_DOM + _SRC + _PAGE_STUBS + "".join((MODS / f).read_text() + "\n" for f in
+                                              ("issues.js", "grant_details.js", "grant_documents.js", "grant_page.js")) +
           f"\nPAYLOAD={json.dumps(payload)};renderGrant('GR-EXF');process.stdout.write(JSON.stringify(VIEW));")
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
@@ -194,6 +195,11 @@ def _payload(**kw):
          "tasks": {"items": [{"task_id": "TASK-MINE", "store": "tasks", "grant_id": "GR-EXF",
                               "text": "Send the Q3 report", "lane": "focus", "status": "Open"}]}}
     p.update(kw)
+    # What getGrantPage adds since PR 7, worked out by the same server code.
+    import field_stages
+    import grant_documents
+    p.setdefault("details", field_stages.layout(p["grant"], fr_poc=p["fr_poc"], board_poc=p["board_poc"]))
+    p.setdefault("documents", grant_documents.view(p["grant"], {}))
     return p
 
 
