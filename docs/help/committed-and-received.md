@@ -32,9 +32,16 @@ Payouts and gifts in one table, in date order (payouts with no date come last):
 ## Link a gift
 
 A payout reads **Due** until a gift covers it, and most older gifts are not linked to their grant
-yet. **Link a gift ▾** on a payout row lists this account's gifts that are tied to no grant, the one
-matching the payout's amount first. Picking one links it to the grant: it then counts as received
+yet. **Link a gift ▾** lists this account's gifts that are tied to no grant. It is under the table
+whenever there is a gift to link, whether or not the grant has payouts, and on each unpaid payout
+row, where the gift matching the payout's amount comes first. Picking one links it to the grant: it then counts as received
 here, and stops counting as the account's own giving on the account page and on Giving.
+
+To undo a link, click **×** on the gift's row: the gift stays on the account.
+
+You can do the same from the [account page](page:view-account-detail): the **Donations** table has a
+**Grant** column, with **Link to a grant ▾** on a gift tied to none and **change** on a linked one. A
+gift can only pay a grant of the same account and the same entity.
 
 **Gifts not linked to a grant →**, under the table, opens a list for finance of every gift that
 could belong to a committed grant: from an account with a committed grant of the same entity, dated

@@ -76,6 +76,25 @@ def test_viewer_sees_no_editing():
 
 
 @needs_node
+def test_a_grant_with_no_payouts_can_still_link_a_gift():
+    """Most grants have no payouts entered: the button cannot live on a payout row alone."""
+    m = {"grant_id": "GR-EXF", "summary": {"currency": "INR"}, "rows": [], "by_year": [],
+         "linkable": _money()["linkable"]}
+    g = {"grant_id": "GR-EXF", "currency": "INR"}
+    h = _render(m, g)
+    assert "Link a gift" in h and "1 gift on this account tied to no grant" in h
+    assert "Link a gift" not in _render(m, g, can=False)
+    assert "Link a gift" not in _render({**m, "linkable": []}, g), "nothing to link, no button"
+
+
+@needs_node
+def test_a_linked_gift_can_be_taken_off():
+    g = {"grant_id": "GR-EXF", "currency": "INR"}
+    assert "_gmUnlinkGift(" in _render(_money(), g)
+    assert "_gmUnlinkGift(" not in _render(_money(), g, can=False)
+
+
+@needs_node
 def test_empty_grant():
     h = _render({"grant_id": "GR-EXF", "summary": {"currency": "INR"}, "rows": [], "by_year": []},
                 {"grant_id": "GR-EXF", "currency": "INR"})

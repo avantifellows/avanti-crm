@@ -177,7 +177,9 @@ reads **Not given yet**. A gift not in the bank
 yet carries an amber **on its way** tag and sits outside the total; an employer match sits under
 the gift it matched. A gift with a filed receipt has a **Receipt ↗** link (**80G ↗** for an AF
 India 80G receipt) in the last column: it opens the PDF through the CRM, so you don't need access
-to the Finance drive. An AF India row marked **Year total (audited accounts)** is a donor's total
+to the Finance drive. If the account has a grant, the **Grant** column says which one each gift
+pays: click **Link to a grant ▾** to set it, or **change** to move the link or take it off. A linked
+gift counts as received on its grant, not as the account's own giving. An AF India row marked **Year total (audited accounts)** is a donor's total
 for one fiscal year from AF India's audited accounts, which is how giving before FY27 got into the
 CRM. **Workplace matches** (folded) lists matches this organisation paid for its employees: soft
 credit, not counted in its own giving.

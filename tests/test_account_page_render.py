@@ -64,7 +64,7 @@ var document={getElementById:function(){return null;},querySelector:function(){r
 var GBOXES=[['documents','Documents','delivery'],['reporting','Reporting','delivery'],['budget','Budget and utilisation','money']];
 """
 
-_REAL = ("issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js", "donor_renewal.js")
+_REAL = ("gift_link.js", "issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js", "donor_renewal.js")
 
 
 def _stubs() -> str:
@@ -333,3 +333,40 @@ def test_get_todos_carries_a_manual_tasks_grant(crm_full):
                                "created_by": "test", "created_at": now})
     got = {t["task_id"]: t for t in server.getTodos(crm_full.user)["items"] if t["store"] == "tasks"}
     assert got["T-G"]["grant"] == "FY27" and got["T-A"]["grant"] == ""
+
+
+# --- Which grant a gift pays (gift_link.js, 22 Dec 2026) ---------------------------------------
+def _gift_page(gift=None, grants=None, readonly=False):
+    p = json.loads(json.dumps(IND))
+    p["donations"]["rows"] = [{"donation_id": "D9", "date": "2026-12-07", "amount": "500000", "currency": "INR",
+                               "entity": "AF India", "tag_type": "Individual", "kind": "", **(gift or {})}]
+    p["grants"] = grants if grants is not None else [
+        _grant("OLD", "Org-wide", "Grant Complete / Ended", start_date="2025-04-01", end_date="2026-03-31"),
+        _grant("NEW", "Org-wide FY27", "Approved", start_date="2026-04-01", end_date="2027-03-31")]
+    return _render(p, readonly=readonly)["view"]
+
+
+def test_an_unlinked_gift_offers_the_accounts_grants():
+    assert "<th>Grant</th>" in _gift_page() and "Link to a grant" in _gift_page()
+    assert "Link to a grant" not in _gift_page(readonly=True)
+
+
+def test_a_linked_gift_names_its_grant():
+    v = _gift_page({"grant_id": "NEW"})
+    assert "Link to a grant" not in v and "_glMenu(this" in v, "it can still be changed"
+    assert "go(\'grant\',\'NEW\')" in v or "go('grant','NEW')" in v
+
+
+def test_no_link_where_none_would_be_accepted():
+    assert "Link to a grant" not in _gift_page({"entity": "AF USA"}), "the other entity's gift"
+    assert "Link to a grant" not in _gift_page({"tag_type": "Corpus"}), "a corpus gift belongs to no grant"
+    assert "<th>Grant</th>" not in _gift_page(grants=[]), "no grants: no column"
+
+
+def test_grants_offered_put_the_one_covering_the_date_first():
+    js = ("function _arch(v){return v==='1';}" + (MODS / "gift_link.js").read_text() +
+          "var g=[{grant_id:'OLD',start_date:'2025-04-01',end_date:'2026-03-31'},{grant_id:'GONE',archived:'1'},"
+          "{grant_id:'US',entity:'AF USA'},{grant_id:'NEW',start_date:'2026-04-01',end_date:'2027-03-31'}];"
+          "process.stdout.write(JSON.stringify(_glGrants({date:'2026-12-07',entity:'AF India'},g).map(function(x){return [x.g.grant_id,x.fits];})));")
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    assert json.loads(out.stdout) == [["NEW", True], ["OLD", False]], out.stderr

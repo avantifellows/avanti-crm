@@ -124,7 +124,7 @@ function _gmParts(m,g){
     if(r.kind==='gift')return _gmPill(r.state==='pending'?'pending':'received');
     return _gmPill(r.status==='upcoming'&&!r.date?'nodate':r.status,r.source?'Source: '+r.source:'');};
   C.x.cell=function(r){
-    if(r.kind!=='payout')return '';
+    if(r.kind==='gift')return '<button onclick="_gmUnlinkGift(\''+aesc(gid)+'\',\''+aesc(r.donation_id)+'\')" class="text-zinc-400 hover:text-rose-600 px-1" title="Take this gift off the grant (the gift itself stays)">×</button>';
     return '<button onclick="_gmRemove(\''+aesc(gid)+'\',\''+aesc(r.disb_id)+'\')" class="text-zinc-400 hover:text-rose-600 px-1" title="Remove this payout">×</button>';};
   var cols=[C.date,C.pay,C.rec,C.what,C.st].concat(can?[C.x]:[]);
   var total='<tr class="font-semibold">'+uiTd(C.date,'Total')+uiTd(C.pay,s.payouts?M(s.scheduled)+' <span id="gmOf" class="text-xs text-zinc-500 font-normal">of '+M(s.committed)+'</span>':'<span class="text-zinc-400 font-normal">—</span>')+
@@ -140,6 +140,9 @@ function _gmParts(m,g){
     empty:'No payouts scheduled and no gifts linked yet.'+(can?' Add each payout from the agreement below.':''),
     rowAttr:function(r){var who=r.updated_by?(_who(String(r.updated_by).split('@')[0])||r.updated_by)+(r.updated_at?' · '+String(r.updated_at).slice(0,10):''):'';
       return ' class="align-top'+(r.kind==='gift'?' bg-zinc-50/50':'')+'"'+(who?' title="'+aesc('Last change: '+who)+'"':'');}});
+  // Not only on a payout row: most grants have no payouts entered, and their gifts still need linking.
+  var nl=(m.linkable||[]).length;
+  if(can&&nl)h+='<div class="mt-3"><button class="px-3 py-1.5 rounded-lg border border-teal-600 text-teal-700 text-sm hover:bg-teal-50" onclick="_gmGiftMenu(this,\''+aesc(gid)+'\',\'\')">Link a gift ▾</button> <span class="text-xs text-zinc-500">'+nl+' gift'+(nl===1?'':'s')+' on this account tied to no grant</span></div>';
   h+='<div class="mt-3 text-xs"><a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'unlinked-gifts\')">Gifts not linked to a grant →</a></div>';
   var byYear=yrs.length?yrs.map(function(y){return '<span class="whitespace-nowrap"><span class="text-zinc-500">'+esc(yl(y.year))+'</span> <b class="font-semibold">'+M(y.funds)+'</b>'+(y.carry?' <span class="text-xs text-zinc-500">(incl. '+M(y.carry)+' carry)</span>':'')+'</span>';}).join('<span class="text-zinc-300"> · </span>'):'<span class="text-zinc-500">No yearly amounts entered yet</span>';
   return {figs:figs,byYear:byYear,rows:h,of:'of '+M(s.committed)};}
@@ -267,7 +270,7 @@ function _gmUpload(gid,did){
     rd.readAsDataURL(file);};
   f.click();}
 
-// "Link a gift ▾" on a payout row: a gift on this account not yet tied to a grant
+// "Link a gift ▾", on a payout row or under the table (disb ''): a gift on this account not yet tied to a grant
 // (grant_money.linkable), the one matching the payout's amount first. setDonationGrant links it.
 function _gmGiftMenu(a,gid,disb){
   var m=window._GP&&window._GP.money||{};
@@ -282,5 +285,10 @@ function _gmGiftMenu(a,gid,disb){
 function _gmLinkGift(gid,did){
   run('setDonationGrant',[did,gid],function(r){if(!r||!r.ok){_toast('Could not link the gift',true);return;}
     _gmPopClose();_toast('Gift linked to this grant',false,true);_gmLoad(gid);});}
+
+function _gmUnlinkGift(gid,did){
+  _confirm('Take this gift off the grant? The gift stays on the account, and counts as the account\u2019s own giving again.',function(){
+    run('setDonationGrant',[did,''],function(r){if(!r||!r.ok){_toast('Could not take the gift off',true);return;}
+      _toast('Gift taken off this grant',false,true);_gmLoad(gid);});});}
 
 if(typeof module!=='undefined'&&module.exports)module.exports={_gMoneyHtml:_gMoneyHtml};

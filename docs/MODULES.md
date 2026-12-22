@@ -1667,7 +1667,10 @@ Grant redesign PR 6: the grant's money in one box, page box key `money`, first i
   `current_year_funds` (`server._funds_available`, the figure Giving shows). `rows` interleaves the
   payouts (`grant_disbursements.schedule`, so status and coverage are that module's) with the
   linked gifts, by date, undated last. `linkable`: the account's same-entity gifts tied to no
-  grant, for **Link a gift ▾** (which calls `donation_grants.setDonationGrant`).
+  grant, for **Link a gift ▾** (which calls `donation_grants.setDonationGrant`): on unpaid payout
+  rows, and under the table whenever `linkable` is not empty, since most grants have no payouts.
+  The account page's Donations table links from the gift's side (`apps_script/modules/gift_link.js`:
+  a Grant column, only when the account has a grant), offering the grants the RPC would accept.
   **Edit amounts by year** (a button under the figures) opens `_gmYearsHtml`; a saved
   `fyNN_amount` / `fyNN_carry` goes `_lvPatchCache` → `_gmAmountSaved`, which redraws the figures, the
   header total (`_gHeadTotal`), the same field's other cell and the Budget box, and never the open

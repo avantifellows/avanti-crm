@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**22 Dec 2026 · Link any gift to its grant.** A gift, 80G-receipted ones included, can now be tied to the grant it pays from two places. On the account page, the **Donations** table has a **Grant** column with **Link to a grant ▾**. On the grant page, **Link a gift ▾** now sits under the table in **Committed and received**, even when the grant has no payouts entered; before, it showed only on a payout row. You can also change or remove a link. See [Committed and received](page:committed-and-received).
+
 **22 Dec 2026 · Asks are now called Grants on the account page.** The **Asks** box and its button now say **Grants** and **+ Add grant**, for people and organisations alike. In a donor's **Renewal** box, the expected amount has an **Edit** label: click it, type the new amount and press Enter. That box now shows for people only; an organisation's renewals are on its grants. On Giving, every individual whose renewal hasn't started now reads **Due to renew**, with or without a grant; **Not started** is for organisations. See [the account page](page:view-account-detail).
 
 **22 Dec 2026 · Yearly amounts are easier to find and update at once.** On the grant page, **Edit amounts by year** is now a button right under the **Committed and received** figures. When you change a year's amount, the figures, the total in the page header and the **Budget and utilisation** box all update straight away; before, they kept the old amount until you reloaded. See [Committed and received](page:committed-and-received).
