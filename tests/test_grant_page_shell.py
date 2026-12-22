@@ -302,7 +302,7 @@ def test_render_grant_puts_the_renewal_line_in_the_header():
         "issues.js", "grant_move.js", "grant_details.js", "grant_documents.js", "grant_log.js",
         "committed_renewal.js", "grant_renewals.js", "grant_page.js")) +
         f"\nPAYLOAD={json.dumps(js_payload)};renderGrant('GR-EXF');process.stdout.write(JSON.stringify(VIEW));")
-    out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)   # stdin: Linux caps one argument at 128 KB
     assert out.returncode == 0, out.stderr
     h = json.loads(out.stdout)
     assert h.index("data-keyfacts") < h.index("data-renewal-line") < h.index('class="pg-wrap"')
