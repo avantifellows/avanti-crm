@@ -211,27 +211,13 @@ def test_start_renewal_creates_next_years_ask_already_linked(crm_full):
     _signed(webdb, end="2027-03-31")
     r = grant_renewals.startRenewal(USER, "GR-SIG")
     n = webdb.one("grants", "grant_id", r["id"])
-    assert n["renews_grant_id"] == "GR-SIG" and n["status"] == "Renewal due"
+    assert n["renews_grant_id"] == "GR-SIG" and n["status"] == "In conversation"
     assert (n["start_date"], n["end_date"]) == ("2027-04-01", "2028-03-31")
     assert float(n["fy28_amount"]) == 900 and not n.get("fy27_amount")
     assert (n["account"], n["grant_type"], n["fc_nfc"], n["cost_centre"]) == ("Acme Trust", "CSR", "FC", "Centre A")
     assert n["grant_code"] and n["grant_code"] != "EXF-SIG"
     with pytest.raises(ValueError):
         grant_renewals.startRenewal(USER, "GR-SIG")                     # one renewal per grant
-
-
-def test_suggested_links_rank_the_same_project_first_and_write_nothing(crm_full):
-    import webdb
-    _seed(webdb)
-    _signed(webdb, "GR-A01", end="2027-03-31", grant_name="North Coaching", cost_centre="Hill Campus")
-    _signed(webdb, "GR-B01", end="2027-03-31", grant_name="Girls Scholarship", cost_centre="")
-    webdb.insert("grants", {"grant_id": "GR-REN", "account": "Acme Trust", "grant_name": "Scholarships",
-                            "status": "Renewal due", "entity": "AF India", "currency": "INR",
-                            "created_by": "t", "created_at": webdb.now_iso()})
-    before = webdb.one("grants", "grant_id", "GR-REN")
-    out = {r["grant_id"]: r for r in grant_renewals.suggestRenewalLinks(USER)["renewals"]}
-    assert out["GR-REN"]["best"]["grant_id"] == "GR-B01", "a spelling slip still matches"
-    assert webdb.one("grants", "grant_id", "GR-REN") == before
 
 
 def test_compliance_flags_a_renewal_not_started(crm_full):

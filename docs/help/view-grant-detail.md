@@ -57,8 +57,8 @@ Details shows the fields that matter at the grant's stage and folds the rest awa
 
 | Stage | Shown | Read-only | Moved to another box |
 |---|---|---|---|
-| **Cultivation** (lead to concept note) | Likelihood, submission deadline, FR POC, Board POC, grant code, donor type, currency, entity | | |
-| **Pipeline** (Renewal due, Sent, final stages) | Likelihood, decision date, term, FR POC, Board POC, grant code, donor type, FC / NFC, currency, entity, renewal | | |
+| **Cultivation** (lead to concept note) | Likelihood, submission deadline, FR POC, Board POC, grant code, donor type, currency, entity; on a grant that renews another, also term and renewal | | |
+| **Pipeline** (Sent, final stages) | Likelihood, decision date, term, FR POC, Board POC, grant code, donor type, FC / NFC, currency, entity, renewal | | |
 | **Committed** (Approved, Signed) | Term, FR POC, Board POC, Ops POC, donor type, FC / NFC, currency, entity, renewal, the money terms (cost centres, flexibility, line-item adherence, utilisation rule, reserves and surplus, Budget app link) | Grant code: the Budget app joins on it, so **Change code** beside it asks first | Meeting cadence → **Meetings**; MoU status → **Documents** |
 | **Ended** | Term, Ops POC, donor type, FC / NFC, currency, entity, renewal, the money terms | Grant code (**Change code**); FR POC and Board POC, set on the account | MoU status → **Documents** |
 | **Rejected, deprioritised or paused** | The reason we lost or passed, donor type, currency, entity | Grant code (**Change code**); FR POC and Board POC, set on the account | |
@@ -252,14 +252,14 @@ Giving page shows the earlier grants beside the renewal, with their money by yea
   *— none*.
 - **Renewal**, on a grant we won (Signed, Approved, or already *Grant Complete / Ended*), is a field
   of its own, separate from Status: **Renewal required**, **Renewal grant created** (with a link to
-  it) or **No renewal needed**. The same field is on Giving's Renewals sheet, which lists only the
-  grants at *Renewal required*.
+  it) or **No renewal needed**. The same field is on Giving's Renewals sheet, which lists a grant
+  until its renewal is won, or none is needed.
 - **When it falls due**: 180 days before the grant's end date. Until then the field reads *Due from*
   and the date; you can still set it early. On the day, the account's FR POC gets a task (*Renew
   ‹grant›*), unless the grant already has an open renewal task. Creating or linking the renewal
   grant, or choosing *No renewal needed*, closes the task.
 - **Create the renewal grant** makes next year's ask, already linked, and shows a link to it. It copies the account, name, type, entity, currency, FC/NFC, Ops POC, cost
-  centre and the money rules; its stage is *Renewal due*, its term starts the day after this one
+  centre and the money rules; its stage is *In conversation*, its term starts the day after this one
   ends (or, if that day has passed, on 1 April of the next year for AF India, 1 January for AF USA)
   and runs a year, and its ask is last year's amount (change it on the new grant). It gets a
   new code. Documents, reports and utilisation are not copied: they

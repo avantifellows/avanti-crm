@@ -80,7 +80,7 @@ def getAgreements(user, include_pipeline: bool = False):
     """One row per committed grant: every document link, what's missing, what's due.
 
     include_pipeline=True also returns grants still being raised (any pipeline-bucket status:
-    Sent / Renewal due / Final stages),
+    Sent / Final stages),
     which have no paperwork yet by definition — off by default so the table is the
     CFO's live book, not the pipeline.
     """

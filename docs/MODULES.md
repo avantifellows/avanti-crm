@@ -84,6 +84,28 @@ the `whatsapp` group of `agent_permissions`): it returns wa.me links for given c
 (`{name}` → goes_by or first name), and skips numbers stored without a country code unless the
 caller passes `default_country_code`. Its `crm_query` still refuses the table (data-assistant `crm.py` `_DENY_TABLES`).
 `listContacts` / `getContactFull`.
+**Contact page, edited in place (`apps_script/modules/contact_page.js` + `contact_edit.py`, Dec 2026).**
+`renderContactDetail` moved here from Preview.html. Every non-auto field of `SCHEMA["Contacts"]` is a
+box on the page (`tests/test_contact_page_render.py` fails if a new one has none), so there is no
+Edit button; `openForm('Contacts')` is for adding. Viewers get the values as text.
+- **Save**: `setContactField(contact_id, field, value, confirmed=False)`, editors only (not in
+  `_READ_OK`), one column at a time and never `saveRecord` (EDIT is full-record there). It keeps what
+  belongs with each field: `account` / `primary_email` / `other_emails` re-file the mail
+  (`email_rekey`), `full_name` carries the tasks that name them and a linked partner's text copy,
+  `partner_id` and `ea_to_contact_id` go through `partner_links` / `ea_links`, `institution` finds or
+  creates the umbrella. Every write is change-logged with the old value.
+- **A question before writing**: `{ok: false, needs_confirm: true, message}` with nothing written, for
+  an address already on another live contact, a new institution, a new partner contact, or a partner
+  who is linked to someone else. The page asks, then sends the same call with `confirmed=true`.
+- **Refusals** are `apierrors.UserError`, so the box can say why and keep what was typed.
+- `getContactChoices()` (editors) gives the account and institution names the boxes suggest, fetched
+  when one is first opened. `setInlineField` on a contact uses `contact_edit.inline_write`, so a list
+  edit of an address re-files mail too. The connector's `agentRenameContact` shares `rename`.
+- **Refetch**: a save that changes other cards marks the page stale; it is fetched again only when no
+  box is focused, unsaved or in flight. An answer that lands after you left the page touches nothing.
+- **Archive / Unarchive** call `setArchived`, as the form does. **Phone** stays apart (above).
+- `_cpDialog` (contact_picker.js) is the "pick one contact" dialog behind Partner and EA to.
+
 **Contact page Activity (`apps_script/modules/contact_activity.js`, Dec 2026).** `getContactFull`
 returns the account timeline as `feed` (account_events: email, Discord, notes, filed by account) and
 the contact's own email as `activity` (the `activity` table, `entity_type="contact"`, matched by the
@@ -104,8 +126,9 @@ until it arrived; `pickContacts` is ~15 ms and ~7 KB. Editor-only (not in `_READ
 may call it (`agent_rpc.ALLOW_READS`). After `assignContact`, the account page adds the row to its
 cached `_dP.contacts` and redraws (`_drawDonor`) instead of refetching `getDonorFull`, unless the
 contact's mail was re-keyed (below), when it refetches in place (`_routeKeep`).
-**Mail follows a linked contact (`email_rekey.py`, Dec 2026).** `assignContact` and `saveRecord` on
-Contacts (create, or an edit that changes `account`, `primary_email` or `other_emails`) call
+**Mail follows a linked contact (`email_rekey.py`, Dec 2026).** `assignContact`, `setContactField`,
+`setInlineField` and `saveRecord` on Contacts (create, or an edit that changes `account`,
+`primary_email` or `other_emails`) call
 `email_rekey.on_contact_saved`, which runs the nightly `email:` pass for that one contact on the
 SQLite `emails` and `account_events` tables: the owning account is `link_profiles.build_email_map`'s
 rule (account_id, else the first account name that resolves) and `counterparties()` drops our own
@@ -118,8 +141,8 @@ with its traceback and leaves the link saved (`assignContact` returns `emails: -
 **Renewal state (`grant_renewals.renewal_state`, Dec 2026).** One definition of a committed grant's renewal: `not_renewing` (no_renewal="1"), `started` (a live grant renews it, `renewals_by_id`) or `not_started`. `needs_renewal` is `not_started` inside the six-month window (the Renewal not started flag). `renewal_brief` adds the year it ends (`year_of`) and the renewing grant's id and stage; `getGivingHistory` sends it as `grants[id].renewal` for committed grants, and `apps_script/modules/committed_renewal.js` draws the Committed sheet's Renewal column for grants ending in the viewed year.
 
 **Goes by (`goes_by`, Nov 2026).** TEXT column, blank by default: the name a message greets the
-contact by when it isn't their first name ("Shar" for Bina Sethi). On the contact form, inline
-on the contact page (`_INLINE_EDIT["contact"]`, drawn by `apps_script/modules/contact_profile.js`),
+contact by when it isn't their first name ("Shar" for Bina Sethi). On the contact form, on
+the contact page (`contact_page.js`),
 and in the connector's agentPatch / saveRecord allowlist (`agent_rpc.FIELDS["Contacts"]`). Drafting
 rule, for people and for Claude: greet by `goes_by` when set, else the first word of `full_name`.
 The receipt PDF keeps the full name (a formal document); its covering email greets by `goes_by`.
@@ -141,9 +164,9 @@ Claude (thank line, attendance check, review-before-send) are the connector's
 links what is in the bucket onto four contact columns (`photo`, `profile_pdf` as `/contact-asset`
 URLs with `?v=`, plus `education` and `work_history` parsed from the PDF by the model; text via
 pdfplumber), filling blanks only and change-logged. `education` and `work_history` are on the
-contact form. The contact page draws them through `apps_script/modules/contact_profile.js`.
+contact form and page (`contact_page.js`).
 Two more editable columns: `profile_summary` (drafted from the PDF when blank) and `talking_point`
-("Open with"). `repair()` runs at startup and fixes object-shaped lines ("{'Title': …}", the model's
+("Talking point"). `repair()` runs at startup and fixes object-shaped lines ("{'Title': …}", the model's
 answer before `_fmt_item`) and job titles that hold a whole LinkedIn experience line (`clean_title`).
 
 **Contact photos (`contact_photo.py`, Dec 2026).** `setContactPhoto(cid, image_b64, mime)` (editor
@@ -917,9 +940,9 @@ EAs at one funder, the team could not tell from the CRM which EA books which par
   EA points at one person.
 - **Rules** (`ea_links.resolve`): a live contact only (never archived, never created from the
   picker), not themselves, not a loop of two. A typed name resolves only when exactly one live
-  contact has it; otherwise `ValueError` naming the problem.
-- **Writes**: the Edit form (SCHEMA ref field **EA to**; `saveRecord` resolves it; EDIT is
-  full-record, so the form round-trips it), the contact page's **EA to** ✎ picker
+  contact has it; otherwise `UserError` naming the problem.
+- **Writes**: the form for a new contact (SCHEMA ref field **EA to**; `saveRecord` resolves it), the
+  contact page's **EA to** picker
   (`setContactEA(contact_id, ea_to)`, editors; a targeted one-column write, never a partial
   `saveRecord`), and the connector (`agentSetEA(contact_id, ea_to_contact_id, confirm,
   if_unchanged)`, preview then confirm; agent_permissions group `edits`). Each logs field
@@ -930,8 +953,8 @@ EAs at one funder, the team could not tell from the CRM which EA books which par
 - **Merge**: `contact_merge.move_rows` → `ea_links.merge_into`: EAs of the dup now assist the
   keeper; the keeper takes the dup's own link when it has none; a self-link is cleared.
 
-UI: `apps_script/modules/ea_links.js` (`_eaRows`, called from the contact header card;
-`_eaPick` reuses the shared contact search `_cpSearch`). Learn: `ea-to`.
+UI: `apps_script/modules/ea_links.js` (`_eaToHtml` and `_eaOfHtml`, called by
+`contact_page.js`; `_eaPick` opens the shared `_cpDialog`). Learn: `ea-to`.
 
 ## Institutions
 **Umbrella entities** that group accounts + contacts and roll up giving — e.g. a
@@ -1003,12 +1026,13 @@ it *does* produce a derived account state: `_account_stage` returns **"Depriorit
 above Contact, below Lapsed) so parked funders (DIV/Dharma/Elevate) stay visible and filterable;
 it reuses the `rejection_reason` field for the "why we passed" note, sits at 0% probability, and is
 outside `_LIVE_GRANT_STATUS`/the `_STAGE_*` sets (so it never counts in the active funnel).
-**Renewal due** (added 2026-12) is a **pipeline** status at **70%** for an existing donor whose
-current grant ends and whose next grant still has to be initiated — logged ahead of a proposal so
-next year's renewals (Giving's next-year view, `getPipeline(-1)`) are pipeline, not a sheet note.
-70% is from the CRM's own history (AF India renewals kept 84% of FY25 money into FY26, 80% of FY26
-into FY27). It has its own phase column, `Renewal`, in `getPipeline` (beside Sent / Final), and the
-Pipeline tile counts its orgs. The grant's **term** is structured
+**Renewal due** was a status for two weeks in Dec 2026 and is retired: renewal is a field
+(`grant_renewals.py`). `webdb._migrate_renewal_due_status` moved its grants to In conversation and
+removed it from the list; `LEGACY_BUCKET` still reads it as pipeline in an old export. An open ask with
+`renews_grant_id` weighs at least `grant_funnel.RENEWAL_PROB` (**70%**) at any stage, through
+`grant_funnel.ask_weight(row)`, the one function that weighs an ask (`giving_stages.weight`,
+`getPipeline`'s `weighted`). 70% is from the CRM's own history (AF India renewals kept 84% of FY25
+money into FY26, 80% of FY26 into FY27). Tests: `tests/test_renewal_ask.py`. The grant's **term** is structured
 **`start_date` / `end_date`** (replacing the old free-text `period`); they drive the
 org-**Lapsed** signal and were backfilled from the FY span. The grant detail page edits
 **every field inline** (no big form — the Grants form is create-only); see [DESIGN.md](DESIGN.md).
@@ -1414,15 +1438,15 @@ gave way to the Lapsed stage in Dec 2026, below.) `grant_budget_flags.TOLERANCE`
 
 ### Giving stages (`giving_stages.py`, 21 Dec 2026)
 Six lanes on Giving instead of three: **Prospecting** (Qualified lead, Outreach made) →
-**Cultivation** (In conversation, Concept note) → **Pipeline** (asks: Renewal due, Sent, Final stages) →
+**Cultivation** (In conversation, Concept note) → **Pipeline** (asks: Sent, Final stages) →
 **Renewals** → **Committed** → **Lapsed**. `getPipeline` ends with `giving_stages.attach(out, …)`,
 which adds per entity:
 
 - `renewals`: every won grant (`grant_renewals.won`: committed, or Ended) whose `end_date` falls in
-  the viewed year (`grant_renewals.year_of`) and whose Renewal field is still Renewal required (state
-  `not_started`: no `no_renewal`, and no live grant renews it, `renewals_by_id`). It carries the
-  grant's three years, `days_left` and `soon` (inside `RENEW_WINDOW_DAYS`, which now only sets the
-  colour).
+  the viewed year (`grant_renewals.year_of`) until its renewal is settled: `not_started` inside
+  `RENEW_WINDOW_DAYS`, or `started` while the renewing grant (`renewals_by_id`) is not won. Each row has
+  `renewal_id`, `renewal_name` and `renewal_status` for the link and its stage. It carries the
+  grant's three years, `days_left` and `soon` (inside the window; it sets the colour).
 - `lapsed`: won grants that ended in the three years before the viewed year, not started (or
   marked No renewal needed), whose account has nothing live in the year in EITHER entity: no grant row
   of the view in a funnel bucket, no open or won grant running into the year. (A funder that
@@ -1430,7 +1454,7 @@ which adds per entity:
   `elsewhere` = "1" when they gave to the other entity more recently (`donor_renewal.primary`): that
   one renews them, or counts them lapsed. The account test is there because
   renewals made before Dec 2026 are not linked.
-- `w` on each grant row: Budgeted × stage probability for open asks (pipeline or cultivation
+- `w` on each grant row: Budgeted × `grant_funnel.ask_weight` for open asks (pipeline or cultivation
   bucket), 0 otherwise and for past years. Each tile sums its own lane's `w`. The old `weighted`
   total (kept, other callers read it) counted every non-Approved/Signed grant with money, so an
   ended grant with money in the year landed at 100% (₹8.1L on AF India FY27).
@@ -1730,23 +1754,23 @@ carries `renewed` and `compliance.flags` adds an amber *Renewal not started* fla
 `renewal`, an *other* issue; it does not make health red). `missing()` gives the Pipeline's ghost
 rows for the year after the grant ends (`year_of`: AF India April–March, AF USA calendar year).
 Writes: `setRenews` (same account, not itself, no loop), `setNoRenewal`, and `startRenewal`, which
-creates the renewal through `server.saveRecord` (status Renewal due, term from the day after, last
-year's amount, `grant_guards.suggest_code`) and then links it. `suggestRenewalLinks` (read-only)
-ranks an unlinked Renewal due grant's candidates by shared words in name and cost centre, for a
-person to confirm. The grant page's **Renewal** box is `_grantRenewalCard(p)`.
+creates the renewal through `server.saveRecord` (status In conversation, term from the day after, last
+year's amount, `grant_guards.suggest_code`) and then links it. The grant page's **Renewal** box is `_grantRenewalCard(p)`.
 
 **Renewal is a field, not a status** (22 Dec 2026): Renewal required, Renewal grant created (a link) or No
 renewal needed. `setRenewalStatus(grant_id, status, renewal_id)` is the one write: `created` (links
 `renewal_id`, or creates the renewal), `not_needed` (refused while a grant renews it) or `required`
 (clears the mark and the link). Nothing new is stored: the link is `renews_grant_id` on the renewing
 grant. `committed_renewal.js` draws it (`_crField`, `_crOptions`, `_crSave`) on Giving's Renewals sheet and
-on the grant page. `giving_stages.grant_stages` lists only Renewal required, and `_shLane` puts the
-renewal grant in the lane of its own status.
+on the grant page. `giving_stages.grant_stages` lists a grant until its renewal is won or not needed
+(`_crSettled` is the browser's copy of that test, for the redraw after a save), and `_shLane` puts the
+renewal grant in the lane of its own status. `field_stages.layout` shows Renewal and Term on a renewal
+still in Cultivation.
 
 **Due 180 days before the end date, with a task** (`renewal_tasks.py`, 22 Dec 2026). `in_window` is the one
 test: the Renewals list, the flag, the next move and the field (*Due from ‹date›* before it;
 `_CR_DAYS` in `committed_renewal.js`) all use it. The nightly step `housekeeping step renewal_tasks` makes one
-task per grant on the Renewals lists (this year's and next year's), owned by the account's FR POC
+task per grant at Renewal required on the Renewals lists (this year's and next year's), owned by the account's FR POC
 (`task_owner`), linked to the flag REN-NOTSTARTED. It skips a grant that has had one, one whose open task
 already says "renew", and one with the flag switched off. `settle` closes the task from the Renewal
 field and reopens it when the field goes back; it never reopens a task a person closed.
@@ -2218,7 +2242,7 @@ in `list_admin`, invalidated on any list edit; an unseeded DB falls back to the 
 (`STAGE_*`, `ASK_STAGE_PROB`, `LIVE_GRANT_STATUS`), `funnel()`, `bucket(status)`
 (committed / pipeline / cultivation / '', award + legacy labels folded in), `grant_phase`
 (committed / proposal — Cost Centres, grant guards, summaries), `phase_column` (getPipeline's
-Sent / Renewal / Final / Approved / Signed; an admin-added pipeline status lands in Sent) and
+Sent / Final / Approved / Signed; an admin-added pipeline status lands in Sent) and
 `client_map()` (shipped as `webBootstrap.funnel`, read by `_gfBucket` / `_askProb` in the SPA for
 the Giving lanes, status pills and the donor page). server.py re-exports the old underscore names.
 `priorities` (daily brief), `compliance.getAgreements(include_pipeline)` and `comms_plan` scopes

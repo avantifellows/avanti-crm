@@ -11,7 +11,7 @@ Written 19 Dec 2026 from `main` at 30f7255, with counts from the live CRM on the
 | Stage | Statuses | Funnel bucket | Live grants, 19 Dec |
 |---|---|---|---|
 | Cultivation | Qualified lead, Outreach made, In conversation, Concept note | cultivation | 92 |
-| Pipeline | Sent, Renewal due, Final stages of approval | pipeline | 40 (18 of them Renewal due) |
+| Pipeline | Sent, Final stages of approval | pipeline | 40 (18 of them renewals, in Cultivation since 22 Dec 2026) |
 | Committed | Approved, Signed | committed | 82 (61 AF India, 21 AF USA) |
 | Ended | Grant Complete / Ended | out | 62 |
 | Rejected | Rejected | out | 65 |
@@ -116,7 +116,7 @@ Three things already have a task, so their flags should link to it rather than m
 | COMMS-NOPLAN | a deliverable, ask or engagement is added | Not needed; or an AF USA default | new task |
 | FIELDS-STAGE | every listed field is filled | Not needed, per field | one task for the grant; stays open until every field is filled or marked Not needed |
 | DECISION-PASSED | the status moves on, or the date moves | Don't flag | new task |
-| RENEWAL-ASK-LATE | the ask moves past Renewal due | Don't flag | new task |
+| RENEWAL-ASK-LATE | the renewal ask moves to Sent | Don't flag | new task |
 | SUBMIT-SOON | the proposal link is added | Don't flag | new task; must not close just because the deadline passed |
 
 ## The catalogue at a glance
@@ -148,7 +148,7 @@ Colour is today's, then the proposed one where it changes. "In Issues" says whet
 | COMMS-NOPLAN | "No comms plan" | none → amber | Committed | Comms | no | 57 (R) | proposed |
 | FIELDS-STAGE | "N fields to fill for this stage" | none → amber | Cultivation, Pipeline, Committed | Details | no | full list: 92 / 40 / 81; core list: 51 / 11 / 44 (R) | proposed |
 | DECISION-PASSED | "Decision was due ‹date›; still ‹status›" | none → amber | Pipeline | Details | no | 0 (R) | proposed |
-| RENEWAL-ASK-LATE | "Current grant ends ‹date›; ask still at Renewal due" | none → red under 60 days | Pipeline (Renewal due) | Details › Renewal | no | 0 today; 18 by end of January (R) | proposed |
+| RENEWAL-ASK-LATE | "Current grant ends ‹date›; ask still at ‹status›" | none → red under 60 days | Cultivation (renewal asks) | Details › Renewal | no | 0 today; 18 by end of January (R) | proposed |
 | SUBMIT-SOON | "Due ‹date›; Documents › Proposal is empty" | none → amber | Cultivation | Documents | no | 0 (R) | proposed |
 
 Warnings that are not flags, drawn straight on a page, are listed in their own section further down (account clean-up, overdue tasks, Giving's age columns, the disbursement pills).
@@ -337,7 +337,7 @@ This catalogue covers grants. These warnings sit on accounts, contacts or settin
 - **Board 4's full list** fires on 92 of 92 Cultivation, 40 of 40 Pipeline and 81 of 82 Committed grants (R). The fields that cause it: submission deadline (blank on all 92 Cultivation grants), decision date (blank on 39 of 40 Pipeline grants), likelihood (blank on 90 Cultivation, 35 Pipeline grants), Ops POC (blank on 63 Committed), Reserves and surplus (blank on 72 Committed).
 - **A core list** that works today:
   - Cultivation: FR POC, donor type, currency and entity. Fires on 51 of 92, nearly all for a missing FR POC (48).
-  - Pipeline: term, FR POC, an amount for FY27–FY29, and for Renewal due the grant it renews. Fires on 11 of 40.
+  - Pipeline: term, FR POC, an amount for FY27–FY29. Fires on 11 of 40.
   - Committed: term, FR POC, FC/NFC, and on AF India the four money terms (cost centres, flexibility, line-item adherence, utilisation rule). Fires on 44 of 82.
 - **Duplicate.** The Committed list overlaps the account page's "Missing on the grant" (`_grant_completeness`). Merge them: one list of required fields per stage, used by both.
 - **Clears** field by field. "Don't flag" per field, not for the whole flag.
@@ -350,8 +350,8 @@ This catalogue covers grants. These warnings sit on accounts, contacts or settin
 
 ### RENEWAL-ASK-LATE: renewal ask not sent, current grant ends soon
 
-- **Rule.** A grant at Renewal due whose renewed grant (`renews_grant_id`) ends within 60 days. Red.
-- **Fires on** 0 today. All 18 Renewal-due asks are linked to the grant they renew, and all 18 of those end within 120 days (R), so all 18 turn red at once around the end of January 2027.
+- **Rule.** A renewal ask with no proposal out (Cultivation) whose renewed grant (`renews_grant_id`) ends within 60 days. Red.
+- **Fires on** 0 today. All 18 renewal asks are linked to the grant they renew, and all 18 of those end within 120 days (R), so all 18 turn red at once around the end of January 2027.
 - **Overlap.** REN-NOTSTARTED covers the old grant until a renewal is started; this covers the new ask after. They do not fire together on the same pair. Consider amber at 90 days and red at 30, so the warning arrives in two steps.
 
 ## Stage × flag matrix
@@ -374,7 +374,7 @@ Which flags can fire at each stage. ● fires today · ○ proposed · blank nev
 | COMMS-NOPLAN | | | ○ | | | |
 | FIELDS-STAGE | ○ | ○ | ○ | | | |
 | DECISION-PASSED | | ○ | | | | |
-| RENEWAL-ASK-LATE | | ○ (Renewal due) | | | | |
+| RENEWAL-ASK-LATE | ○ (renewal asks) | | | | | |
 | SUBMIT-SOON | ○ | | | | | |
 | Account clean-up "Missing on the grant" (not a flag) | ● | ● | ● | ● | ● | ● |
 
@@ -394,7 +394,6 @@ Which flags can fire at each stage. ● fires today · ○ proposed · blank nev
 | FC / NFC | not shown | 7 blank | 15 blank ✱ |
 | Currency and entity | 2 blank ✱ | 0 blank | 0 blank |
 | Amount, FY27–FY29 | not shown | 11 blank ✱ | 19 blank (many Committed grants end in FY26 or CY2026) |
-| Renews (Renewal due only) | not shown | 0 of 18 blank ✱ | not shown |
 | Cost centres (moved to Budget) | not shown | not shown | 24 blank ✱ (AF India) |
 | Flexibility | not shown | not shown | 25 blank ✱ (AF India) |
 | Line-item adherence | not shown | not shown | 37 blank ✱ (AF India) |

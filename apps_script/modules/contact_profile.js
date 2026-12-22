@@ -1,8 +1,6 @@
-// Contact page: the goes-by name (inline-editable), the photo (editors upload / replace it), profile summary, talking point, education, recent roles
-// and profile PDF.
-// Backend: contact_profile.py (files in the private bucket, served by /contact-asset/<cid>/<file>;
-// the four fields live on the contact row). Lives here because Preview.html may only shrink:
-// renderContactDetail calls _ctcPhoto / _profileRows by name.
+// Contact page: the photo by the name (editors upload / replace it).
+// Backend: contact_photo.py; the files sit in the private bucket and are served by
+// /contact-asset/<cid>/<file> (contact_profile.py). contact_page.js calls _ctcPhoto by name.
 (function(){
   // The photo by the name. Editors click it (or the empty circle) to upload or replace it:
   // setContactPhoto (contact_photo.py) writes only the photo, and the circle is redrawn in place.
@@ -30,24 +28,5 @@
       },function(){var b=document.getElementById('ctcPhoto');if(b)b.style.opacity='';});
     };
     r.readAsDataURL(f);
-  };
-  function lines(t){
-    var xs=String(t||'').split('\n').map(function(x){return x.trim();}).filter(Boolean);
-    return xs.length?xs.map(function(x){return '<div>'+esc(x)+'</div>';}).join(''):'<span class="text-zinc-400">—</span>';
-  }
-  // row(label, html) is the contact page's own cell builder, passed in so the cells match.
-  window._profileRows=function(c,row){
-    if(!c)return '';
-    var pdf=c.profile_pdf?'<a href="'+esc(c.profile_pdf)+'" target="_blank" rel="noopener" class="text-teal-700 hover:underline">Open PDF ↗</a>'
-                         :'<span class="text-zinc-400">—</span>';
-    // The summary and talking point read as prose, so they take the full width of the grid.
-    var wide=function(k,v){return '<div class="col-span-2 md:col-span-4">'+row(k,v)+'</div>';};
-    // Goes by: the name a message greets them by ("Sam" for Samantha). Blank = first name.
-    // The hint sits in the label, not the cell: the inline editor seeds itself from the cell's text.
-    return row('Goes by <span class="normal-case font-normal text-zinc-400">(blank = first name)</span>',
-               _inlineText('contact',c.contact_id,'goes_by',c.goes_by||''))+
-      (c.profile_summary?wide('Profile summary','<div class="max-w-3xl">'+esc(c.profile_summary)+'</div>'):'')+
-      (c.talking_point?wide('Open with','<div class="max-w-3xl">'+esc(c.talking_point)+'</div>'):'')+
-      row('Education',lines(c.education))+row('Recent roles',lines(c.work_history))+row('LinkedIn profile',pdf);
   };
 })();

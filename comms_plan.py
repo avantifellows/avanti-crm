@@ -503,7 +503,7 @@ def account_plan(account_id: str) -> dict:
 
 
 # Grants worth planning comms against. Committed by default: 55 of the 253 live grants on
-# prod. Pipeline adds the pipeline bucket (Sent, Renewal due, Final stages) and the worked
+# prod. Pipeline adds the pipeline bucket (Sent, Final stages) and the worked
 # cultivation rungs; the 67 Qualified leads are cold and would drown the grid, so they are
 # reachable only by asking for them. Buckets come from grant_funnel, so a status added in the
 # Lists admin lands in the right scope without a code change.

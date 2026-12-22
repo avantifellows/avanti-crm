@@ -116,7 +116,7 @@ CASES = [
     # Not committed: nothing at all, however much is missing.
     *[_g(f"G-{i}", "Example Foundation", s, f"EXF-X{i}", mou_link="", budget_link="",
          end_date="2026-10-01", reporting_frequency="Quarterly")
-      for i, s in enumerate(("Sent", "Renewal due", "Final stages of approval", "Qualified lead",
+      for i, s in enumerate(("Sent", "Concept note", "Final stages of approval", "Qualified lead",
                              "Concept note", "Grant Complete / Ended", "Rejected", "On hold",
                              "Deprioritized", ""))],
     _g("G-PIPE", "Acme Trust", "Sent", "ACM-PIPE", mou_link="", budget_link=""),

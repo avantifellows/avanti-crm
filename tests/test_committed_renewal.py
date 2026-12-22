@@ -74,6 +74,7 @@ node = pytest.mark.skipif(shutil.which("node") is None, reason="node not install
 def _js(body: str):
     src = ("function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');}\n"
            + "function _shDate(d){return d;}\n"
+           + "function _gfBucket(s){return /^(approved|signed)$/i.test(s||'')?'committed':'';}\n"
            + (ROOT / "apps_script" / "modules" / "committed_renewal.js").read_text() + "\n" + body)
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(src)
@@ -112,7 +113,7 @@ def test_the_column_shows_only_grants_ending_in_the_viewed_year():
 def test_the_renewal_field_is_marked_and_links_the_grant_that_renews_it():
     got = _js("""
       var b=function(x){return Object.assign({grant_id:'G-1',account_id:'ACC-EXAMPLE',entity:'AF India',end_date:'2027-03-31',renewal_id:'',renewal_name:'',renewal_status:''},x);};
-      var on=b({state:'started',renewal_id:'G-R',renewal_name:'Labs FY28',renewal_status:'Renewal due'});
+      var on=b({state:'started',renewal_id:'G-R',renewal_name:'Labs FY28',renewal_status:'In conversation'});
       var g=function(id,x){return Object.assign({grant_id:id,grant_name:id,entity:'AF India',status:'Sent',end_date:'2028-03-31',renews_grant_id:''},x);};
       var all=[g('G-1',{status:'Signed',end_date:'2027-03-31'}),g('OK'),g('USA',{entity:'AF USA'}),g('EARLIER',{end_date:'2026-03-31'}),
                g('TAKEN',{renews_grant_id:'G-9'}),g('DEAD',{status:'Rejected'})];
@@ -121,7 +122,7 @@ def test_the_renewal_field_is_marked_and_links_the_grant_that_renews_it():
         later:_crField(b({state:'not_started',end_date:'2099-03-31'}),false,true), opts:_crOptions(b({state:'not_started'}),all), optsOn:_crOptions(on,all)}));
     """)
     assert ">Renewal grant created<" in got["on"] and 'href="#grant/G-R"' in got["on"] and "Labs FY28 ↗" in got["on"]
-    assert "Renewal due" not in re.sub(r'title="[^"]*"', "", got["on"]), "the next grant's stage is in the hover only"
+    assert "· In conversation<" in got["on"], "and the stage it has reached"
     assert "_crOpen" in got["on"] and "_crOpen" not in got["ro"], "a viewer cannot change it"
     assert ">No renewal needed<" in got["no"] and "href" not in got["no"]
     assert ">Renewal required<" in got["unset"] and "bg-rose-100" in got["unset"]
@@ -141,3 +142,13 @@ def test_an_af_usa_mirror_grant_has_its_own_state_and_raises_no_flag():
     assert grant_renewals.renewal_state({**m, "entity": "AF USA"}, set()) == "not_started", \
         "AF USA's own grants on its account are not a mirror"
     assert grant_renewals.renewal_state(_g("G-N", account_id="ACC-EXAMPLE", end_date=soon), set()) == "not_started"
+
+
+@node
+def test_a_renewal_is_settled_once_won_or_not_needed():
+    got = _js("""
+      var b=function(st,rs){return {state:st,renewal_status:rs||''};};
+      console.log(JSON.stringify([b('not_started'),b('started','In conversation'),b('started','Sent'),b('started','Rejected'),
+        b('started','Approved'),b('started','Grant Complete / Ended'),b('not_renewing')].map(_crSettled)));
+    """)
+    assert got == [False, False, False, False, True, True, True]

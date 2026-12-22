@@ -11,10 +11,12 @@ THE MODEL. Two grant columns:
   * `no_renewal`       "1" when an ending grant will not be renewed (TEXT flag, "" = unset).
 
 A grant's RENEWAL is a field of its own, never its status (Akshay, 22 Dec 2026), with three values:
-  * Renewal required        neither of the two below. The only one Giving's Renewals sheet lists.
+  * Renewal required        neither of the two below.
   * Renewal grant created   a live grant renews it (`renews_grant_id` on that grant), shown as a link.
+                            Giving's Renewals sheet lists it, like Renewal required, until that grant is won.
   * No renewal needed       `no_renewal`.
-The status stays what the grant itself is: Signed, Ended. `setRenewalStatus` is the one write behind
+The status stays what the grant itself is: Signed, Ended. The renewing grant starts at In conversation
+and moves like any ask, weighing at least 70% (grant_funnel.ask_weight). `setRenewalStatus` is the one write behind
 the field, on Giving's Renewals sheet and on the grant page.
 
 A grant NEEDS a renewal when it is committed (grant_funnel.bucket), it ends within
@@ -31,7 +33,7 @@ import grant_funnel
 import webdb
 
 RENEW_WINDOW_DAYS = 180          # a renewal falls due this long before the grant ends (Akshay, 22 Dec 2026)
-# What Start renewal accepts and suggestRenewalLinks offers: a grant we won, i.e. committed
+# What Start renewal accepts: a grant we won, i.e. committed
 # (grant_funnel.bucket, like every other "is it committed?" question) or already ended.
 ENDED = "Grant Complete / Ended"
 
@@ -215,7 +217,7 @@ _CARRY = ("account", "grant_name", "grant_type", "entity", "currency", "fc_nfc",
 
 def startRenewal(user, grant_id):
     """Create next year's ask for a grant we won (Approved, Signed, or already Ended), linked to
-    it: stage Renewal due, the term starting the day after the old one ends (or, if that day has
+    it: stage In conversation, the term starting the day after the old one ends (or, if that day has
     passed, at the start of the next year that has not begun), a year long, and the grant's last
     year's amount as the ask (change it on the new grant's page). Created through saveRecord,
     the path the web form uses."""
@@ -244,7 +246,7 @@ def startRenewal(user, grant_id):
         new_end = start + _dt.timedelta(days=364)
     yy, last = year_of(start, ent), _amount(g, year_of(end, ent))
     vals = {k: g.get(k) or "" for k in _CARRY}
-    vals.update({"status": "Renewal due", "start_date": start.isoformat(), "end_date": new_end.isoformat(),
+    vals.update({"status": "In conversation", "start_date": start.isoformat(), "end_date": new_end.isoformat(),
                  "grant_code": grant_guards.suggest_code(webdb.rows("grants"), g.get("account") or "",
                                                          g.get("grant_name") or "", ent,
                                                          webdb.rows("budget_lines"))})
@@ -302,44 +304,3 @@ def setRenewalStatus(user, grant_id, status, renewal_id=""):
     return {"ok": True, "state": NOT_RENEWING if status == "not_needed" else STARTED if r else NOT_STARTED,
             "renewal_id": r.get("grant_id") or "", "renewal_name": r.get("grant_name") or r.get("grant_code") or "",
             "renewal_status": r.get("status") or ""}
-
-
-# ── Linking renewals made before the link existed ──
-def _words(s: str) -> set:
-    import re
-    stop = {"coe", "the", "and", "project", "grant", "school", "programme", "program", "centre", "center"}
-    return {w for w in re.findall(r"[a-z]{3,}", (s or "").lower()) if w not in stop}
-
-
-def _shared(a: set, b: set) -> int:
-    """Words in common, allowing a spelling slip (Scholarships / Scholarship, a place spelt two ways)."""
-    import difflib
-    return sum(1 for w in a if any(w == x or difflib.SequenceMatcher(None, w, x).ratio() >= 0.85 for x in b))
-
-
-def suggestRenewalLinks(user):
-    """Read-only: for each live grant in Renewal due with no `renews_grant_id`, the account's
-    earlier grants ranked by shared words in their name and cost centre. A person confirms each
-    pair (setRenews); nothing is written here."""
-    grants = [g for g in webdb.rows("grants") if _live(g)]
-    fz = grant_funnel.funnel()
-    out = []
-    for r in grants:
-        if (r.get("status") or "") != "Renewal due" or r.get("renews_grant_id"):
-            continue
-        rw = _words((r.get("grant_name") or "") + " " + (r.get("cost_centre") or ""))
-        cands = []
-        for g in grants:
-            if g is r or (g.get("account") or "") != (r.get("account") or "") \
-                    or not won(g.get("status"), fz):
-                continue
-            score = _shared(rw, _words((g.get("grant_name") or "") + " " + (g.get("cost_centre") or "")))
-            cands.append({"grant_id": g.get("grant_id"), "grant_name": g.get("grant_name") or "",
-                          "grant_code": g.get("grant_code") or "", "status": g.get("status") or "",
-                          "end_date": str(g.get("end_date") or "")[:10], "score": score})
-        cands.sort(key=lambda c: c["end_date"], reverse=True)   # the latest first among equals
-        cands.sort(key=lambda c: -c["score"])
-        out.append({"grant_id": r.get("grant_id"), "grant_name": r.get("grant_name") or "",
-                    "grant_code": r.get("grant_code") or "", "account": r.get("account") or "",
-                    "best": cands[0] if cands and cands[0]["score"] else None, "candidates": cands[:5]})
-    return {"renewals": out}

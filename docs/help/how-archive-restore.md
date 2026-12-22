@@ -8,13 +8,13 @@ recoverable in the Bin. This keeps history intact while letting you clear clutte
 ## Archive
 
 1. Open the record (account, contact, or grant) — or select rows and use a list's bulk actions.
-2. Choose **Archive**. On an account it is a button under the name, and it asks you to confirm.
-   The record drops out of the normal views immediately.
+2. Choose **Archive**. On an account it is a button under the name, and on a contact a button at the
+   top of the page; both ask you to confirm. The record drops out of the normal views immediately.
 
 ## Restore
 
 From the record itself — an archived account, contact or grant shows a **🗄 Archived** badge
-beside its name and an **Unarchive** button in the same row as Merge. That is the quickest
+beside its name and an **Unarchive** button in the row of buttons at the top. That is the quickest
 route, and it is why search still finds archived records.
 
 Or from the [Bin](page:view-bin) (under *Cleanup* in the nav): find the record under its type —

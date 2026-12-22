@@ -17,7 +17,8 @@ after a record exists.
 
 - **Account page** — every field, including the **name** (click the heading), website domain, Drive
   folder link and imported notes. There is no account edit form; the form is for adding an account.
-- **Contact page** — priority, comm status, location, org, job title, email, **owner**, **Board POC**.
+- **Contact page** — every field, name included. The boxes are always open: change one and click
+  away. See [Contacts](page:view-contacts).
 - **Accounts & Contacts lists** — the **Owner** column is a dropdown; reassign right from the list.
   The owner picker lists the whole team, so anyone can be assigned.
 - **Grant page** — every field: status, amounts per year, term dates, owners, document links, cost

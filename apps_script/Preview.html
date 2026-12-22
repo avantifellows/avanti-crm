@@ -700,7 +700,7 @@ var _ASK_PROB={'qualified lead':0,'outreach made':0,'in conversation':0.2,'conce
 function _askProb(s){var k=(s||'').trim().toLowerCase(),P=(window.ME&&ME.funnel&&ME.funnel.prob)||{};return (k in P?P[k]:_ASK_PROB[k])||0;}
 // Grant status → funnel bucket ('cultivation' | 'pipeline' | 'committed' | ''), from the server's
 // grant_funnel (ME.funnel.bucket) so the Giving lanes, pills and donor page classify exactly as
-// the server does — a status added in Admin → Lists (e.g. Renewal due) lands everywhere at once.
+// the server does — a status added in Admin → Lists lands everywhere at once.
 var _GF_FALLBACK={'qualified lead':'cultivation','outreach made':'cultivation','in conversation':'cultivation','concept note':'cultivation','sent':'pipeline','renewal due':'pipeline','final stages of approval':'pipeline','submitted':'pipeline','shortlisted':'pipeline','proposal':'pipeline','proposal stage':'pipeline','approved':'committed','signed':'committed','awarded':'committed'};
 function _gfBucket(s){var k=String(s||'').trim().toLowerCase(),B=(window.ME&&ME.funnel&&ME.funnel.bucket)||_GF_FALLBACK;return B[k]||'';}
 // Stage model: derived funnel-position chip + a setter for the stored cultivation stage.
@@ -2798,7 +2798,7 @@ function _gbulkRender(){
   var sel=Object.keys(window._gsel||{});if(!sel.length){el.innerHTML='';return;}
   var st=window._gbulkStage||'';
   el.innerHTML='<div class="card ring-soft p-3 mb-3 flex flex-wrap items-center gap-3" style="background:#FFF6E8;"><span class="text-sm font-medium">'+sel.length+' grant'+(sel.length>1?'s':'')+' selected</span><span class="text-sm text-zinc-500">→ move to</span>'+
-    '<select onchange="window._gbulkStage=this.value;_gbulkRender();" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm"><option value="">Stage…</option>'+['Renewal due','Sent','Final stages of approval','Approved','Signed','Rejected','Deprioritized'].map(function(s){return '<option'+(s===st?' selected':'')+'>'+s+'</option>';}).join('')+'</select>'+
+    '<select onchange="window._gbulkStage=this.value;_gbulkRender();" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm"><option value="">Stage…</option>'+['Sent','Final stages of approval','Approved','Signed','Rejected','Deprioritized'].map(function(s){return '<option'+(s===st?' selected':'')+'>'+s+'</option>';}).join('')+'</select>'+
     (st==='Signed'?'<input id="gbulkMou" placeholder="Signed MoU link (applies to all)" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm min-w-[260px]">':'')+
     '<button onclick="_gbulkApply()" class="px-3 py-2 rounded-lg bg-teal-700 text-white text-sm hover:bg-teal-800">Apply</button>'+
     '<button onclick="window._gsel={};_gbulkRender();" class="text-sm text-zinc-500 hover:text-zinc-800">Clear</button></div>';
@@ -3926,105 +3926,7 @@ function _renderContactsList(){
   });
 }
 
-// ----- Contact detail -----
-// Phone numbers live in their own admin-only table (contact_phones.py), never on the shared
-// contact row, so they are fetched separately and only when the viewer is an admin.
-function _phoneHtml(cid,p){
-  var links=p?p.split(',').map(function(n){n=n.trim();return '<a href="tel:'+esc(n.replace(/[^+0-9]/g,''))+'" class="text-teal-700 hover:underline">'+esc(n)+'</a>';}).join(', '):'<span class="text-zinc-400">—</span>';
-  return links+' <button onclick="_editPhone(\''+esc(cid)+'\')" class="text-xs text-zinc-400 hover:text-teal-700 ml-1">edit</button>';
-}
-function _loadPhone(cid){run('getContactPhone',[cid],function(r){var el=document.getElementById('cphone');if(el){el.className='';el.innerHTML=_phoneHtml(cid,(r&&r.phone)||'');el.dataset.phone=(r&&r.phone)||'';}});}
-function _editPhone(cid){
-  var el=document.getElementById('cphone'); var cur=(el&&el.dataset.phone)||'';
-  var v=prompt('Phone (several numbers: separate with commas; blank to remove)',cur); if(v===null)return;
-  run('setContactPhone',[cid,v],function(r){if(el){el.innerHTML=_phoneHtml(cid,(r&&r.phone)||'');el.dataset.phone=(r&&r.phone)||'';}});
-}
-function renderContactDetail(cid){busy();run('getContactFull',[cid],function(p){
-  var c=p.contact||{}; var dn=(p.donations&&p.donations.rows)||[];
-  var grants=(p.donations&&p.donations.grants)||[];
-  var liCell=c.linkedin?('<a href="'+esc(c.linkedin)+'" target="_blank" rel="noopener" class="text-teal-700 hover:underline">'+esc(c.linkedin.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))+' ↗</a>'):'<span class="text-zinc-400">—</span>';
-  // Account chips from the server-resolved list (id="" → no matching account).
-  // Valid names link straight to the account; dead names render muted instead of
-  // masquerading as clickable links.
-  var _accts=(p.accounts||[]);
-  var acctCell=_accts.length?(_accts.map(function(a){
-    return a.id
-      ? '<span class="text-teal-700 cursor-pointer hover:underline" onclick="go(\'donor\',\''+esc(a.id)+'\')">'+esc(a.name)+'</span>'
-      : '<span class="text-zinc-400" title="no matching account">'+esc(a.name)+'</span>';
-  }).join('<span class="text-zinc-300">, </span>')+' <span class="text-zinc-400 font-normal">(account'+(_accts.length>1?'s':'')+')</span>'):'';
-  window._curCtcName=c.full_name||'';  // referenced by Merge… button (avoids quoting names with apostrophes into onclick)
-  // Guard the cultivation affordance by the primary account's DERIVED stage: a donor /
-  // live-pipeline / lapsed account is never "marked a prospect" (that's a no-op the funnel
-  // overrides, or a duplicate-account trap) — it gets "Open an ask" pointing at the donor
-  // page. Only a plain Contact / not-yet-an-account person still gets "Mark as prospect".
-  var _pds=p.account_derived_stage||'', _pAccId=p.account_id_primary||'';
-  var _isDonorish=(_pds==='Committed'||_pds==='Pipeline'||_pds==='Renewals'||_pds==='Lapsed'||_pds==='Corpus donor');
-  var prBtn=_isDonorish
-    ? '<button onclick="go(\'donor\',\''+esc(_pAccId)+'\')" class="px-3 py-1.5 rounded-lg border border-teal-200 text-teal-700 text-sm hover:bg-teal-50" title="Already a '+(_pds==='Pipeline'?'in the pipeline':(_pds==='Lapsed'?'lapsed donor':'donor'))+' — open this cycle&#39;s ask on the donor page">Open an ask →</button>'
-    : '<button onclick="_contactToProspect(\''+c.contact_id+'\',\''+aesc(c.full_name||'')+'\',\''+aesc(c.organisation||'')+'\')" class="px-3 py-1.5 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">Mark for outreach</button>';
-  var h='<div class="mb-6"><a onclick="_back(\'contacts\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Back</a>'+
-    '<div class="mt-2 flex flex-wrap items-end justify-between gap-4"><div>'+(window._pageKind?_pageKind('contact'):'')+'<div class="flex items-center gap-3 flex-wrap">'+(window._ctcPhoto?_ctcPhoto(c):'')+'<h1 class="text-2xl md:text-3xl font-semibold">'+esc(c.full_name||'')+'</h1>'+_archBadge(c.archived)+'<button onclick="openForm(\'Contacts\',\''+c.contact_id+'\',function(){route();})" class="px-3 py-1.5 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">Edit</button>'+prBtn+'<button onclick="mergeContactInto(\''+c.contact_id+'\',window._curCtcName)" class="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-800 text-sm hover:bg-amber-50">Merge…</button>'+(_arch(c.archived)?_unarchiveBtn('Contacts',c.contact_id,'contact'):'')+'</div>'+
-    '<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">'+
-    acctCell+
-    (c.job_title?' <span>·</span> <span>'+esc(c.job_title)+'</span>':'')+
-    ((p.institution&&p.institution.name)?' <span>·</span> <span class="text-teal-700 cursor-pointer hover:underline" onclick="go(\'institution\',\''+esc(p.institution.id)+'\')">'+esc(p.institution.name)+' <span class="text-zinc-400 font-normal">(institution)</span></span>':(c.organisation?' <span>·</span> <span>'+esc(c.organisation)+'</span>':''))+
-    '</div></div></div></div>'+(window._cdupLine?_cdupLine(p):'');   // possible twins (modules/contact_dupes.js)
-  // 2-col header card
-  h+='<div class="card ring-soft p-5 mb-4"><div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3 text-sm">';
-  function row(k,v){return '<div><div class="text-xs uppercase tracking-wider text-zinc-500 font-semibold mb-0.5">'+k+'</div><div class="text-zinc-900">'+v+'</div></div>';}
-  h+=row('Engagement', _engBadge(c.engagement,c.engagement_tier,true)||'<span class="text-zinc-400">—</span>')+
-     row('Email', esc(c.primary_email||'—'))+
-     ((window.ME&&ME.can_admin)?row('Phone <span class="normal-case font-normal text-zinc-400">(admins only)</span>','<span id="cphone" class="text-zinc-400">…</span>'):'')+
-     row('Role', esc(c.job_title||'—'))+
-     row('Location', esc(c.location||'—'))+
-     row('Priority', c.priority?statusPill(c.priority):'<span class="text-zinc-400">—</span>')+
-     row('Owner', _inlineSelKV('contact',c.contact_id,'owner',(c.owner||''),(window.ME&&ME.all_people)||[]))+
-     row('Board POC', _inlineSelKV('contact',c.contact_id,'board_poc',(c.board_poc||''),_boardOpts(c.board_poc)))+
-     row('LinkedIn', liCell)+(window._profileRows?_profileRows(c,row):'')+
-     row('Introduced by', c.introduced_by?esc(c.introduced_by):'—')+
-     row('Partner', c.partner_id?'<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'contact\',\''+esc(c.partner_id)+'\')">'+esc(c.partner||c.partner_id)+'</a>':(c.partner?esc(c.partner)+' <span class="text-zinc-400">(not linked)</span>':'—'))+(window._eaRows?_eaRows(p,row):'')+
-     row('Last contact', esc(c.last_contact_on||'—'));
-  h+='</div></div>';
-  // Mailing lists card (chips + add picker)
-  h+=_mlCard(cid, p.lists||[]);
-  // Engagement breakdown (expandable)
-  h+=_engBreakdown(c.engagement,c.engagement_tier,c.engagement_detail);
-  h+=_summaryCard('contact',cid);
-  // Summary + imported notes
-  if(p.account_summary||p.account_next_steps||c.notes){
-    h+='<div class="card ring-soft p-5 mb-4">';
-    if(p.account_summary)h+='<div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">Profile</div><div class="md text-sm leading-relaxed mb-4">'+md(p.account_summary)+'</div>';
-    if(p.account_next_steps)h+='<div class="text-xs uppercase tracking-wider font-semibold text-teal-700 mb-2">Next steps</div><div class="md text-sm leading-relaxed mb-1 text-zinc-800">'+md(p.account_next_steps)+'</div>';
-    if(c.notes)h+='<details class="mt-3"><summary class="cursor-pointer text-xs uppercase tracking-wider font-semibold text-zinc-500 hover:text-zinc-700">Imported notes ▸</summary><div class="md mt-2 text-sm text-zinc-600 leading-relaxed">'+md(c.notes)+'</div></details>';
-    h+='</div>';
-  }
-  // Team notes
-  h+=_notesCard('Contact_Profile','contact_id',cid,p.notes);
-  // Tasks (inherited from the contact's account)
-  h+=_tasksCard(p.todos, p.account_name);
-  // Activity: the contact's own email + its account's timeline (modules/contact_activity.js)
-  h+=_feedCard(_contactFeed(p));
-  h+=_eventsCard(p.events);
-  // Grants + Donations
-  if(grants.length){
-    var _cFys=[21,22,23,24,25,26,27,28,29,30,31,32].filter(function(y){return grants.some(function(g){return gnum(g['fy'+y+'_amount'])>0;});});
-    h+='<div class="card ring-soft mb-4 overflow-hidden"><div class="px-5 py-4 border-b border-zinc-100"><div class="font-semibold">Grants <span class="text-zinc-400 font-normal">· '+grants.length+'</span></div></div><div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Grant</th><th>Status</th><th>Entity</th>'+
-      _cFys.map(function(y){return '<th class="text-right">'+_yLabelBoth(y)+'</th>';}).join('')+'</tr></thead><tbody>';
-    grants.forEach(function(g){var cur=g.currency||'';h+='<tr><td class="font-medium">'+esc(g.grant_name||'')+'</td><td>'+statusPill(g.status,g.grant_type)+'</td><td class="text-zinc-500">'+esc(g.entity||'')+'</td>'+
-      _cFys.map(function(y){var n=gnum(g['fy'+y+'_amount']);return '<td class="text-right num">'+(n?esc(money(n,cur)):'—')+'</td>';}).join('')+'</tr>';});
-    h+='</tbody></table></div></div>';
-  }
-  if(dn.length){
-    var totals=(p.donations&&p.donations.totals_by_currency)||[];var lifetime=totals.map(function(t){return t.display;}).join(' · ')||'';
-    h+='<div class="card ring-soft mb-4 overflow-hidden"><div class="px-5 py-4 flex items-center justify-between border-b border-zinc-100"><div class="font-semibold">Donations <span class="text-zinc-400 font-normal">· '+(p.donations.total_rows||dn.length)+'</span></div><div class="text-sm text-zinc-500">'+esc(lifetime)+'</div></div><div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Date</th><th>Platform</th><th>Legal entity</th><th>Tag</th><th class="text-right">Amount</th></tr></thead><tbody>';
-    dn.forEach(function(r){var tgt=_donTarget(r);var tr=tgt?'<tr class="click" title="Jump to bank transaction" onclick="'+tgt+'">':'<tr>';h+=tr+'<td class="num text-zinc-500">'+esc(String(r.date||'').slice(0,10))+'</td><td>'+_giftPlatform(r)+'</td><td class="text-zinc-500">'+esc(r.legal_entity||'')+'</td><td>'+_giftTag(r)+'</td><td class="text-right num font-medium" data-sort="'+_sortAmt(r.amount,r.currency)+'">'+esc(money(r.amount,r.currency))+'</td></tr>';});
-    h+='</tbody></table></div></div>';
-  }
-  setView(h);if(window._pageTitle)_pageTitle('contact',c.full_name);
-  // Populate the "add to list" picker once the catalog is loaded (chips already shown).
-  _ensureMailCatalog(function(){ _mlRefresh(cid); });
-  if(window.ME&&ME.can_admin)_loadPhone(cid);
-});}
+// ----- Contact detail: modules/contact_page.js -----
 
 // ----- Mailing-list chips on the contact detail -----
 function _mlCard(cid,lists){

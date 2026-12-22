@@ -20,10 +20,11 @@ go back to.
   from **Mark for outreach**. The tile counts **accounts**, split into how many we have **reached
   out** to and how many are still **leads**; the sheet lists them in those two groups.
 - **Cultivation**: a conversation has started. *In conversation* or *Concept note*, before a
-  proposal is out. Counted in accounts.
-- **Pipeline (weighted)**: open asks, new or renewing: *Renewal due*, *Sent* or *Final stages of
-  approval*, each counted at its stage's probability of landing. The small **raw** figure is the
-  unweighted sum. A grant that still needs its renewal grant is in *Renewals*, not here.
+  proposal is out. Counted in accounts, with the **weighted** money of their asks. A grant that renews
+  an earlier one starts here and counts at 70% (see [Renewals](page:renewal-due)).
+- **Pipeline (weighted)**: open asks, new or renewing: *Sent* or *Final stages of
+  approval*, each counted at its stage's probability of landing (a renewal at 70% or more). The small
+  **raw** figure is the unweighted sum.
 - **Committed**: money approved or signed for the selected year (organisations + individuals),
   counted at 100%. This **includes organisation gifts that have no grant record** (a foundation
   or company that simply *gave*, e.g. a DAF gift), marked **Gave · no grant**. No double-count:
@@ -37,13 +38,15 @@ go back to.
   year or more** (last gave two or three years ago) is here too, or one marked Not renewing.
   After three years with no gift they drop off the page.
 - **Renewals due for FY28** (*CY27* on AF USA; always the year after the one you are viewing):
-  the grants that still need a renewal. A grant that ends in FY27 is renewed for FY28.
+  the grants whose renewal is not won yet. A grant that ends in FY27 is renewed for FY28.
   Every grant we won that **ends in the year you are viewing** joins this list **180 days before its end
-  date**, and stays while its **Renewal** field says **Renewal required** (a person's reads **Due to
-  renew**). The account's FR POC gets a task the night it joins; the task closes when the grant leaves
-  the list. Click the field to change it. Either choice takes the grant off this list:
-  - **Renewal grant created**: create the renewal grant, or link one you already have.
-  - **No renewal needed**: the grant ends for good.
+  date**, at **Renewal required** (a person's reads **Due to
+  renew**). The account's FR POC gets a task the night it joins; the task closes once a renewal grant
+  exists or none is needed. Click the field to change it:
+  - **Renewal grant created**: create the renewal grant, or link one you already have. The grant **stays
+    on this list**, with a link to the renewal grant and the stage it has reached, until that grant is
+    *Approved* or *Signed*. The tile says how many have started.
+  - **No renewal needed**: the grant ends for good and leaves the list.
 
   The list has two stage columns: **Grant stage** is the grant's own status, such as *Signed* or *Ended*,
   and **Renewal stage** is this field. The renewal
@@ -333,8 +336,9 @@ year. The header reads **Giving · next year**.
   unpriced proposals carry forward here from the current year. A grant whose only money is in
   FY27 won't appear.
 - The tiles work as usual: **Committed** is next year's Approved + Signed money, **Pipeline** is
-  next year's new asks (Sent / Final stages), weighted by stage, and **Renewals** holds next
-  year's [renewal asks](page:renewal-due) and the grants that end next year. An individual who has
+  next year's asks with a proposal out (Sent / Final stages), weighted by stage, **Cultivation** holds
+  the [renewal grants](page:renewal-due) still in conversation, and **Renewals** the grants that end
+  next year. An individual who has
   signed a grant for next year shows as that grant's row.
 - The money is **Funds available** for next year: its budget plus any carry forward into it.
 - Each entity keeps its own year. AF India's next year is **FY28** (Apr 2027–Mar 2028, the

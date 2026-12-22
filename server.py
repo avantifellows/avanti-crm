@@ -30,7 +30,7 @@ import datastore
 import webdb
 import list_admin
 import web_security
-import grant_funnel                   # grant-status funnel: buckets, probabilities, phase columns (Renewal due)
+import grant_funnel                   # grant-status funnel: buckets, probabilities, phase columns
 import donor_renewal                  # donors who give without a grant: due to renew, expected amount
 import comms_plan as _comms_plan       # donor comms plan (core/engagement/handles + deliverables)
 import grant_period as _grant_period   # "FY 2025-26 to FY 2027-28 - <name>" (derived, never stored)
@@ -51,7 +51,7 @@ import giving_export                  # Giving CSV: the entity's FY calendar + t
 import gazetteer                     # GeoNames city gazetteer: structured location display + search
 import partner_links, ea_links       # contacts.partner_id: two-way contact link; ea_to_contact_id: whose EA (both via saveRecord)
 import private_contacts, google_contacts, google_tasks_sync  # per-user PRIVATE address book (owner-gated) + its Google sync; CRM tasks → Google Tasks
-import contact_phones, email_sync    # admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
+import contact_edit, contact_phones, email_sync    # contact_edit: the contact page's one-field save; admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
 import donor_hints, inline_log, grant_rename, grant_log, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, cultivation, giving_history, grant_renewals, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, deploy_pause, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events, flag_suppressions, grant_view, flag_tasks, giving_stages  # giving_stages: the Renewals and Lapsed lanes of Giving, each grant's weighted ask; flag_tasks: tasks linked to flags, closed with a note (grant page PR 5); grant_view: getGrantPage, everything the grant page draws in one call; flag_suppressions: Don't flag / Not needed with a note, and admin defaults by kind of grant; account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; deploy_pause: the CRM pauses while a deploy runs; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
 import location_resolve, contact_segments, corpus  # free-text location -> geoname_id; the Contacts list's six-way Segment; corpus gifts
 import grant_budget_flags             # per-grant 'No budget' / 'Amount Mismatch' against the budget app
@@ -74,7 +74,7 @@ ENUMS = {
     # In conversation … Concept note) were added so an ask exists from first outreach — cultivation
     # is the front of the same pipe (the internal PIPELINE-MODEL-PLAN doc, "Unified weighted pipeline").
     "grant_status": ["Qualified lead", "Outreach made", "In conversation", "Concept note",
-                     "Renewal due", "Sent", "Final stages of approval", "Approved", "Signed",
+                     "Sent", "Final stages of approval", "Approved", "Signed",
                      "Grant Complete / Ended", "Rejected", "Deprioritized", "On hold"],   # Deprioritized = WE decided not to pursue (≠ Rejected = they said no)
     "grant_type": ["CSR", "Corporate", "Individual", "Foundation", "Award", "Platform", "Revenue", "Corpus interest"],
     "line_item_adherence": ["Yes", "No"],   # donor holds us to each line item? blank = not set
@@ -982,14 +982,13 @@ def resolveLocationReview(user, kind, rowId, geonameId):
     return {"ok": True, "geoname_id": gid}
 
 
-# Grant funnel → phase columns + committed/proposal split: grant_funnel owns both (and the
-# Renewal due column). Kept under the old names for the many callers here and in tests.
+# Grant funnel → phase columns + committed/proposal split: grant_funnel owns both. Kept under the old names for the many callers here and in tests.
 _COMMITTED_STAGES, _grant_phase = grant_funnel.COMMITTED_COLUMNS, grant_funnel.grant_phase
 
 
 def getPipeline(user, back=0):
     """Per-entity giving picture:
-      - phase totals Sent / Renewal / Final / Approved / Signed (grant_funnel.PHASE_COLUMNS).
+      - phase totals Sent / Final / Approved / Signed (grant_funnel.PHASE_COLUMNS).
       - grants: list of those grant rows (excludes Individual-type accounts).
       - individuals: per-Individual-account rollup (name, total, count, last
         gift date, current-FY giving, any grant money they hold), sorted by
@@ -1087,7 +1086,7 @@ def getPipeline(user, back=0):
         # Weighted off BUDGETED, not funds available: a carry forward is money already in
         # hand, so discounting it by the probability of winning an ask is nonsense.
         if back <= 0 and bucket not in _COMMITTED_STAGES:   # next year's asks weigh too
-            out[ent]["weighted"] += budgeted * _ask_probability(g.get("status", ""))
+            out[ent]["weighted"] += budgeted * grant_funnel.ask_weight(g, _fz)
         row = {"grant_name": g.get("grant_name"),
                "grant_id": g.get("grant_id"),
                "mou_link": g.get("mou_link", ""),
@@ -4089,14 +4088,9 @@ def _resolve_institution(name, user) -> tuple:
     (so the UI can confirm it), else "". Matches legal_name / aliases / domain
     case-insensitively; blank → ('', '')."""
     nm = (name or "").strip()
-    if not nm:
-        return "", ""
-    low = nm.lower()
-    for i in _rows("institutions"):
-        cands = [i.get("legal_name"), i.get("domain")]
-        cands += str(i.get("aliases") or "").split(",")
-        if any(low == str(c or "").strip().lower() for c in cands if str(c or "").strip()):
-            return (i.get("institution_id") or ""), ""
+    found = contact_edit.find_institution(nm)
+    if found or not nm:
+        return found, ""
     # not found → inline-create via the same saveRecord path (consistent defaults)
     return saveRecord(user, {"table": "Institutions", "values": {"legal_name": nm}}).get("id", ""), nm
 
@@ -4300,9 +4294,7 @@ def setAccountInstitution(user, accId, institutionId):
 
 
 def setContactInstitution(user, contactId, institutionId):
-    webdb.update_fields("contacts", "contact_id", contactId, {"institution_id": institutionId or None})
-    webdb.log("contacts", contactId, "set-institution", institutionId or "(cleared)", user)
-    return {"ok": True}
+    return contact_edit.set_institution(user, contactId, institutionId)
 
 
 def ignoreDuplicate(user, kind, ids):
@@ -7607,7 +7599,9 @@ def setInlineField(user, kind, idv, field, value):
         value = _gg.clean_amount(field, value)
         if field in ("cost_centre", "grant_flexibility", "entity", "currency"):
             _gg.assert_grant_rules(dict(webdb.one("grants", "grant_id", idv) or {}, **{field: value}))
-    return {"ok": True, "value": value, **inline_log.write(tbl, key, idv, field, value, user)}   # logs the old value too
+    # Logs the old value too; a contact's new address also re-files its mail (contact_edit).
+    more = (contact_edit.inline_write if tbl == "contacts" else inline_log.write)(tbl, key, idv, field, value, user)
+    return {"ok": True, "value": value, **(more or {})}
 
 
 def bulkSetInlineField(user, kind, ids, field, value):
@@ -7793,7 +7787,7 @@ def _post_discord_channel(channel_id, message):
 RPC = {f.__name__: f for f in [
     webBootstrap, getDashboard, getPipeline, exportGivingView, getNeedsCounts, listDonors, listContacts,
     getActivity, getTodos, getDonorProfile, getDonorFull, getContactProfile, getContactFull, getGrantFull, grant_view.getGrantPage, grant_log.getGrantLog, grant_view.getAccountIssues,
-    getResearch, getDuplicateAccounts, getDuplicateContacts, getDuplicateGrants, listGrants, listBudgetLines, getInstitutions, getInstitutionFull, getFormConfig, saveRecord, assignContact, unassignContact, setArchived, mergeAccount, mergeContact, mergeInstitution, mergeGrant, setAccountInstitution, setContactInstitution, ignoreDuplicate, createTask, setTaskStatus,
+    getResearch, getDuplicateAccounts, getDuplicateContacts, getDuplicateGrants, listGrants, listBudgetLines, getInstitutions, getInstitutionFull, getFormConfig, saveRecord, assignContact, unassignContact, setArchived, mergeAccount, mergeContact, mergeInstitution, mergeGrant, setAccountInstitution, setContactInstitution, contact_edit.setContactField, contact_edit.getContactChoices, ignoreDuplicate, createTask, setTaskStatus,
     addReporting, addReportingSeries, updateReporting, updateReportingSeries, setReportingStatus, deleteReporting, deleteReportingSeries, reporting_inputs.setReportingInputs, account_domains.undoLearntDomains, contact_rescreen.rescreenRejectedContacts,
     setAccountTaskStatus, setAccountTaskOwner, concern_tasks.resolveConcern, concern_tasks.dismissConcern, getGrantMeetings, saveMeeting, setMeetingStatus, setMeetingDismissed, sendCalendarInvite, getTeam, saveTeamMember, suggestDiscordLinks, linkDiscordId,
     addNote, addInstruction, getChangelog, getUsage, listEvents, getEventFull,
@@ -7805,7 +7799,7 @@ RPC = {f.__name__: f for f in [
     importStripeAPI, searchAccounts, searchContacts, searchGrants, getHelp, searchHelp, helpChat, searchDonorTargets, startEmailSearch, getEmailSearch, accountForInstitution, getChannels, resolveTagging, resolveQuestion, bulkIgnoreTagging, bulkTaskAction, addDepositAdjustment, getDonationHistory,
     getCostCentreFunding, _budget_api.getProjectionStatus, _bu.getGrantBudget, _bu.setGrantBudgetCheck, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
     setInlineField, setInlineFields, task_grid.setInlineCells, _gg.suggestGrantCode, gazetteer.searchLocations, searchPrivateContacts, contact_phones.getContactPhone, contact_phones.setContactPhone, contact_phones.agentWhatsappLinks, agent_permissions.getAgentPermissions, agent_permissions.setAgentPermission, donation_pan.getDonationPan, donation_pan.listDonationPans, fundraisers.listFundraisers, fundraisers.getFundraiser, fundraisers.saveFundraiser, fundraisers.setFundraiserStatus, fundraisers.setFundraiserPhoto, fundraiser_page.getFundraiserPitch, fundraiser_page.saveFundraiserPitch, fundraiser_page.setFundraiserPitchPhoto, fundraiser_page.setFundraiserDeck, deploy_button.getDeployStatus, deploy_button.startDeploy, contact_phones.backfillPhonesFromMyContacts, google_contacts.declineContacts, google_contacts.bookPhonesPlan, google_contacts.contactsSyncStatus, google_contacts.contactsPushReport, google_contacts.contactsPushDryRun, google_contacts.setContactsSyncLive, google_tasks_sync.googleTasksStatus, google_tasks_sync.syncMyGoogleTasks, email_sync.emailSyncStatus,
-    student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, giving_history.getGivingHistory, cultivation.setAccountCultivation, cultivation.setDecisionMaker, cultivation.getAccountContactsBrief, grant_renewals.setRenews, grant_renewals.setNoRenewal, grant_renewals.setRenewalStatus, grant_renewals.startRenewal, grant_renewals.suggestRenewalLinks, giving_stages.setDonorNoRenewal, donation_grants.setDonationGrant, grant_disbursements.getGrantDisbursements, grant_disbursements.addGrantDisbursement, grant_disbursements.addGrantDisbursements, grant_disbursements.editGrantDisbursement, grant_disbursements.removeGrantDisbursement, grant_money.getGrantMoney, grant_move.getGrantMove, grant_move.moveGrant, grant_move.getGrantCodeChange, grant_move.changeGrantCode, receipt_link.receiptCandidates, receipt_link.attachReceipt, receipt_link.uploadReceipt, unlinked_gifts.listUnlinkedGifts, ea_links.setContactEA, ea_links.agentSetEA, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto, flag_suppressions.dontFlag, flag_suppressions.setNotNeeded, flag_suppressions.liftSuppression, flag_suppressions.setFlagDefault, flag_tasks.addFlagTask, flag_tasks.closeTask, flag_tasks.getGrantTasks,
+    student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, giving_history.getGivingHistory, cultivation.setAccountCultivation, cultivation.setDecisionMaker, cultivation.getAccountContactsBrief, grant_renewals.setRenews, grant_renewals.setNoRenewal, grant_renewals.setRenewalStatus, grant_renewals.startRenewal, giving_stages.setDonorNoRenewal, donation_grants.setDonationGrant, grant_disbursements.getGrantDisbursements, grant_disbursements.addGrantDisbursement, grant_disbursements.addGrantDisbursements, grant_disbursements.editGrantDisbursement, grant_disbursements.removeGrantDisbursement, grant_money.getGrantMoney, grant_move.getGrantMove, grant_move.moveGrant, grant_move.getGrantCodeChange, grant_move.changeGrantCode, receipt_link.receiptCandidates, receipt_link.attachReceipt, receipt_link.uploadReceipt, unlinked_gifts.listUnlinkedGifts, ea_links.setContactEA, ea_links.agentSetEA, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto, flag_suppressions.dontFlag, flag_suppressions.setNotNeeded, flag_suppressions.liftSuppression, flag_suppressions.setFlagDefault, flag_tasks.addFlagTask, flag_tasks.closeTask, flag_tasks.getGrantTasks,
  getArchived, listDonorFiles, seedDonorFiles,
     previewDuplicateFiles, markDuplicateFiles, previewReclassifyFiles, reclassifyDonorFiles,
     setSummary, deleteNote, editNote, pinNote,
@@ -7827,7 +7821,7 @@ RPC = {f.__name__: f for f in [
 # can't reach it until it's explicitly whitelisted as a read). webBootstrap MUST
 # be here so the SPA can load for viewers.
 _READ_OK = {
-    "webBootstrap", "getDashboard", "getPipeline", "getNeedsCounts", "getGivingHistory", "suggestRenewalLinks", "getAccountContactsBrief", "listDonors", "listFundraisers", "getFundraiser",
+    "webBootstrap", "getDashboard", "getPipeline", "getNeedsCounts", "getGivingHistory", "getAccountContactsBrief", "listDonors", "listFundraisers", "getFundraiser",
     "listContacts", "getActivity", "getTodos", "getDonorProfile", "getDonorFull", "getAccountIssues",
     "getContactProfile", "getContactFull", "getGrantFull", "getGrantPage", "getGrantLog", "getGrantTasks", "getGrantUtilised", "getGrantDisbursements", "getGrantMoney", "listUnlinkedGifts", "getResearch",
     "getDuplicateAccounts", "getDuplicateContacts", "getInstitutions", "getInstitutionFull",

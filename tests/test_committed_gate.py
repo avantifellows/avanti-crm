@@ -43,7 +43,7 @@ def test_a_grant_in_an_admin_added_committed_status_can_be_renewed(lists_db):
     import grant_renewals
     assert grant_renewals.won("Funded") and grant_renewals.won("Approved")
     assert grant_renewals.won(grant_renewals.ENDED)
-    assert not grant_renewals.won("Renewal due") and not grant_renewals.won("Rejected")
+    assert not grant_renewals.won("Sent") and not grant_renewals.won("Rejected")
 
 
 def test_the_budget_feed_carries_an_admin_added_committed_status(lists_db):

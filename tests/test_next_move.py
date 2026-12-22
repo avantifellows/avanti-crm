@@ -4,7 +4,7 @@ import datetime as dt
 import next_move
 
 TODAY = dt.date(2026, 12, 21)
-F = {"committed": {"signed", "approved"}, "pipeline": {"sent", "renewal due"},
+F = {"committed": {"signed", "approved"}, "pipeline": {"sent"},
      "cultivation": {"qualified lead", "outreach made", "in conversation", "concept note"},
      "live": set(), "prob": {}, "out_labels": {}}     # grant_funnel.funnel()'s shape, code defaults
 

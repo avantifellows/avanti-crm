@@ -54,8 +54,8 @@ if(typeof document!=='undefined'&&document.head)document.head.insertAdjacentHTML
 // read it, so the sheet cannot disagree with itself after an edit. An ended grant counts as
 // Committed only while it carries money in the viewed year; Rejected and the like drop off.
 // An ask that renews an earlier grant sits in the lane of its own status, like any other (Akshay, 22 Dec
-// 2026): Renewals holds only the grants still at Renewal required, which the server sends
-// (giving_stages.py). A Qualified lead or Outreach made is Prospecting, so Cultivation starts with a
+// 2026): Renewals holds the grants that end this year until their renewal is settled, which
+// the server sends (giving_stages.py). A Qualified lead or Outreach made is Prospecting, so Cultivation starts with a
 // conversation.
 var _SH_PROSPECT=/^\s*(qualified lead|outreach made)\s*$/i;
 function _shLane(g){
@@ -63,7 +63,7 @@ function _shLane(g){
   if((b==='committed'||ended)&&(!ended||(g.amount||0)>0))return 'committed';
   if(b!=='pipeline'&&b!=='cultivation')return '';
   // A renewal ask on the AF USA mirror (giving_stages.is_mirror) is in no stage: its donors renew on the AF USA view.
-  if(g.mirror==='1'&&(/^\s*renewal due\s*$/i.test(s)||g.renews_grant_id))return '';
+  if(g.mirror==='1'&&g.renews_grant_id)return '';
   return b==='cultivation'&&_SH_PROSPECT.test(s)?'prospecting':b;}
 
 // The two-digit years of the three columns (the server's _gyear for the viewed year, ±1).
@@ -181,7 +181,7 @@ function _shAmt(r,i,yy,cur,edit){
 
 // The options a clicked cell offers, shared with the Cultivation sheet (cultivation.js).
 function _shSetOpts(cur){
-  var GS=_shOpts('grant_status',['Qualified lead','Outreach made','In conversation','Concept note','Renewal due','Sent','Final stages of approval','Approved','Signed','Grant Complete / Ended','Rejected','Deprioritized','On hold']);
+  var GS=_shOpts('grant_status',['Qualified lead','Outreach made','In conversation','Concept note','Sent','Final stages of approval','Approved','Signed','Grant Complete / Ended','Rejected','Deprioritized','On hold']);
   window._SH_OPTS={status:GS,likelihood:_shOpts('likelihood',['High','Medium','Low']),fc_nfc:_shOpts('fc_nfc',['FC','NFC']),
     grant_type:_shOpts('grant_type',['CSR','Foundation','Corporate','Individual','Other'])};window._shCur=cur;}
 
@@ -213,7 +213,7 @@ function _shToggle(aid){_shExpd();if(window._shExp[aid])delete window._shExp[aid
 function _shExpandAll(lane,on){_shExpd();(window._shLaneAids&&window._shLaneAids[lane]||[]).forEach(function(a){if(on)window._shExp[a]=1;else delete window._shExp[a];});_shRedraw();}
 
 // The ladder, lowest first: an account row shows its most advanced live grant.
-var _SH_RANK=['qualified lead','outreach made','in conversation','concept note','renewal due','sent','final stages of approval','approved','signed'];
+var _SH_RANK=['qualified lead','outreach made','in conversation','concept note','sent','final stages of approval','approved','signed'];
 function _shRank(g){return _SH_RANK.indexOf(String(g.status||'').toLowerCase());}
 // Stage as a sort value: the ladder's rung, an ended grant above Signed.
 function _shStageSort(g){var r=_shRank(g);if(r>=0)return r;
@@ -415,9 +415,9 @@ function _shCols(lane,c){
   var needs={h:'',a:function(A){return A.aid?_needsSlot(A.aid,(c.counts||{})[A.aid]||0):'';},g:none};
   // Every stage starts with Stage (frozen beside Account); the order after it is the Dec 2026
   // mock-up's, worked through with the FR team.
-  // The Renewal field (committed_renewal.js). Every grant on this sheet is Renewal required.
-  var renewal={h:'Renewal stage',tip:'Renewal required. Click to create or link the renewal grant, or mark it No renewal needed: either takes the grant off this list. Separate from the grant\u2019s own status.',
-     a:function(A){if(A.rens.length>1)return '<span class="text-xs text-zinc-600">'+A.rens.length+' '+_crNotStarted(A.ind).toLowerCase()+'</span>';
+  // The Renewal field (committed_renewal.js): Renewal required, or the renewal grant and its stage.
+  var renewal={h:'Renewal stage',tip:'Renewal required, or Renewal grant created with a link to that grant and the stage it has reached. A grant stays here until its renewal is approved, or it is marked No renewal needed. Click to change. Separate from the grant\u2019s own status.',
+     a:function(A){if(A.rens.length>1)return '<span class="text-xs text-zinc-600">'+esc(_crCount(A.rens.map(function(r){return r.g;}),A.ind))+'</span>';
        if(A.rens.length)return _crField(A.rens[0].g,A.rens[0].ind,c.edit&&!!X);
        return A.rs[0]&&A.rs[0].due?'<span class="text-zinc-500" title="'+esc(A.rs[0].tip||'')+'">'+_crNotStarted(true)+'</span>':'';},
      g:function(R){return R.k==='ren'?_crField(R.g,R.ind,c.edit&&!!X):'';}};

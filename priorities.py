@@ -218,7 +218,7 @@ def money(amt: float, cur: str) -> str:
 
 def pipeline_totals() -> dict:
     """{entity: {committed, pipeline, cur}} — grant $ committed (Approved+Signed)
-    and in pipeline (Sent+Renewal due+Final), per entity. Source: server.getPipeline."""
+    and in pipeline (Sent+Final), per entity. Source: server.getPipeline."""
     out = {}
     for ent, e in server.getPipeline(_admin()).items():
         out[ent] = {"committed": sum(e.get(c, 0) or 0 for c in grant_funnel.COMMITTED_COLUMNS),

@@ -17,7 +17,7 @@ works for two people keeps the main one, and the other goes in a note).
     CRM. A typed name resolves only when exactly one live contact has it.
 
 Writes:
-  * the Edit form (SCHEMA field `ea_to_contact_id`, resolved in saveRecord through `resolve`);
+  * the form for a new contact (SCHEMA field `ea_to_contact_id`, resolved in saveRecord through `resolve`);
   * the "EA to" picker on the contact page (`setContactEA`, editors);
   * the connector (`agentSetEA`, preview then confirm, in the everyday-edits group).
 Each is change-logged on the EA's contact row as field `ea_to_contact_id`.
@@ -29,6 +29,7 @@ says whom they support. A merge carries the link (`merge_into`).
 from __future__ import annotations
 
 import webdb
+from apierrors import UserError
 
 COL = "ea_to_contact_id"
 _TBL = "contacts"
@@ -45,7 +46,7 @@ def _name(c: dict | None) -> str:
 
 def resolve(value, self_id: str = "") -> str:
     """The picker's value as a contact_id ("" clears). A contact_id must be a live contact; a
-    typed name must match exactly one live contact. Raises ValueError rather than guess, and
+    typed name must match exactly one live contact. Raises UserError rather than guess, and
     when the pick is the contact itself or would make a loop of two."""
     v = str(value or "").strip()
     if not v:
@@ -59,14 +60,14 @@ def resolve(value, self_id: str = "") -> str:
         hits = [c for c in webdb.rows(_TBL)
                 if not str(c.get("archived") or "").strip() and _name(c).lower() == " ".join(n.split())]
         if len(hits) != 1:
-            raise ValueError(f"{len(hits)} contacts are named {v!r}; pick the right one from the list"
+            raise UserError(f"{len(hits)} contacts are named {v!r}; pick the right one from the list"
                              if hits else f"no live contact {v!r} to be the EA of")
         target = hits[0]
     tid = target["contact_id"]
     if me and tid == me:
-        raise ValueError("a contact cannot be their own EA")
+        raise UserError("a contact cannot be their own EA")
     if me and str(target.get(COL) or "").strip() == me:
-        raise ValueError(f"{_name(target)} is already this contact's EA; unlink that first")
+        raise UserError(f"{_name(target)} is already this contact's EA; unlink that first")
     return tid
 
 
@@ -100,7 +101,7 @@ def setContactEA(user, contact_id, ea_to=""):
         raise PermissionError("Only an editor can edit a contact")
     me = _live(contact_id)
     if not me:
-        raise ValueError(f"no live contact {contact_id}")
+        raise UserError(f"no live contact {contact_id}")
     new = resolve(ea_to, me["contact_id"])
     _write(user, me["contact_id"], new, str(me.get(COL) or "").strip())
     return {"ok": True, **for_contact(me["contact_id"])}

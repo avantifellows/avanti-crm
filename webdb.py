@@ -737,6 +737,7 @@ def _migrate_team_roles():
     _migrate_repoint_donor_folder_links()
     _migrate_clear_placeholder_tags()
     _migrate_grant_status_ended()
+    _migrate_renewal_due_status()
     _migrate_grant_poc_to_account()
     _migrate_team_ids()
     _migrate_board_poc_sentinels()
@@ -833,6 +834,26 @@ def _migrate_grant_status_ended():
         log("grants", r["grant_id"], "inline-edit", f"status={GRANT_STATUS_ENDED}", "system")
     if rows:
         print(f"[webdb] grant status Closed → {GRANT_STATUS_ENDED}: {len(rows)} grant(s)")
+
+
+def _migrate_renewal_due_status():
+    """Retire the grant status "Renewal due" (Akshay, 22 Dec 2026): renewal is a field of its own
+    (grant_renewals.py), so the grants at it move to "In conversation", where a renewal now starts,
+    and its option row leaves the grant_status list. Seeding is add-only from the code ENUMS, which
+    no longer hold it, so it stays gone. Idempotent: nothing writes the old value any more."""
+    with _conn() as c:
+        have = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        rows = []
+        if "grants" in have:
+            rows = c.execute("SELECT grant_id FROM grants WHERE status='Renewal due'").fetchall()
+            if rows:
+                c.execute("UPDATE grants SET status='In conversation' WHERE status='Renewal due'")
+        if "list_options" in have:
+            c.execute("DELETE FROM list_options WHERE list_name='grant_status' AND value='Renewal due'")
+    for r in rows:
+        log("grants", r["grant_id"], "inline-edit", "status=In conversation (was Renewal due)", "system")
+    if rows:
+        print(f"[webdb] grant status Renewal due → In conversation: {len(rows)} grant(s)")
 
 
 # Every column that stamps a team member on a record. Used by _migrate_team_ids to swap

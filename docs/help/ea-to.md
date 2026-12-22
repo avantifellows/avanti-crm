@@ -6,21 +6,20 @@ says *whose*, so with two partners and three EAs at one firm you can see who boo
 
 ## Where you see it
 
-- **On the EA's contact page**: an **EA to** box in the header card, with the person they assist.
+- **On the EA's contact page**: an **EA to** box under **Background**, with the person they assist.
   Click their name to open that person.
-- **On the person they assist**: an **EA** box listing everyone who assists them. It appears only
-  when someone does.
+- **On the person they assist**: **Their EA**, under **How to reach them**, listing everyone
+  who assists them. It appears only when someone does.
 - **On the account page**: in **Who to talk to**, and beside the Role on the **Contacts** tab, an
   EA shows *EA to <name>* under their own name.
 
 ## Setting it
 
 1. Open the EA's contact page.
-2. Click the ✎ beside **EA to**.
+2. Under **Background**, click **Show more fields**, then **Set** in the **EA to** box.
 3. Search for the person they assist (name, company or email) and click them.
 
-To change it, click ✎ again and pick someone else. To remove it, click ✎ and **Unlink**. You can also
-set it in the contact's **Edit** form (the **EA to** field).
+To change it, click **Change** and pick someone else. To remove it, click **Change**, then **Unlink**.
 
 Rules the CRM keeps:
 
@@ -33,8 +32,9 @@ Rules the CRM keeps:
 
 At **Example Capital**, **Asha Example** is a partner and **Ravi Test** is her EA.
 
-1. Open Ravi Test's contact page, click ✎ beside **EA to**, search *Asha*, click **Asha Example**.
-2. Ravi's page now shows **EA to: Asha Example**. Asha's page shows **EA: Ravi Test**.
+1. Open Ravi Test's contact page, click **Show more fields**, then **Set** under **EA to**, search
+   *Asha*, click **Asha Example**.
+2. Ravi's page now shows **EA to: Asha Example**. Asha's page shows **Their EA: Ravi Test**.
 3. On the Example Capital account, tag Ravi with the **EA** role. In **Who to talk to** he shows as
    *Ravi Test · EA to Asha Example*.
 

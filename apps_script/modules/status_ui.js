@@ -11,7 +11,7 @@
 
 var STAGE={
   cultivation:{label:'Cultivation',hint:'Being worked: not yet a live proposal'},
-  pipeline:{label:'Pipeline',hint:'A live ask: proposal out, renewal due or final approval'},
+  pipeline:{label:'Pipeline',hint:'A live ask: proposal out or final approval'},
   committed:{label:'Committed',hint:'Approved or signed: money we can count'},
   ended:{label:'Ended',hint:'The grant ran its course'},
   rejected:{label:'Rejected',hint:'They said no, or we chose not to pursue it'},

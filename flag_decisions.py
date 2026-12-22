@@ -125,7 +125,7 @@ FR_UNCHECKED_AMBER_FROM: str | None = None
 FR_UNCHECKED_AMBER_FROM_RECOMMENDED = "2027-01-15"
 
 # --- decision 4: the renewal window -----------------------------------------------------------
-# RENEWAL-ASK-LATE: a grant at Renewal due whose renewed grant ends within this many days. FLAGS.md
+# RENEWAL-ASK-LATE: a renewal ask not sent yet whose renewed grant ends within this many days. FLAGS.md
 # proposes 60, red; it also suggests two steps (amber at 90, red at 30): set RENEWAL_ASK_AMBER_DAYS
 # to 90 and RENEWAL_ASK_LATE_DAYS to 30 for that. REN-NOTSTARTED's 180-day window is
 # grant_renewals.RENEW_WINDOW_DAYS, unchanged here.

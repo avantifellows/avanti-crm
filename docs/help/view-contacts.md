@@ -9,9 +9,9 @@ Every person the team knows, across all funders — kept separate from the accou
 The people layer. A contact has a name, organisation, role, email, location, and the account it's
 attached to. A contact's page has a blue **Contact** label above the name, and the browser tab reads
 *Meera Sample (Contact)*. **Admins** also see a **Phone** on the contact page, marked *admins only*: nobody else
-can see it, and it never appears in lists, exports or the Claude connector. Click **edit** beside it to add
-one, typed as the person gave it ("+91 90000 00080"); separate several numbers with commas. Each
-number is a link, so on a phone a tap starts the call. Most contacts arrive **automatically**: the nightly job discovers them from your
+can see it, and it never appears in lists, exports or the Claude connector. Type in the box to add
+one, as the person gave it ("+91 90000 00080"); separate several numbers with commas. **Call**, beside the
+label, starts the call on a phone. Most contacts arrive **automatically**: the nightly job discovers them from your
 email and tags them to an account by email domain (e.g. `@cisco.com` → the Sample Networks account), by
 an account whose name the domain spells (`@tata.org` → Acme Trust), or by their colleagues: when
 most of the other contacts at that domain are on one account, the newcomer joins it. Someone none of
@@ -43,19 +43,34 @@ to the account from the next nightly run. A domain someone typed is never change
    untagged), as a column and a filter; see [Contact segments](page:contact-segments).
 3. **Open a contact** — click a row for the detail page (their account, recent emails, events,
    comm history).
-3. **Edit inline** — role, organisation, email, etc. change in place.
+3. **Edit on the page.** Every detail is a box you can type in, in three cards: **Role and
+   ownership** (account, role, priority, owner, board POC, institution), **How to reach them** (email,
+   phone, LinkedIn, location) and **Background** (introduced by, partner, collaborator, profile
+   summary, work history, education, notes). There is no Edit button and no Save button: change a
+   box and click away, or press Enter in a one-line box, and it is saved. **Esc** puts the old value
+   back. Click the **name** at the top to change it.
+   - Five fields that are rarely filled sit behind **Show more fields**: goes by, talking point,
+     travels to, Avanti alum and EA to. One that already holds something is always shown.
+   - **Account** takes several. Type to add one; **×** takes the person off one.
+   - Change the account or an email address and their past emails are filed under the right account
+     straight away.
+   - Change the name and the tasks that name them follow.
+   - If an address is already on another contact, or an institution is new, the CRM asks before it saves.
+   - A box that could not be saved turns red, says why, and keeps what you typed.
+   - With view-only access you see the same details as text.
 4. **Mark for outreach** — from a contact who isn't yet tracked, start a chase on their
    organisation or on them as an individual; see [how](page:how-mark-outreach).
 5. **Add** — **+ Contact** or the **+** quick-add; attach to an account if you know it.
-6. **Partner** — in the contact's Edit form, pick their partner from the list of contacts (each
-   shown with their organisation or email, so two people with one name can be told apart). If the
+6. **Partner** — on the contact page, under **Background**, click **Set** (or **Change**) and search
+   for their partner (each shown with their organisation or email, so two people with one name can be told apart). If the
    partner isn't in the CRM yet, type their full name and choose **+ Create**: they are added on the
-   same account. The link works both ways and appears as a link on both contact pages. A partner
+   same account. **Unlink** removes the link. The link works both ways and appears as a link on both contact pages. A partner
    shown as "(not linked)" is an old typed name that matched no one, or two people; pick the right
    contact to link it. Thank-yous go to both partners: a receipt email copies the linked partner,
    and Claude drafts a message for each. A typed partner who isn't linked is never addressed.
-7. **Often in, alum, collaborator, introduced by** — four fields in the contact's Edit form:
-   - **Often in**: places they travel to often, as plain text ("Delhi, Mumbai"). A US donor who is in
+7. **Travels to, alum, collaborator, introduced by** — four fields under **Background** on the
+   contact page:
+   - **Travels to** (**Often in** on the form for a new contact): places they travel to often, as plain text ("Delhi, Mumbai"). A US donor who is in
      Delhi every winter is someone to meet there; search or ask Claude "who is often in Delhi".
    - **Avanti alum**: Yes for a former Avanti student (Meera Sample, say). Shows as a tag on event
      guest lists.
@@ -64,11 +79,15 @@ to the account from the next nightly run. A domain someone typed is never change
      **Collaborators**, not Prospects, in an event's guest book, and should be left off ask lists.
    - **Introduced by**: who made the introduction, as text.
 8. **Goes by** — the name you greet them by in an email or WhatsApp, when it isn't their first
-   name: "Shar" for Bina Sethi, "Charu" for Mira Gill. Click the dash beside **Goes by**
-   on the contact page to set it, or use the Edit form. Leave it blank and messages use their first
+   name: "Shar" for Bina Sethi, "Charu" for Mira Gill. It is under
+   **Show more fields** on the contact page. Leave it blank and messages use their first
    name. Claude reads it too, so a thank-you or invitation drafted from chat opens with "Hi Shar",
    not "Hi Bina". Receipt emails use it as well ("Dear Shar"); the receipt PDF keeps the
    full name.
+
+9. **Archive** — the button at the top of the contact page, for someone who has left or was added by
+   mistake. It asks first, and nothing is deleted: **Unarchive** in the same place brings them back.
+   See [archive/restore](page:how-archive-restore).
 
 ## When to use it
 
@@ -107,16 +126,16 @@ person to fill in.
 
 **LinkedIn profile, photo, education and recent roles.** A contact can carry their LinkedIn profile
 saved as a PDF and their profile photo. The contact page then shows the photo beside the name, and
-**Education**, **Recent roles** and a **LinkedIn profile** link that opens the PDF. Education and
-recent roles are read from the PDF when it is added, fill only empty fields, and can be edited on the
-contact form like any other field. The files are private: only people signed in to the CRM can open
+**Education**, **Work history** and a **Profile PDF** link beside LinkedIn. Education and
+work history are read from the PDF when it is added, fill only empty fields, and can be edited on the
+contact page like any other field. The files are private: only people signed in to the CRM can open
 them. Editors add or replace the photo by clicking the circle beside the name, see
 [Contact photos](page:contact-photos).
 
-**Profile summary and "Open with".** Above education, a contact can carry a **Profile summary** (a
-few sentences on who they are and their history with us) and an **Open with** line (what to talk
+**Profile summary and talking point.** Above education, a contact can carry a **Profile summary** (a
+few sentences on who they are and their history with us) and a **Talking point**, called **Open with** on the form for a new contact (what to talk
 about when you meet them). A first summary is drafted from the LinkedIn PDF when it is added; edit
-both on the contact form. They are what the event guest book prints, see [Events](page:view-events).
+both on the contact page. They are what the event guest book prints, see [Events](page:view-events).
 
 **Titles and organisations from email signatures.** Each night the CRM looks at contacts with a blank
 job title, organisation or LinkedIn, reads the signature at the bottom of the newest email they sent

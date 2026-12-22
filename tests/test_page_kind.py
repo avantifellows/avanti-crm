@@ -108,11 +108,12 @@ def test_the_account_page_says_account_above_the_name(monkeypatch):
 
 
 def test_the_contact_page_says_contact_above_the_name():
-    # Wherever the renderer lives: Preview.html now, a module later.
-    src = PREVIEW + "".join(f.read_text() for f in sorted(MODS.glob("*.js")))
-    body = src[src.index("function renderContactDetail("):]
-    assert body.index("_pageKind('contact')") < body.index("<h1")
-    assert "_pageTitle('contact'" in body
+    src = (MODS / "contact_page.js").read_text()
+    head = src[src.index("function header("):]
+    assert head.index("_pageKind('contact')") < head.index("<h1")
+    # the tab title is set after the page is drawn, and again after a rename (which does not redraw)
+    assert src.index("setView(h)") < src.index("_pageTitle('contact',c.full_name)")
+    assert "_pageTitle('contact',r.value)" in src
 
 
 def test_every_search_result_carries_its_type():

@@ -1,41 +1,41 @@
-# Renewal due
+# Renewals: the field and the renewal grant
 
-**Renewal due** is a grant status for an existing donor whose current grant is ending and whose
-next grant we still need to set up. Use it to log next year's renewals as pipeline before anyone has
-written a proposal, so they stop living only in a spreadsheet.
+When a grant we won is ending, two things matter: whether it needs a renewal, and how far the renewal
+has got. The CRM keeps them apart. Neither is the ending grant's **status**, which stays *Signed* or
+*Grant Complete / Ended*.
 
-## Where it sits
+## The Renewal field, on the grant that is ending
 
-- **Stage on Giving:** **Renewals**, beside the grant it renews, until it is won. It counts as a
-  pipeline ask everywhere else (Cost Centres, Agreements, the daily brief): the donor already
-  funds us, so this is a likely ask, not an early chase.
-- **Weight:** **70%** wherever the CRM weighs it as an ask (the Giving page's Pipeline tile leaves
-  renewals out). That sits between *Sent* (60%) and *Final stages of
-  approval* (80%). It comes from the CRM's own history: AF India renewals kept 84% of FY25 money
-  into FY26 and 80% of FY26 money into FY27.
-- **Account:** a donor with a Renewal due grant reads **Pipeline**, even when its last grant has
-  ended (which would otherwise read *Lapsed*).
+| Renewal | What it means | On Giving's Renewals tab |
+|---|---|---|
+| **Renewal required** | Nobody has started one yet (a person's reads *Due to renew*) | Yes, from 180 days before the end date |
+| **Renewal grant created** | Next year's grant exists and is linked | Yes, with the link and its stage, until that grant is won |
+| **No renewal needed** | It ends for good | No |
 
-## How to log one
+Set it on **Giving → Renewals** or on the grant's own page.
 
-1. Open the donor and add a grant (or open the grant you are renewing and make a new one for next
-   year).
-2. Set **Status** to **Renewal due**.
-3. Put the expected amount in **next year's** column (for AF India that is **FY28** = Apr 2027–Mar
-   2028; for AF USA, the **2027** column).
-4. When the proposal goes out, move it to **Sent**; when the funder agrees, **Approved** / **Signed**.
+## The renewal grant
 
-You can also tick several grants on **Giving** (Select) and move them to Renewal due in one go, or
-ask Claude to create or update them.
+**Create the renewal grant** makes next year's grant, linked to the one it renews. It is a grant like
+any other and moves through the same stages:
 
-## Where you see it
+1. It starts at **In conversation**, because no proposal is out yet, so it sits in **Cultivation**.
+2. When the proposal goes out, move it to **Sent**. It is now in **Pipeline**.
+3. When the funder agrees, **Approved**, then **Signed**. The old grant leaves the Renewals tab, and
+   the new one is on **Committed**.
 
-- **Giving → Pipeline**, in the year its money is in: for next year's asks, pick next year in the year
-  dropdown (its first option). The grant being renewed shows *Renewal grant created* on its own page and
-  *Renewal started* on the **Committed** sheet, each with a link to this ask. It leaves the **Renewals** list.
-- **The donor page:** the grant shows with a Renewal due pill and **70%** in the Prob column.
-- **Cost Centres, Agreements (with pipeline), the comms grid (pipeline scope) and the daily brief**
-  all count it as pipeline, the same as Sent.
+Its money is in next year's column, so pick next year in Giving's year dropdown to see it in its stage.
 
-It is a normal entry in **Settings → Lists → Grant status**, so an admin can relabel it or change its
-probability there, like any other status. See [the pipeline and funnel](page:pipeline).
+**Weight:** an open grant that renews an earlier one counts at **70%** or more, whatever its stage,
+because the donor already funds us. A new ask at *In conversation* counts at 20%. The 70% comes from
+the CRM's own history: AF India renewals kept 84% of FY25 money into FY26 and 80% of FY26 money into
+FY27. At *Final stages of approval* a renewal counts at 80%, like any other ask.
+
+## What happened to the Renewal due status
+
+*Renewal due* used to be a grant status. It was removed on 22 December 2026, because renewal is a field
+of its own. The grants at it moved to **In conversation**; their links, amounts and 70% weight did not
+change.
+
+See [Giving](page:view-giving), [the grant page](page:view-grant-detail) and
+[the pipeline and funnel](page:pipeline).

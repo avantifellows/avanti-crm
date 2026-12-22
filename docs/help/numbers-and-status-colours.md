@@ -34,7 +34,7 @@ appears: the grant page, the account page, Giving and search.
 | Stage | Colour | Statuses |
 |---|---|---|
 | **Cultivation** | grey | Qualified lead, Outreach made, In conversation, Concept note |
-| **Pipeline** | blue | Sent, Renewal due, Final stages of approval |
+| **Pipeline** | blue | Sent, Final stages of approval |
 | **Committed** | green | Approved, Signed |
 | **Ended** | purple | Grant Complete / Ended |
 | **Rejected** | red | Rejected, Deprioritized (and an award's *Not selected*) |
