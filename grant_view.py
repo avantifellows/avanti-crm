@@ -208,6 +208,7 @@ def getGrantPage(user, grant_id):
     import grant_documents
     import grant_funnel
     import grant_money
+    import grant_renewals
     p = grant_core(user, grant_id)
     g = p["grant"]
     snap = flag_suppressions.snapshot()
@@ -227,7 +228,8 @@ def getGrantPage(user, grant_id):
         tasks=grant_tasks(user, g, p["account_id"], results),
         money=grant_money.view(g),   # the Committed and received box (grant_money.py, PR 6)
         details=field_stages.layout(g, fr_poc=p.get("fr_poc", ""), board_poc=p.get("board_poc", "")),
-        documents=grant_documents.view(g, snap, who=_who_fn()))
+        documents=grant_documents.view(g, snap, who=_who_fn()),
+        renewal=grant_renewals.for_page(g))     # the header's Renewal line
     return p
 
 

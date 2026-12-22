@@ -125,3 +125,22 @@ def test_admin_added_pipeline_status_lands_in_a_column(crm):
     list_admin.save_option(USER, "grant_status", "Verbal yes", funnel_bucket="pipeline", probability=75)
     assert grant_funnel.phase_column("Verbal yes") == "Sent"
     assert crm._grant_phase("Verbal yes") == "proposal"
+
+
+def test_the_grant_page_is_sent_its_renewal_and_what_it_renews(crm):
+    import grant_view
+    import webdb
+
+    def grant(gid, account, status, fy28, **kw):
+        webdb.insert("grants", {"grant_id": gid, "account": account, "grant_name": gid, "entity": "AF India",
+                                "status": status, "currency": "INR", "fy28_amount": fy28, "created_by": "t",
+                                "created_at": webdb.now_iso(), **kw})
+    grant("OLD", "Renewing Foundation", "Signed", "", end_date="2027-03-31")
+    grant("NEXT", "Renewing Foundation", "In conversation", "1000", end_date="2028-03-31", renews_grant_id="OLD")
+    old, new = grant_view.getGrantPage(USER, "OLD")["renewal"], grant_view.getGrantPage(USER, "NEXT")["renewal"]
+    assert old["renews"] is None and new["field"] is None, "an open ask has no Renewal field of its own"
+    assert {k: old["field"][k] for k in ("grant_id", "state", "renewal_id", "renewal_name", "renewal_status")} == {
+        "grant_id": "OLD", "state": "started", "renewal_id": "NEXT", "renewal_name": "NEXT", "renewal_status": "In conversation"}
+    assert new["renews"] == {"grant_id": "OLD", "name": "OLD", "status": "Signed"}
+    webdb.update_fields("grants", "grant_id", "NEXT", {"archived": "1"})
+    assert grant_view.getGrantPage(USER, "OLD")["renewal"]["field"]["state"] == "not_started"

@@ -44,7 +44,8 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
       '<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-500" data-keyfacts>'+
         '<span>FR POC <b class="font-medium text-zinc-700">'+esc(_who(p.fr_poc)||'—')+'</b></span><span>·</span>'+
         '<span>Ops POC <b class="font-medium text-zinc-700">'+esc(_who(g.ops_poc)||'—')+'</b></span><span>·</span>'+
-        '<span title="Set on the account">Board POC <b class="font-medium text-zinc-700" data-board-poc>'+esc(_who(p.board_poc)||p.board_poc||'—')+'</b></span></div></div>'+
+        '<span title="Set on the account">Board POC <b class="font-medium text-zinc-700" data-board-poc>'+esc(_who(p.board_poc)||p.board_poc||'—')+'</b></span></div>'+
+      (window._grHead?_grHead(p):'')+'</div>'+   // the Renewal line: modules/grant_renewals.js
       '<div class="flex items-center gap-3 flex-wrap">'+toAcct+
         // No Edit button: every field edits in place, in Details and the boxes (Akshay, 22 Dec 2026).
         '<button onclick="mergeGrantInto(\''+id+'\',_dGrantRaw&&_dGrantRaw.grant_name||\'\')" class="px-3 py-2 rounded-lg border border-amber-300 text-amber-800 text-sm hover:bg-amber-50">Merge…</button>'+

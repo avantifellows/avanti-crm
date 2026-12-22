@@ -1,12 +1,43 @@
 // Renewals on the grant page (December 2026). Backend: grant_renewals.py.
 //
-// A group in the grant page's Details section: which grant this one renews, which grant renews it,
+// The page header's Renewal line (_grHead) and a group in the Details section: which grant this one renews, which grant renews it,
 // and, on a grant we won, its Renewal field: Renewal required, Renewal grant created (made here or linked)
 // or No renewal needed. The last two clear the "Renewal not started" warning. The account's
 // grants come from getGivingHistory after the page draws, since getGrantFull does not carry them.
 
 // A grant we won can be renewed, including one that has already ended (grant_renewals.RENEWABLE).
 var _GR_RENEWABLE={Approved:1,Signed:1,'Grant Complete / Ended':1};
+
+// ── The header's Renewal line (Akshay, 22 Dec 2026: on a phone the card in Details is screens down) ──
+// On a grant we won, its Renewal field: the status (tap to change it), the renewal grant as a link and
+// the stage that grant has reached. On a grant that renews another, a link to it. Both can show.
+// p.renewal: grant_renewals.for_page, sent with the page, so the line is there at once.
+function _grHead(p){
+  var r=p.renewal||{},b=r.field,o=r.renews,out=[];
+  var link=function(id,name){return '<a class="text-teal-700 font-medium hover:underline" href="#grant/'+encodeURIComponent(id)+'">'+esc(name||id)+' ↗</a>';};
+  var stage=function(s){return s?'<span>'+esc(s)+'</span>':'';},dot=' <span>·</span> ';
+  if(b&&b.state!=='mirror'){
+    var pill=_crPill(b,false);
+    if(_canEdit())pill='<button type="button" class="hover:opacity-80" title="Change it: create the renewal grant, link one, or mark it No renewal needed" onclick="_grHeadEdit(this)">'+pill+'</button>';
+    out.push((/renew/i.test(_crWord(b,false))?'':'<span>Renewal</span> ')+pill+(b.state==='started'?dot+link(b.renewal_id,b.renewal_name)+(b.renewal_status?dot+stage(b.renewal_status):''):''));}
+  if(o)out.push('<span>Renews</span> '+link(o.grant_id,o.name)+(o.status?dot+stage(o.status):''));
+  return out.map(function(h){return '<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-500" data-renewal-line>'+h+'</div>';}).join('');}
+
+// Tap the status: the same choices as in Details, in place. The account's grants (the ones that can
+// be linked) are fetched first; Escape or leaving the list puts the status back.
+function _grHeadEdit(el){
+  var p=window._GP||{},b=(p.renewal||{}).field;if(!b||el.disabled)return;
+  el.disabled=true;
+  runF('getGivingHistory',[[p.account_id]],function(r){
+    var a=r&&r.accounts&&r.accounts[p.account_id],s=document.createElement('select'),done=false;
+    el.disabled=false;if(!el.isConnected)return;      // the reader has moved on
+    s.className='px-1 py-0.5 rounded border border-zinc-300 bg-white text-sm max-w-full';
+    s.setAttribute('aria-label','Renewal');s.innerHTML=_crOptions(b,(a&&a.grants)||[]);
+    var back=function(){if(!done){done=true;s.replaceWith(el);}};
+    s.onkeydown=function(e){if(e.key==='Escape')back();};s.onblur=back;
+    s.onchange=function(){if(done)return;done=true;s.disabled=true;_grSetStatus(b.grant_id,s.value);};
+    el.replaceWith(s);s.focus();
+  },function(){el.disabled=false;});}
 
 function _grantRenewalCard(p){
   var g=(p&&p.grant)||{};

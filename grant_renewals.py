@@ -153,6 +153,17 @@ def renewal_brief(g: dict, renewals: dict, f: dict | None = None) -> dict | None
             "renewal_name": r.get("grant_name") or r.get("grant_code") or ""}
 
 
+def for_page(g: dict) -> dict:
+    """The grant page header's Renewal line: `field`, this grant's Renewal field (renewal_brief; None
+    when it has none), and `renews`, the grant it renews ({grant_id, name, status}, None when none)."""
+    gid, prev = g.get("grant_id") or "", g.get("renews_grant_id") or ""
+    field = renewal_brief(g, renewals_by_id(webdb.rows("grants", "renews_grant_id=?", (gid,)))) if gid else None
+    old = (webdb.one("grants", "grant_id", prev) or {}) if prev else {}
+    return {"field": dict(field, grant_id=gid) if field else None,
+            "renews": {"grant_id": prev, "name": old.get("grant_name") or old.get("grant_code") or prev,
+                       "status": old.get("status") or ""} if old else None}
+
+
 def _amount(g: dict, yy: int) -> float:
     try:
         return float(g.get(f"fy{yy}_amount") or 0)

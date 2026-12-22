@@ -1772,7 +1772,8 @@ grant. `committed_renewal.js` draws it (`_crField`, `_crOptions`, `_crSave`) on 
 on the grant page. `giving_stages.grant_stages` lists a grant until its renewal is won or not needed
 (`_crSettled` is the browser's copy of that test, for the redraw after a save), and `_shLane` puts the
 renewal grant in the lane of its own status. `field_stages.layout` shows Renewal and Term on a renewal
-still in Cultivation.
+still in Cultivation. The page header's Renewal line (`_grHead`) reads `grant_renewals.for_page`, which
+`getGrantPage` sends as `renewal`; the card in Details still loads the account's grants after the draw.
 
 **Due 180 days before the end date, with a task** (`renewal_tasks.py`, 22 Dec 2026). `in_window` is the one
 test: the Renewals list, the flag, the next move and the field (*Due from ‹date›* before it;

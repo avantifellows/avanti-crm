@@ -245,7 +245,12 @@ Every change to every record is still in **Settings → Edit log**.
 
 ## Renewal
 
-A box in the right column links a grant to the one it continues, so its history follows it: the
+The **Renewal** line at the top of the page, under the POCs, says where this grant's renewal stands:
+its status, a link to the renewal grant and the stage that grant has reached. Click the status to
+change it. On a grant that renews an earlier one, the line says **Renews**, with a link back. The
+same field is in **Details**, with the choice of which grant this one renews.
+
+The **Renewal** group in Details links a grant to the one it continues, so its history follows it: the
 Giving page shows the earlier grants beside the renewal, with their money by year.
 
 - **Renews**: the earlier grant of the same account this one continues. Pick it from the list, or

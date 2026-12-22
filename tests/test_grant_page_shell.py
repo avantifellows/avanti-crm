@@ -265,3 +265,44 @@ def test_a_box_opened_from_elsewhere_stays_on_top_while_cards_above_it_load():
     assert r["events"] == ["keydown", "mousedown", "touchstart", "wheel"]
     assert r["timer"] == [4000]
     assert r["after"] is False and r["left"] == 0
+
+
+# The header's Renewal line (Akshay, 22 Dec 2026, on his phone: "why is the renewal status not showing").
+_REN = "".join((MODS / f).read_text() + "\n" for f in ("committed_renewal.js", "grant_renewals.js"))
+
+
+def _head(renewal: dict, can: bool = True) -> str:
+    return _run(f"_grHead({json.dumps({'renewal': renewal})})", extra=_REN + f"\nfunction _shDate(d){{return d;}}CAN={json.dumps(can)};")
+
+
+@needs_node
+def test_the_header_shows_the_renewal_its_link_and_its_stage():
+    f = {"grant_id": "GR-EXF", "state": "started", "end_date": "2027-03-31", "renewal_id": "GR-NEXT",
+         "renewal_name": "Labs FY28", "renewal_status": "In conversation"}
+    h = _head({"field": f, "renews": None})
+    assert "Renewal grant created" in h and 'href="#grant/GR-NEXT"' in h and "Labs FY28" in h and "In conversation" in h
+    assert "<span>Renewal</span>" not in h, "the status already says renewal"
+    far = _head({"field": dict(f, state="not_started", end_date="2099-03-31", renewal_id=""), "renews": None})
+    assert "<span>Renewal</span>" in far and "Due from" in far
+    assert "_grHeadEdit" in h and "_grHeadEdit" not in _head({"field": f, "renews": None}, can=False)
+
+
+@needs_node
+def test_the_header_of_a_renewal_grant_links_back_and_a_new_ask_has_no_line():
+    h = _head({"field": None, "renews": {"grant_id": "GR-OLD", "name": "Labs <FY27>", "status": "Signed"}})
+    assert "Renews" in h and 'href="#grant/GR-OLD"' in h and "Labs &lt;FY27" in h
+    assert _head({"field": None, "renews": None}) == "" and _run("_grHead({})", extra=_REN) == ""
+    assert _head({"field": {"grant_id": "G", "state": "mirror"}, "renews": None}) == "", "the mirror is explained in Details"
+
+
+@needs_node
+def test_render_grant_puts_the_renewal_line_in_the_header():
+    js_payload = _payload(renewal={"field": None, "renews": {"grant_id": "GR-OLD", "name": "Labs FY27", "status": "Signed"}})
+    js = (_DOM + _SRC + _PAGE_STUBS + "".join((MODS / f).read_text() + "\n" for f in (
+        "issues.js", "grant_move.js", "grant_details.js", "grant_documents.js", "grant_log.js",
+        "committed_renewal.js", "grant_renewals.js", "grant_page.js")) +
+        f"\nPAYLOAD={json.dumps(js_payload)};renderGrant('GR-EXF');process.stdout.write(JSON.stringify(VIEW));")
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    h = json.loads(out.stdout)
+    assert h.index("data-keyfacts") < h.index("data-renewal-line") < h.index('class="pg-wrap"')
