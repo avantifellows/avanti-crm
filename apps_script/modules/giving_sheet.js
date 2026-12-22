@@ -141,14 +141,16 @@ var _SH_CHIP={committed:'bg-emerald-100 text-emerald-800',pipeline:'bg-teal-100 
   cultivation:'bg-sky-100 text-sky-800',prospecting:'bg-indigo-50 text-indigo-700',lapsed:'bg-zinc-100 text-zinc-600'};
 // A renewal or lapsed grant's state as a pill. Renewals: Not started (rose inside the six months'
 // notice, grant_renewals.RENEW_WINDOW_DAYS, else amber) or Started and the renewal's stage.
-// Lapsed: Did not renew, or Not renewing when someone decided so.
+// Lapsed: Did not renew, or Not renewing when someone decided so. A person reads Due to renew, in the
+// same plain text as a donor with no grant (Akshay, 22 Dec 2026): one label for every individual.
 function _shRenChip(b,lane){
   var t,c,tip;
   if(lane==='lapsed'){t=b.state==='not_renewing'?'Not renewing':'Did not renew';c='bg-zinc-100 text-zinc-600';
     tip='Ended '+_shDate(b.end_date)+(b.state==='not_renewing'?'; marked Not renewing':'; no renewal, and nothing live with this donor this year');}
   else if(b.state==='started'){t='Started'+(b.renewal_status?' · '+b.renewal_status:'');c='bg-teal-100 text-teal-800';tip='The renewal is under way: open it from here';}
-  else{t='Not started';c=b.soon?'bg-rose-100 text-rose-700':'bg-amber-100 text-amber-800';
-    tip='Ends '+_shDate(b.end_date)+(b.days_left<0?' (ended)':' ('+b.days_left+' days)')+'. Open the grant to start the renewal, link one, or mark it Not renewing.';}
+  else{t=_crNotStarted(_shIsPerson(b));c=b.soon?'bg-rose-100 text-rose-700':'bg-amber-100 text-amber-800';
+    tip='Ends '+_shDate(b.end_date)+(b.days_left<0?' (ended)':' ('+b.days_left+' days)')+'. Open the grant to start the renewal, link one, or mark it Not renewing.';
+    if(_shIsPerson(b))return '<span class="text-zinc-500" title="'+esc(tip)+'">'+t+'</span>';}
   return '<span class="inline-flex text-xs px-2 py-0.5 rounded-full font-medium '+c+'" title="'+esc(tip)+'">'+esc(t)+'</span>';}
 function _shChip(g){return '<span class="inline-flex text-xs px-2 py-0.5 rounded-full font-medium '+(_SH_CHIP[_shLane(g)]||'bg-zinc-100 text-zinc-600')+'">'+esc(g.status||'—')+'</span>';}
 function _shDate(d){if(!d)return '';var t=new Date(String(d).slice(0,10)+'T00:00:00');

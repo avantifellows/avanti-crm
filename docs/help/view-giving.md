@@ -39,7 +39,7 @@ go back to.
 - **Renewals due for FY28** (*CY27* on AF USA; always the year after the one you are viewing):
   everything up for renewal. A grant that ends in FY27 is renewed for FY28.
   Every grant we won that **ends in the year you are viewing** shows here unless someone marked it **Not renewing**: **Not started** (rose when it
-  ends within six months, amber before that) or **Started** with the renewal's stage. The asks
+  ends within six months, amber before that; a person's reads **Due to renew**, the same as a donor with no grant) or **Started** with the renewal's stage. The asks
   that renew a grant (status *Renewal due*, or linked to the grant they continue) stay here until
   they are won, so Pipeline holds new money only. A donor who gave **last year but not yet this
   year** is here too. The tile adds up **Up for renewal**: the renewal's ask once started, else
@@ -167,7 +167,7 @@ Every stage starts with **Account** and **Stage**, and then shows what matters a
   money received from the account in the year; on a grant row, the gifts linked to that grant.
   Nothing shows when no gift is recorded or linked, rather than a misleading 0%. In next year's
   column, a grant that ends this year with nothing committed for next year shows where its renewal
-  stands instead: **Not started**, **Started** with its stage, or **Not renewing**.
+  stands instead: **Not started** (**Due to renew** for a person), **Started** with its stage, or **Not renewing**.
 - **Next move**: the most urgent thing to do with this donor, in a line or two, with a coloured
   dot: **red** needs doing now, **amber** soon, **green** on track. See *The next move* below.
 - **Donor summary** (Prospecting, Cultivation, Pipeline): where the relationship stands, from
@@ -555,7 +555,7 @@ A person who gives without a grant moves by what they gave, with nothing to fill
 - Last gave **two or three years ago**, or is marked **Not renewing**: **Lapsed**.
 - No gift for **more than three years**: off the page. Their account and history stay.
 - Had a grant that has ended, and **gave again since**: the new gift is the renewal, so the old grant
-  is not listed as *Not started*.
+  is not listed as *Due to renew*.
 
 Someone who has given to **both AF India and AF USA** belongs to the one they gave to most recently:
 only that view lists them under Renewals or Lapsed. Money that came in this year still counts under

@@ -318,6 +318,15 @@ def test_renewals_hold_ending_grants_renewal_asks_and_donors_due():
     assert "(1 not started)" in html
 
 
+def test_a_person_whose_grant_ends_reads_due_to_renew_like_a_donor_with_no_grant():
+    """One label for individuals (Akshay, 22 Dec 2026); Not started stays for organisations."""
+    data = json.loads(json.dumps(DATA))
+    for b in data["pipeline"]["AF India"]["renewals"]:
+        b["type"] = "Individual"
+    zeta = _acct(_render_src("renewals", data, pre=EXPAND + WITH_HIST), "Zeta")
+    assert "Due to renew" in zeta and "Not started" not in zeta and "bg-rose-100" not in zeta
+
+
 def test_gifts_and_people_are_account_rows():
     html = _render("committed")
     assert "Gave · no grant" in _acct(html, "Example Fund") and "go('donor','ACC-DAF')" in _acct(html, "Example Fund")

@@ -89,6 +89,7 @@ def test_the_column_shows_only_grants_ending_in_the_viewed_year():
       var g=function(id){return col.g({k:'grant',id:id});};
       console.log(JSON.stringify({h:col.h, g1:g('G-1'), g2:g('G-2'), g3:g('G-3'), g4:g('G-4'),
         acct:col.a({gs:[{id:'G-1'},{id:'G-2'},{id:'G-3'}]}), one:col.a({gs:[{id:'G-2'}]}), none:col.a({gs:[{id:'G-3'}]}),
+        person:col.g({k:'grant',id:'G-1',ind:true}), pacct:col.a({gs:[{id:'G-1',ind:true},{id:'G-2',ind:true}]}),
         loading:_crCol({yrs:[26,27,28],labs:['','','']},{},false,'…').a({gs:[]})}));
     """)
     assert got["h"] == "Renewal"
@@ -96,6 +97,8 @@ def test_the_column_shows_only_grants_ending_in_the_viewed_year():
     assert "Started · Sent" in got["g2"] and "go('grant','G-R')" in got["g2"]
     assert got["g3"] == "" and got["g4"] == "", "ends next year / not committed: nothing"
     assert "1 of 2 not started" in got["acct"]
+    assert "Due to renew" in got["person"] and "Not started" not in got["person"], "one label for individuals"
+    assert "1 of 2 due to renew" in got["pacct"]
     assert "Started · Sent" in got["one"] and got["none"] == ""
     assert got["loading"] == "…"
 
