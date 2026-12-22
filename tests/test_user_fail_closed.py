@@ -49,20 +49,19 @@ def test_a_real_session_still_wins(monkeypatch):
     assert server._user(_Req({"user": "member@example.org"})) == "member@example.org"
 
 
-@pytest.mark.parametrize("env", ["", "staging", "local", "test"])
+@pytest.mark.parametrize("env", ["", "local", "test"])
 def test_non_prod_keeps_the_dev_convenience(env, monkeypatch):
-    """Staging deliberately bypasses login, and local dev needs a user — don't break
-    either while closing prod. ("" counts only under pytest: test_auth_default.)"""
+    """Local dev needs a user — don't break it while closing prod and staging (test_staging.py). ("" counts only under pytest: test_auth_default.)"""
     monkeypatch.setenv("AVANTI_ENV", env)
     monkeypatch.setenv("AVANTI_DEV_USER", "dev@example.com")
     assert server._user(_Req()) == "dev@example.com"
 
 
 def test_is_prod_and_user_never_disagree(monkeypatch):
-    """The invariant, stated directly: if _is_prod() is True, _user() must fail closed."""
+    """The invariant, stated directly: in prod and on staging, _user() must fail closed."""
     for env in ("production", "prod", "Production", " prod ", "", "staging", "local"):
         monkeypatch.setenv("AVANTI_ENV", env)
-        if server._is_prod():
+        if server._is_prod() or env == "staging":
             assert server._user(_Req()) == "", env
         else:
             assert server._user(_Req()) != "", env

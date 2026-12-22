@@ -134,7 +134,7 @@ ssh -o ControlMaster=no -o ControlPath=none $VM_USER@avanti-crm-iap 'set -e
   cd $d; git fetch -q origin <branch>; git checkout -q -B branch FETCH_HEAD; git log -1 --oneline
   DEPLOY_IP=127.0.0.1 ./deploy-staging.sh'
 ```
-This is for staging (a pushed branch). Its output can come back empty through the tunnel (10 Dec 2026: the run shipped but printed nothing), so verify on the VM, not from the log: `systemctl is-active avanti-crm-staging`, `curl -s localhost:8081/healthz`, and since staging bypasses login, call the RPC you changed directly: `curl -s -H 'Content-Type: application/json' -X POST localhost:8081/api/rpc -d '{"method":"getPipeline","args":[0]}'`. Prod ships merged `main`, and the VM already does that
+This is for staging (a pushed branch). Its output can come back empty through the tunnel (10 Dec 2026: the run shipped but printed nothing), so verify on the VM, not from the log: `systemctl is-active avanti-crm-staging`, `curl -s localhost:8081/healthz`, and since a request made on the VM itself needs no sign-in on staging (no proxy headers, localhost), call the RPC you changed directly: `curl -s -H 'Content-Type: application/json' -X POST localhost:8081/api/rpc -d '{"method":"getPipeline","args":[0]}'`. Prod ships merged `main`, and the VM already does that
 for itself: the Deploy button, or `vm/deploy_from_vm.sh prod` over ssh. The VM has no `npx`, so
 the Tailwind build is skipped and the page loads the Play CDN CSS. That is fine for staging.
 

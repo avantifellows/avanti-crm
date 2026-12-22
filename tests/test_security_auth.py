@@ -111,7 +111,7 @@ def test_deactivated_member_is_signed_out_at_the_next_check(oauth, monkeypatch):
 # --- open (no-login) mode ----------------------------------------------------------------------
 def test_open_mode_serves_loopback_only(monkeypatch):
     monkeypatch.setattr(server, "_CLIENT_CONFIG", None)
-    monkeypatch.setenv("AVANTI_ENV", "staging")
+    monkeypatch.setenv("AVANTI_ENV", "local")
     c = TestClient(server.app)
     assert _rpc(c).status_code == 400                       # direct, local: served as the dev user
     for h in ("cf-connecting-ip", "x-forwarded-for", "cf-ray"):  # through cloudflared / a proxy

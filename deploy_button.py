@@ -11,8 +11,8 @@ the code back by itself.
                    and the last run's log
   startDeploy      start a deploy of main to "staging" or "prod"
 
-Only the people in org config `deployers` (who must also be admins), and only on the production server: staging runs with the login bypassed, so a
-button there would let anyone who can reach it deploy. One-time VM setup:
+Only the people in org config `deployers` (who must also be admins), and only on the production
+server: staging runs unreleased code, which must not be able to ship itself. One-time VM setup:
 vm/deploy_button_setup.sh. The internal runbook (not in this repo) has the details.
 """
 from __future__ import annotations

@@ -103,7 +103,8 @@
         "virtual-office-archive",
         "finance-reconciliation",
         "admin-lists",
-        "crm-updating"
+        "crm-updating",
+        "staging"
       ]
     }
   ]

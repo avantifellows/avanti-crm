@@ -3288,8 +3288,8 @@ actions (Employer · Employee) on a match row. Only Workplace-Match rows use the
 ### Deploy button (`deploy_button.py`, `apps_script/modules/deploy.js`, `vm/deploy_from_vm.sh`, November 2026)
 Page `#deploy` (a card on Settings & cleanup, and ⌘K) for the org-config `deployers` only (the CRM owner; must
 also be an admin). RPCs `getDeployStatus` / `startDeploy(target)`
-(target `staging` | `prod`), both on `agent_rpc.OUT`; `startDeploy` is refused off prod (`_is_prod()`; staging
-bypasses login) and off prod the status says `not_prod`. `startDeploy` writes `~/avanti-crm-deploy/<target>.request`
+(target `staging` | `prod`), both on `agent_rpc.OUT`; `startDeploy` is refused off prod (`_is_prod()`;
+unreleased code on staging must not ship itself) and off prod the status says `not_prod`. `startDeploy` writes `~/avanti-crm-deploy/<target>.request`
 and runs `sudo -n systemctl start --no-block avanti-crm-deploy@<target>.service`; a second start while one runs is
 a no-op. The unit runs `vm/deploy_from_vm.sh <target>`: reset `~/avanti-crm-deploy/src-<target>` to `origin/main`
 (read-only deploy key, ssh alias `github-avanti-crm`), then `DEPLOY_IP=127.0.0.1 ./deploy.sh` or
@@ -3297,6 +3297,20 @@ a no-op. The unit runs `vm/deploy_from_vm.sh <target>`: reset `~/avanti-crm-depl
 "✓ deploy done" rolls the code back from `/opt/avanti-crm.prev`. Status reads `systemctl show`, the log tail,
 `<target>.deployed` (sha|subject|time of the last button deploy) and `git ls-remote` of main. Setup:
 `vm/deploy_button_setup.sh` (internal runbook, "Deploy button").
+
+### Staging (`staging.py`, `vm/run_staging.sh`, December 2026)
+Everything the staging copy does differently, all no-ops off `AVANTI_ENV=staging`. **Sign-in:** the same as prod.
+`server._is_public` → `staging.is_public` (sign-in pages, health, `/api/deploy-state`, the two payment webhooks);
+`_email_allowed` also asks the live team table (`active_on_prod`, `AVANTI_TEAM_DB_PATH`, fail closed);
+`_require_prod_secrets` refuses to boot without the OAuth client, the session secret and that path;
+`web_security.open_mode` is never true. `loopback_bypass(req)` is the SSH tunnel's no-login way in
+(`AVANTI_LOOPBACK_BYPASS=1` + loopback peer + no proxy header + localhost `Host`). **Cookie:** `cookie_name()` /
+`session_secret()`, separate from prod's. **Outside:** `guard_outbound()` wraps requests, httpx, httplib2, aiohttp
+and urllib at import, so a write raises `Blocked` (a `UserError`); `_allowed()` lists the exceptions. A new HTTP
+library needs a `wrap()` line there. `refuse(what)` is for functions that swallow errors (`revokeGmail`);
+`connect_off` turns off `/auth` and `/link`. **On screen:** `Banner` middleware (the orange strip, date from
+`<database>.refreshed`) and `X-Robots-Tag` in `web_security.SecurityHeaders`. Details and the hostname steps:
+`docs/STAGING-STRATEGY.md`. Learn page `staging`. Tests: `tests/test_staging.py`.
 
 ### Deploy pause (`deploy_pause.py`, `scripts/deploy_pause.sh`, `apps_script/modules/deploy_pause.js`, December 2026)
 The CRM pauses while a deploy goes out. `deploy.sh` and `deploy-staging.sh` source `scripts/deploy_pause.sh`:

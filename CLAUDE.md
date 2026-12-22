@@ -63,7 +63,8 @@ any data file. Git history is forever: a leaked line cannot be taken back by a l
 - **Deploy:** `./deploy.sh` rsyncs the code to the VM, backs up `/data`, restarts the service and
   health-gates `/healthz` (rolling back the code, not the DB, on a failed probe). Deploy only a clean
   checkout of merged `main`. A staging instance on the same VM (`./deploy-staging.sh`, port 8081,
-  `AVANTI_ENV=staging`) comes first. Offline: `./run_local.sh` / `./run_local_pipeline.sh` with
+  `AVANTI_ENV=staging`, `staging-crm.avantifellows.org`) comes first. It has the same sign-in as prod
+  and can only read from outside: a new HTTP library must go through `staging.guard_outbound()`. Offline: `./run_local.sh` / `./run_local_pipeline.sh` with
   `AVANTI_FAKE_LLM=1 AVANTI_FAKE_DRIVE=1`. See [docs/STAGING-STRATEGY.md](docs/STAGING-STRATEGY.md).
 - **DB layer:** `webdb.py` — `HUMAN_DDL` + `_COLUMN_MIGRATIONS` (non-destructive ALTERs on startup).
   `_rows(table)` reads SQLite (human tables) or parquet (derived tables). Startup migrations re-run

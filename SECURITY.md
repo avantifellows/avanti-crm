@@ -28,7 +28,9 @@ third-party services the app calls (Google, Stripe, Razorpay, Discord); report t
 
 - Google OAuth sign-in with the state bound to the browser; an allowlist of team members re-checked
   every minute; no anonymous mode in production (an unset environment is refused).
-- Local and staging modes without a login serve loopback only and refuse proxied requests.
+- A local run without a login serves loopback only and refuses proxied requests.
+- Staging has the same sign-in as production on every page, its own session cookie, and cannot write to
+  any outside service (`staging.py`). Its one no-login path is a loopback request on the server itself.
 - `/api/rpc` accepts JSON only (no cross-site form posts); the agent API needs a bearer token.
 - Security headers on every response, including a Content-Security-Policy (`web_security.py`).
 - Stripe and Razorpay webhooks verify signatures; Razorpay deliveries are also de-duplicated by

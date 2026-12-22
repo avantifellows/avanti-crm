@@ -318,7 +318,9 @@ def test_unmatched_place_is_parked_in_location_note(db):
 def test_staging_without_a_token_is_refused(db, monkeypatch):
     monkeypatch.delenv("AVANTI_AGENT_TOKEN")
     monkeypatch.setenv("AVANTI_ENV", "staging")
-    assert _call("listEvents", headers={"X-Acting-User": ME}).status_code == 403
+    # 503 from the gate (no sign-in configured, test_staging.py); the route itself refuses too.
+    assert _call("listEvents", headers={"X-Acting-User": ME}).status_code == 503
+    assert agent_rpc.token_ok(None, False) is False
     monkeypatch.setenv("AVANTI_ENV", "local")
     assert _call("listEvents", headers={"X-Acting-User": ME}).status_code == 200
 

@@ -65,7 +65,7 @@ def test_only_a_listed_deployer_on_prod_may_deploy(env, monkeypatch):
     monkeypatch.setattr(server, "_is_admin", lambda u: u == ADMIN)
     with pytest.raises(PermissionError):
         db_.getDeployStatus("someone@example.org")
-    monkeypatch.setattr(server, "_is_prod", lambda: False)   # staging bypasses login
+    monkeypatch.setattr(server, "_is_prod", lambda: False)   # staging, a laptop
     with pytest.raises(PermissionError):
         db_.startDeploy(ADMIN, "staging")
     assert db_.getDeployStatus(ADMIN)["not_prod"] is True

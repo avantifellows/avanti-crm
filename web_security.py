@@ -4,15 +4,16 @@ Every check fails CLOSED: when the answer is unclear, the request is refused.
 
 open_mode(is_prod)
     May this process run without a login (no OAuth client, every request acts as AVANTI_DEV_USER)?
-    Only where that is declared: AVANTI_ENV local / dev / test / staging, or a pytest run. Never in
-    production, and never when AVANTI_ENV is simply unset: a fork started with `uvicorn server:app`
-    and no configuration used to serve the whole CRM, anonymously, as the hardcoded owner-admin.
+    Only where that is declared: AVANTI_ENV local / dev / test, or a pytest run. Never in
+    production or on staging (people open both over the internet; see staging.py), and never when
+    AVANTI_ENV is simply unset: a fork started with `uvicorn server:app` and no configuration used
+    to serve the whole CRM, anonymously, as the hardcoded owner-admin.
 dev_user()
     The identity open mode acts as. Only an explicit AVANTI_DEV_USER; there is no built-in default.
 direct_local(req)
     Open mode serves this machine only: a loopback peer that did not come through a proxy
-    (cloudflared and friends add the headers in PROXY_HEADERS). An SSH/IAP tunnel to staging is
-    loopback; a `cloudflared tunnel --url http://localhost:8081` quick tunnel is not.
+    (cloudflared and friends add the headers in PROXY_HEADERS). An SSH/IAP tunnel is loopback; a
+    `cloudflared tunnel --url http://localhost:8080` quick tunnel is not.
 oauth_state_ok(req, key)
     The OAuth `state` round-trip, checked explicitly and used once. oauthlib skips the check when
     the stored state is missing, which let a crafted /auth/callback link attach an attacker's
@@ -23,6 +24,7 @@ session_user (allowed_cached / remember)
 SecurityHeaders
     nosniff, a referrer policy that keeps /donor/<token> links out of third-party Referer headers,
     SAMEORIGIN framing outside the public giving pages, and a Content-Security-Policy (csp()).
+    On staging also X-Robots-Tag, so no search engine lists it.
 csp(path)
     The Content-Security-Policy for a path. Two profiles: the app (the SPA shell, login, donor
     portal, photo and event pages) and the payment pages (/give/**, /admin/stripe-fc), which
@@ -42,7 +44,7 @@ import time
 
 log = logging.getLogger(__name__)
 
-OPEN_ENVS = ("local", "dev", "test", "staging")
+OPEN_ENVS = ("local", "dev", "test")
 # cloudflared (and any reverse proxy) adds these to every request it carries in from outside.
 PROXY_HEADERS = ("cf-connecting-ip", "cf-ray", "cf-ipcountry", "cf-visitor", "cf-access-jwt-assertion",
                  "x-forwarded-for", "x-forwarded-proto", "x-real-ip", "forwarded")
@@ -124,7 +126,7 @@ def env() -> str:
 
 
 def open_mode(is_prod: bool) -> bool:
-    if is_prod:
+    if is_prod or env() == "staging":
         return False
     return env() in OPEN_ENVS or _under_test()
 
@@ -238,6 +240,8 @@ class SecurityHeaders:
                  (b"content-security-policy", csp(path).encode())]
         if not path.startswith(FRAMEABLE):
             extra.append((b"x-frame-options", b"SAMEORIGIN"))
+        if env() == "staging":
+            extra.append((b"x-robots-tag", b"noindex, nofollow, noarchive"))
 
         async def _send(msg):
             if msg["type"] == "http.response.start":

@@ -3,7 +3,7 @@
 The auth model collapses to fully-open (login bypassed, every visitor is owner-admin,
 admin routes anonymous) when WEB_OAUTH_CLIENT_JSON / AVANTI_ADMIN_TOKEN /
 AVANTI_SESSION_SECRET are unset. These pin that prod refuses to boot in that state,
-while non-prod (staging/local/test) still runs open, and that admin routes fail closed
+while local/test still runs open (staging: test_staging.py), and that admin routes fail closed
 in prod when no token is configured.
 """
 from __future__ import annotations
@@ -58,7 +58,7 @@ def test_require_prod_secrets_passes_when_all_present(monkeypatch):
 
 
 def test_require_prod_secrets_noop_in_nonprod(monkeypatch):
-    monkeypatch.setenv("AVANTI_ENV", "staging")
+    monkeypatch.setenv("AVANTI_ENV", "local")
     for k in ("WEB_OAUTH_CLIENT_JSON", "AVANTI_ADMIN_TOKEN", "AVANTI_SESSION_SECRET"):
         monkeypatch.delenv(k, raising=False)
     server._require_prod_secrets()  # open by design off-prod → no raise

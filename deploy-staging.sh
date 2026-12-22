@@ -2,7 +2,8 @@
 # Deploy to the same-machine STAGING instance (/opt/avanti-crm-staging, :8081) and
 # health-gate it. Workflow: deploy HERE first, verify on staging, then ./deploy.sh to
 # prod. Staging is lean (no bot/Litestream, memory-capped) and isolated
-# (AVANTI_ENV=staging ⇒ GCS read-only, own /data/crm.staging.sqlite). See
+# (AVANTI_ENV=staging ⇒ own /data/crm.staging.sqlite, nothing outside is written to). People
+# open it at https://staging-crm.avantifellows.org with the same sign-in as prod. See
 # docs/STAGING-STRATEGY.md.
 #
 #   ./deploy-staging.sh                rsync code → restart avanti-crm-staging → health gate :8081
@@ -78,7 +79,8 @@ if [ "${1:-}" = "--refresh-db" ]; then
     sudo sqlite3 /data/crm.sqlite \"VACUUM INTO '/data/crm.staging.sqlite.new'\" && \
     sudo mv -f /data/crm.staging.sqlite.new /data/crm.staging.sqlite && \
     sudo rm -f /data/crm.staging.sqlite-wal /data/crm.staging.sqlite-shm && \
-    sudo chown \$(systemctl show -p User --value $UNIT) /data/crm.staging.sqlite"
+    sudo chown \$(systemctl show -p User --value $UNIT) /data/crm.staging.sqlite && \
+    sudo touch /data/crm.staging.sqlite.refreshed"   # the date in the strip on every page (staging.py)
 fi
 
 # code only — same set as prod deploy.sh

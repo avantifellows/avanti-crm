@@ -242,8 +242,8 @@ Avanti runs everything on **one small VM**: the web app (systemd unit `avanti-cr
   installs from `requirements.lock`. Deploy only a clean checkout of merged `main`; never hand-edit
   files on the VM. The VM name, zone and login are set at the top of the deploy scripts; change them
   for your own host.
-- **Staging** is a second uvicorn on `:8081` with its own database and `AVANTI_ENV=staging` (bucket
-  read-only, loopback only, memory-capped). See [docs/STAGING-STRATEGY.md](docs/STAGING-STRATEGY.md).
+- **Staging** is a second uvicorn on `:8081` with its own database and `AVANTI_ENV=staging`: the same
+  Google sign-in as prod at its own hostname, nothing outside written to, memory-capped. See [docs/STAGING-STRATEGY.md](docs/STAGING-STRATEGY.md).
 - **Nightly:** a cron on the VM runs `pipeline.py`. It is stateless: pulls state from the bucket,
   runs, pushes back.
 - **Secrets** live in the VM's secret store (`vm/vm_secrets.py`), never in the repo.

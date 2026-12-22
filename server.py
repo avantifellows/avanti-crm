@@ -7,7 +7,7 @@ webdb). The page's JS calls `google.script.run.METHOD(args)` shimmed to POST
 
 Run locally:  uvicorn server:app --reload --port 8080
 Auth: Google sign-in + the team allowlist. Without an OAuth client it runs open only where
-AVANTI_ENV declares it (local/staging/test, loopback only) as AVANTI_DEV_USER — web_security.py.
+AVANTI_ENV declares it (local/test, loopback only) as AVANTI_DEV_USER — web_security.py, staging.py.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 import datastore
 import webdb
 import list_admin
-import web_security
+import web_security, staging
 import grant_funnel                   # grant-status funnel: buckets, probabilities, phase columns
 import account_stage
 import donor_renewal                  # donors who give without a grant: due to renew, expected amount
@@ -558,6 +558,7 @@ def revokeGmail(user, email):
     GCS blob + any local copy + busts the authed caches. Returns where it was found."""
     if not _is_admin(user):
         raise PermissionError("Only an admin can revoke a Google token")
+    staging.refuse("revoke a Google token")   # the tokens are the live CRM's
     slug = _token_slug(email)
     removed = []
     try:
@@ -7798,9 +7799,8 @@ _bootstrap_admins = web_security.bootstrap_admins   # break-glass admins: org co
 
 
 def _team_allowlist() -> set:
-    """Every email permitted to sign in: all emails on ACTIVE team rows, plus the
-    break-glass admins and the legacy explicit allowlist. Domain is no longer a
-    factor — only emails an admin put on the team (or self-linked) may enter."""
+    """Every email permitted to sign in: all emails on ACTIVE team rows, plus the break-glass admins
+    and the legacy explicit allowlist. Domain is no longer a factor."""
     out = _bootstrap_admins() | set(ALLOWED_EMAILS)
     for t in _rows("team"):
         if str(t.get("active", "1")) == "1":
@@ -7808,8 +7808,9 @@ def _team_allowlist() -> set:
     return out
 
 
-def _email_allowed(email: str) -> bool:
-    return (email or "").strip().lower() in _team_allowlist()
+def _email_allowed(email: str) -> bool:   # staging also asks the LIVE team table: its own copy is old
+    e = (email or "").strip().lower()
+    return e in _team_allowlist() and (e in _bootstrap_admins() | ALLOWED_EMAILS or staging.active_on_prod(e, _emails_of))
 
 
 def _token_slug(email: str) -> str:
@@ -7832,29 +7833,26 @@ def _is_prod() -> bool:
 
 
 def _require_prod_secrets() -> None:
-    """Fail CLOSED in production: the app's whole auth model collapses to fully-open
-    (login bypassed, every visitor treated as owner-admin via _user()'s fallback; admin
-    routes anonymous) when these are unset — the exact 'accidentally open in prod' hole.
-    So on prod refuse to boot if any is missing; deploy.sh's health-gate then rolls back
-    the code. Non-prod (staging/local/test) deliberately runs open, so this is a no-op there."""
-    if not _is_prod():
+    """Fail CLOSED on the two servers people reach over the internet, production and staging:
+    without these there is no working login, so refuse to boot; the deploy script's health gate
+    then reports it (and on prod rolls back the code). Local and test runs need none."""
+    if not (_is_prod() or staging.on()):
         return
-    missing = [k for k in ("WEB_OAUTH_CLIENT_JSON", "AVANTI_ADMIN_TOKEN", "AVANTI_SESSION_SECRET")
-               if not os.environ.get(k)]
+    missing = staging.missing_config() if staging.on() else [
+        k for k in ("WEB_OAUTH_CLIENT_JSON", "AVANTI_ADMIN_TOKEN", "AVANTI_SESSION_SECRET") if not os.environ.get(k)]
     if missing:
         raise RuntimeError(
-            "refusing to boot in production with missing security secrets: "
-            f"{', '.join(missing)}. Set them (Secret Manager via vm/vm_secrets.py) or the "
-            "app would run fully open (no login, anonymous admin). See FIX-PLAN PR-3A.")
+            f"refusing to boot in {web_security.env()} with missing security settings: "
+            f"{', '.join(missing)}. Set them (vm/vm_secrets.py, vm/run*.sh). See FIX-PLAN PR-3A.")
 
 
-_require_prod_secrets()
+_require_prod_secrets(); staging.guard_outbound()
 
 
 def _admin_ok(req: Request) -> bool:
     """Authorize an /admin/* route. With a token configured, the X-Admin-Token header
-    must match. With NO token, allow only where open mode is declared (local/staging/test);
-    in prod or with AVANTI_ENV unset (a fork), deny — fail closed."""
+    must match. With NO token, allow only where open mode is declared (local/test);
+    in prod, on staging or with AVANTI_ENV unset (a fork), deny — fail closed."""
     import hmac
     tok = os.environ.get("AVANTI_ADMIN_TOKEN")
     if tok:
@@ -7863,7 +7861,7 @@ def _admin_ok(req: Request) -> bool:
 
 
 def _open_mode() -> bool:
-    """May this process serve without a login (web_security.open_mode)? Never in prod."""
+    """May this process serve without a login (web_security.open_mode)? Never in prod or on staging."""
     return web_security.open_mode(_is_prod())
 LOGIN_SCOPES = ["openid", "https://www.googleapis.com/auth/userinfo.email"]
 # One Google connect grants inbox (read) + calendar (read) + calendar.events (write, to send
@@ -7882,9 +7880,9 @@ def _user(req: Request) -> str:
     u = req.session.get("user") if hasattr(req, "session") else None
     if u:
         return u
-    # Session-less = NOBODY unless open mode is declared (never prod or AVANTI_ENV unset); then
-    # AVANTI_DEV_USER, else the first configured owner (private org config) — never a built-in address.
-    if not _open_mode():
+    # Session-less = NOBODY unless open mode is declared (never prod, staging or AVANTI_ENV unset) or this is
+    # staging's SSH tunnel; then AVANTI_DEV_USER, else the first configured owner — never a built-in address.
+    if not (_open_mode() or staging.loopback_bypass(req)):
         return ""
     import org_config
     owners = org_config.get("owner_admins", []) or [""]
@@ -7893,6 +7891,7 @@ def _user(req: Request) -> str:
 
 def _is_public(path: str) -> bool:
     # Login-exempt: each gates itself in-route (/admin/refresh X-Admin-Token; budget feed + /api/agent/* bearer).
+    if staging.on(): return staging.is_public(path)   # sign-in, health and signed webhooks only
     return (path in ("/login", "/healthz", "/admin/refresh", "/admin/warm-comms",
                      "/admin/migrate-comms-thumbs", "/legal", "/api/budget/grants", "/api/agent/rpc", "/api/agent/methods", "/api/deploy-state")
             or path.startswith("/privacy") or path.startswith("/terms")
@@ -7935,6 +7934,8 @@ async def _gate(req: Request, call_next):
     # Re-checked against the allowlist each minute: a deactivated member is out now, not in 14 days.
     u = req.session.get("user") if _is_public(path) else await web_security.session_user(req, _email_allowed)
     if not _is_public(path) and not u:
+        if staging.loopback_bypass(req):   # the maintainer's SSH tunnel; never a request from outside
+            return staging.connect_off(path) or await call_next(req)
         if path.startswith("/api"):
             return JSONResponse({"error": "login required"}, status_code=401)
         return RedirectResponse("/login")
@@ -7943,20 +7944,18 @@ async def _gate(req: Request, call_next):
         # lock it waits up to busy_timeout (5 s) — on the loop that froze every user at once.
         # The debounce check above stays here so the other 99% of requests skip the thread hop.
         await asyncio.to_thread(_bump_user_activity, u)
-    return await call_next(req)
+    return staging.connect_off(path) or await call_next(req)
 
 
-# SessionMiddleware must be added AFTER _gate so it sits *outside* it in the
-# Starlette stack (last-added = outermost): the session is populated before
-# _gate reads req.session. Adding it first makes _gate run pre-session → 500.
-app.add_middleware(SessionMiddleware,
-                   secret_key=os.environ.get("AVANTI_SESSION_SECRET") or _secrets.token_hex(32),
+# SessionMiddleware must be added AFTER _gate so it sits *outside* it (last-added = outermost):
+# the session is populated before _gate reads req.session. Added first, _gate runs pre-session → 500.
+app.add_middleware(SessionMiddleware, session_cookie=staging.cookie_name(),
+                   secret_key=staging.session_secret() or _secrets.token_hex(32),
                    https_only=True, same_site="lax", max_age=14 * 24 * 3600)
+app.add_middleware(staging.Banner)   # staging only: the "this is not the live CRM" strip on every page
 
-# Compress responses >1KB (the 450KB SPA shell + the MB-class list-RPC JSON payloads).
-# Sets Vary: Accept-Encoding; skips small bodies and already-encoded responses. The
-# VM→Cloudflare hop currently ships everything raw. Added after SessionMiddleware so it
-# sits OUTERMOST (last-added = outermost) and compresses the fully-rendered response.
+# Compress responses >1KB (the 450KB SPA shell + the MB-class list-RPC JSON payloads). Added after
+# SessionMiddleware so it sits outside it (last-added = outermost) and compresses the rendered response.
 from starlette.middleware.gzip import GZipMiddleware  # noqa: E402
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(web_security.SecurityHeaders)   # nosniff, referrer policy, no framing (outermost)
@@ -8483,8 +8482,8 @@ def store_comms_thumb(file_id: str, raw: bytes) -> bytes:
 async def comms_img(file_id: str, req: Request, w: int = 0):
     """Serve a field-photo image (login-gated), so student photos stay private. w>0 = the
     cached 400px thumbnail; w=0 = the full-size original (media_library.original_bytes).
-    _user, not the raw session: same answer in prod (blank = no login), but it also honours
-    staging's login bypass, where a raw session check 403'd every photo."""
+    _user, not the raw session: same answer with a login, but it also honours the no-login
+    modes (local, staging's SSH tunnel), where a raw session check 403'd every photo."""
     if not _user(req):
         return JSONResponse({"error": "forbidden"}, status_code=403)
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", file_id or ""):

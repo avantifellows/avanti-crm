@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Same-machine STAGING instance on the prod VM. A second uvicorn on :8081 with its
-# OWN SQLite (/data/crm.staging.sqlite) and AVANTI_ENV=staging — GCS is read-only and
-# login is bypassed to AVANTI_DEV_USER. NO Discord bot, NO Litestream, memory-capped
-# by the systemd unit (lean, so it can't OOM and take prod down). See
-# docs/STAGING-STRATEGY.md §Same-machine staging.
+# OWN SQLite (/data/crm.staging.sqlite) and AVANTI_ENV=staging: the same Google sign-in as
+# prod, and nothing outside this machine is written to (staging.py). NO Discord bot, NO
+# Litestream, memory-capped by the systemd unit (lean, so it can't OOM and take prod down).
+# See docs/STAGING-STRATEGY.md §Same-machine staging.
 set -e
 cd /opt/avanti-crm-staging
 
@@ -12,12 +12,17 @@ export AVANTI_DATASTORE=sqlite
 export AVANTI_SQLITE_PATH=/data/crm.staging.sqlite
 export AVANTI_CANONICAL_PATH=/data/crm.staging.sqlite     # H1 export guard protects the staging DB
 export AVANTI_GCS_BUCKET=avantifellows-avanti-crm         # reused READ-ONLY (gcs_sync._read_only)
-export AVANTI_WEB_BASE_URL=http://localhost:8081
+export AVANTI_WEB_BASE_URL=https://staging-crm.avantifellows.org   # its own OAuth callback + links
+export AVANTI_LIVE_URL=https://crm.avantifellows.org               # the link in the staging strip
+export AVANTI_TEAM_DB_PATH=/data/crm.sqlite                        # read-only: who is active on the live team
+export AVANTI_THUMB_DIR=/data/comms-thumbs-staging                 # not prod's thumbnail cache
 export AVANTI_ALLOWED_DOMAIN=avantifellows.org
 export PORT=8081
 export AVANTI_RUN_BOT=0
 export AVANTI_LITESTREAM=0
-# AVANTI_DEV_USER (login is bypassed here): unset → the server's own non-prod default user.
+# No sign-in for the maintainer's SSH tunnel and curl on this VM (staging.loopback_bypass: loopback
+# peer + no proxy header + a localhost Host). Delete this line to require sign-in there too.
+export AVANTI_LOOPBACK_BYPASS=1
 
 # Same secrets as prod (GCS read, Gemini/Drive SA, …).
 while IFS=$'\t' read -r _k _v; do
@@ -34,16 +39,15 @@ export RAZORPAY_KEY_ID="${RAZORPAY_TEST_KEY_ID:-}" RAZORPAY_KEY_SECRET="${RAZORP
 export RAZORPAY_WEBHOOK_SECRET="${RAZORPAY_TEST_WEBHOOK_SECRET:-}"
 [ -n "$STRIPE_API_KEY" ] || unset STRIPE_API_KEY
 [ -n "$RAZORPAY_KEY_ID" ] || unset RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET
-# Login bypass on staging: drop the OAuth client so the gate short-circuits to
-# AVANTI_DEV_USER (the prod redirect URIs don't match :8081 anyway).
-unset WEB_OAUTH_CLIENT_JSON
+# Credentials staging has no use for: posting to Discord, writing to Mailchimp, and the bearer
+# tokens that open the machine-to-machine routes (without one, those routes refuse everybody).
+unset DISCORD_BOT_TOKEN MAILCHIMP_API_KEY AVANTI_ADMIN_TOKEN AVANTI_BUDGET_API_TOKEN AVANTI_AGENT_TOKEN
 
 # Seed the staging DB from a consistent copy of prod the first time.
 if [ ! -f "$AVANTI_SQLITE_PATH" ]; then
   echo "→ seeding $AVANTI_SQLITE_PATH from prod (VACUUM INTO)"
-  sqlite3 /data/crm.sqlite "VACUUM INTO '$AVANTI_SQLITE_PATH'" || true
+  sqlite3 /data/crm.sqlite "VACUUM INTO '$AVANTI_SQLITE_PATH'" && touch "$AVANTI_SQLITE_PATH.refreshed" || true
 fi
 ./venv/bin/python -c "import webdb; webdb.ensure_schema()"
-# Loopback only: login is bypassed here, so nothing but this VM (deploy health gate, an SSH/IAP
-# tunnel) may reach it. server._gate also refuses proxied/non-loopback requests in open mode.
+# Loopback only: the outside reaches it through cloudflared on this VM, never on the port itself.
 exec ./venv/bin/uvicorn server:app --host 127.0.0.1 --port "${PORT}"
