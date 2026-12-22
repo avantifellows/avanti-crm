@@ -159,8 +159,8 @@ the grant's **MoU status** (the MoU summary stays in its own box).
   | **% Overspend / Underspend** | That difference as a % of the Committed Budget: *12% over*, *8% under*, or *On budget* when it rounds to 0%. A dash when the line has no committed budget. |
 
   The **Total** row at the bottom is the grant's own total from the Budget app, the same actuals and
-  projection as the summary above the table. On a few grants the Budget app lists spend that is tied
-  to no line on two rows, so the rows add up to more than the Total; a note under the table says so.
+  projection as the summary above the table. The rows should add up to it.
+  If they ever do not, a note under the table says so, and the Total is the figure to use.
 
   When the last column says *over*, it and the difference beside it are in red.
 
