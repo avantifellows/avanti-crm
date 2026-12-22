@@ -31,20 +31,19 @@
 var _SH_LANE_LABEL={prospecting:'Prospecting',cultivation:'Cultivation',pipeline:'Pipeline',renewals:'Renewals',committed:'Committed',lapsed:'Lapsed'};
 
 // Sheet density: 13 px type, 28 px rows, the viewed year shaded. Its own <style> because
-// Preview.html may only shrink.
+// Preview.html may only shrink. Column widths and wrapping are in giving_widths.js.
 if(typeof document!=='undefined'&&document.head)document.head.insertAdjacentHTML('beforeend','<style>'+
   'table.gsheet{font-size:13px}table.gsheet th,table.gsheet td{padding:5px 10px;white-space:nowrap;vertical-align:middle}'+
   // An account row: the name, and under it one faint line (its grant, or how many). Its grants open
   // under it as single compact lines, indented past the chevron with a guide line down the left.
   'table.gsheet tr.gacct td{padding-top:6px;padding-bottom:6px;border-top:1px solid #f4f4f5}table.gsheet tr.gacct td.gname{line-height:1.3}table.gsheet .gsub{font-size:11px;line-height:1.3;color:#a1a1aa;padding-left:.75rem;overflow:hidden;text-overflow:ellipsis}'+
   'table.gsheet tr.gkid td{padding-top:3px;padding-bottom:3px;font-size:12px;border-bottom-color:#f4f4f5}'+
-  'table.gsheet tr.gkid td.gname{max-width:14rem;padding-left:2rem;background-image:linear-gradient(#d4d4d8,#d4d4d8)!important;background-size:1px 100%!important;background-repeat:no-repeat!important;background-position:15px 0!important}'+
+  'table.gsheet tr.gkid td.gname{padding-left:2rem;background-image:linear-gradient(#d4d4d8,#d4d4d8)!important;background-size:1px 100%!important;background-repeat:no-repeat!important;background-position:15px 0!important}'+
   'table.gsheet .gterm{font-size:11px;color:#a1a1aa;margin-left:6px}'+
   'table.gsheet .gcur{background:#f6f6f2}table.gsheet tr.gtotal td{background:#fafaf7;font-size:12px;font-weight:600;color:#52525b;padding-top:4px;padding-bottom:6px}table.gsheet tr.glane td{background:#fafaf7;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#71717a;padding-top:9px;padding-bottom:7px}table.gsheet tr.gcultgrp td{background:#fff;font-size:12px;font-weight:600;color:#52525b;padding-top:10px;padding-bottom:4px;border-bottom:1px solid #e4e4e7}'+
-  'table.gsheet .gname{max-width:9.5rem;overflow:hidden;text-overflow:ellipsis}table.gsheet .gcode{max-width:10rem;overflow:hidden;text-overflow:ellipsis;color:#52525b}table.gsheet .giss{text-align:right;min-width:2.4rem}'+
-  'table.gsheet .gpoc{max-width:5rem;overflow:hidden;text-overflow:ellipsis}'+
+  'table.gsheet .gcode{max-width:10rem;overflow:hidden;text-overflow:ellipsis;color:#52525b}table.gsheet .giss{text-align:right;min-width:2.4rem}'+
   'table.gsheet .gneeds{min-width:3.2rem!important}'+
-  'table.gsheet td.ctxt{max-width:12rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}table.gsheet tr.gkid td{background:#fcfcfb}table.gsheet tr.ghist td{color:#a1a1aa}table.gsheet tr.gghost td{font-style:italic;opacity:.8}table.gsheet td.cstep{max-width:16rem;overflow:hidden;text-overflow:ellipsis}table.gsheet td.cmove{min-width:14rem;max-width:22rem;white-space:normal;line-height:1.3}table.gsheet tr.gacct td.gname{max-width:14rem}'+
+  'table.gsheet tr.gkid td{background:#fcfcfb}table.gsheet tr.ghist td{color:#a1a1aa}table.gsheet tr.gghost td{font-style:italic;opacity:.8}'+
   // An editable value: plain text until the row is hovered, then a dotted underline.
   'table.gsheet .she{cursor:pointer;border-bottom:1px dotted transparent}table.gsheet tr:hover .she{border-bottom-color:#a1a1aa}'+
   'table.gsheet .she:focus{outline:2px solid #5eead4;outline-offset:1px;border-radius:3px}table.gsheet .shph{color:transparent}table.gsheet tr:hover .shph{color:#a1a1aa}'+
@@ -347,7 +346,7 @@ function _shCols(lane,c){
   // The Cultivation lead fields (Dec 2026 sheet "Cultivation lead fields", #1–#17), one column
   // each. Introduced by, Priority, its reason and Funder interests are set on the account page's
   // Cultivation card; the next step and its owner are the account's soonest open task.
-  var intro={h:'Introduced by',tip:'Who brought us to this funder. Click to edit.',cls:'ctxt',a:acc(function(x,A){return ae(A,'introduced_by',txt(x.introduced_by));}),g:none};
+  var intro={h:'Introduced by',tip:'Who brought us to this funder. Click to edit.',a:acc(function(x,A){return ae(A,'introduced_by',txt(x.introduced_by));}),g:none};
   // Board POC: the board member who sponsors the account (a staff id, a name, or a pair; _who names them).
   var board={h:'Board POC',tip:'The board member who sponsors this account. Click to edit.',
      a:acc(function(x,A){return ae(A,'board_poc',x.board_poc?txt(_who(x.board_poc)):'');}),g:none};
@@ -358,7 +357,7 @@ function _shCols(lane,c){
      a:acc(function(x,A){return ae(A,'priority',x.priority?_cultPri({priority:x.priority}):'');}),g:none};
   var why={h:'Priority reason',tip:'Why this priority: size of potential gift, strong fit, warm intro, timing, low fit, unresponsive, small ticket',
      a:acc(function(x,A){return ae(A,'priority_reason',txt(x.priority_reason,'text-zinc-500 text-xs'));}),g:none};
-  var step={h:'Next step',tip:'The soonest open task on this account, with its due date (red when late). Click to open it, or to add one.',cls:'cstep',
+  var step={h:'Next step',tip:'The soonest open task on this account, with its due date (red when late). Click to open it, or to add one.',
      s:function(A){var t=A.x&&A.x.next_step;return t?(t.deadline||''):'';},   // by due date, soonest first
      a:function(A){return A.x?ae(A,'task',_askStep(A.x.next_step)):(X?_askStep(null):wait);},g:none};
   var heardS=function(A){return (A.x&&A.x.last_heard)||'';};
@@ -368,7 +367,7 @@ function _shCols(lane,c){
      s:function(A){var n=A.x&&A.x.last_heard?A.x.last_heard_days:null;return n==null?'':+n;},
      a:acc(function(x){return x.last_heard?'<span title="'+esc(_shDate(x.last_heard)+' · '+_shHeardTip(x.last_heard_from))+'">'+_askDays(x.last_heard_days,90)+'</span>':
        '<span class="text-zinc-400 text-xs" title="No email or WhatsApp from them, no note and no meeting held">never</span>';}),g:none};
-  var interests={h:'Funder interests',tip:'What they fund: geography, theme, grade, ticket size. Click to edit.',cls:'ctxt',
+  var interests={h:'Funder interests',tip:'What they fund: geography, theme, grade, ticket size. Click to edit.',
      a:acc(function(x,A){return ae(A,'funder_interests',txt(x.funder_interests,'text-zinc-500 text-xs'));}),g:none};
   var dm={h:'Decision maker',tip:'The person tagged Decision maker on the account, else its Grant Lead',
      a:acc(function(x,A){return ae(A,'decision_maker',x.decision_maker?'<span class="text-zinc-600" title="'+esc(x.decision_maker_role)+'">'+esc(x.decision_maker)+'</span>':'');}),g:none};
@@ -409,9 +408,9 @@ function _shCols(lane,c){
      t:function(rows){return rows.reduce(function(s,A){return s+wsum(A);},0);}};
   // The next move (giving_status.js) and the AI summary's standing (Donor summary), both from
   // the account's history.
-  var move={h:'Next move',tip:'The most urgent step for this account, chosen by the CRM from its tasks, reports, renewal dates, decision dates and last contact: red now, amber soon, green on track. Hover for the CRM\u2019s own line.',cls:'cmove',
+  var move={h:'Next move',tip:'The most urgent step for this account, chosen by the CRM from its tasks, reports, renewal dates, decision dates and last contact: red now, amber soon, green on track. Hover for the CRM\u2019s own line.',
      s:function(A){return _gmSort(A.x);},a:acc(function(x,A){return _gmCell(x,A.aid);}),g:none};
-  var dsum={h:'Donor summary',tip:'Where the relationship stands: the AI account summary, refreshed overnight',cls:'ctxt',
+  var dsum={h:'Donor summary',tip:'Where the relationship stands: the AI account summary, refreshed overnight',
      a:acc(function(x){return txt(x.summary,'text-zinc-500 text-xs');}),g:none};
   var needs={h:'',a:function(A){return A.aid?_needsSlot(A.aid,(c.counts||{})[A.aid]||0):'';},g:none};
   // Every stage starts with Stage (frozen beside Account); the order after it is the Dec 2026
@@ -455,13 +454,13 @@ function _givingSheet(ctx){
   ctx.lanes.forEach(function(L){
     var rows=(L.rows||[]).slice();
     if(!rows.length&&ctx.lanes.length>1)return;
-    var accts=_shAccounts(rows,X,ctx.ent,yrs,L.lane),cols=_shCols(L.lane,c);
+    var accts=_shAccounts(rows,X,ctx.ent,yrs,L.lane),cols=_shSized(_shCols(L.lane,c));
     // A clicked header sorts the account rows (table_sort.js); each account's grants stay under it.
     // The sort columns: Account, then the lane's columns by position (a blank header, the needs
     // slot, does not sort), each sorting by its s(A), else by the text it shows.
     var sk='gsheet:'+L.lane,tcols=[{id:'acct',label:'Account',val:function(A){return A.acct||'';},
       title:'Click to sort; again to reverse; a third time for the sheet\u2019s own order'}].concat(cols.map(function(k,i){
-      return {id:i,label:esc(k.h),cls:(k.num?'text-right':'')+(k.cur?' gcur':''),title:k.tip,
+      return {id:i,label:esc(k.h),cls:(k.num?'text-right':'')+(k.cur?' gcur':'')+' '+k.cls,title:k.tip,
               val:function(A){return k.s?k.s(A):_tsText(k.a(A));}};}));
     var srt=function(list){return _tsRows(sk,list,tcols);};
     // Prospecting: those we have reached out to first, then the qualified leads

@@ -9,7 +9,7 @@
 //   Needs attention · Tasks · Details ·
 //   Money: Committed and received (modules/grant_money.js, PR 6), Budget and utilisation ·
 //   Delivery: Documents, Reporting, MoU summary ·
-//   Relationship: Meetings, Comms plan, Notes, AI read.
+//   Relationship: Meetings, Comms plan, Notes, AI read, Activity log.
 // A box with an open flag is outlined red with the flag listed at its top (modules/flag_ui.js has
 // the Needs attention list and the Don't flag dialog). Every field still edits in place.
 // Details (by stage) and Documents (Needed / Not needed) are drawn by their own modules since
@@ -19,7 +19,8 @@
 var GBOXES=[['attention','Needs attention','top'],['tasks','Tasks','top'],['details','Details','top'],
   ['money','Committed and received','money'],['budget','Budget and utilisation','money'],
   ['documents','Documents','delivery'],['reporting','Reporting','delivery'],['mou','MoU summary','delivery'],
-  ['meetings','Meetings','relationship'],['comms','Comms plan','relationship'],['notes','Notes','relationship'],['ai','AI read','relationship']];
+  ['meetings','Meetings','relationship'],['comms','Comms plan','relationship'],['notes','Notes','relationship'],['ai','AI read','relationship'],
+  ['log','Activity log','relationship']];
 function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
   var g=(p&&p.grant)||{};window._dGrantRaw=g;window._GP=p;
   var id=g.grant_id||'';var cur=g.currency||'';
@@ -76,7 +77,9 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
     comms:[_commsPlanCard(id,g,p.comms||[])],
     notes:[_inlineArea('grant',id,'notes',g.notes,'—')],
     // The AI read fills after the page draws; an empty one with no flag is dropped (box.js).
-    ai:[_summaryCard('grant',id),{hideIfEmpty:true}]
+    ai:[_summaryCard('grant',id),{hideIfEmpty:true}],
+    // Who did what on this grant, newest first; fetched after the page draws (modules/grant_log.js).
+    log:[_gLogHtml(id)]
   };
   _boxStart();
   var boxes=GBOXES.map(function(b){var x=body[b[0]]||[''],o=x[1]||{};
@@ -86,6 +89,7 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
     return box(b[0],b[0]==='documents'&&p.documents?p.documents.title:b[1],x[0],o);}).join('');
   setView(h+_pgShell(boxes));   // modules/page_rail.js
   _pgInit();
+  _gLogLoad(id);
 });}
 
 

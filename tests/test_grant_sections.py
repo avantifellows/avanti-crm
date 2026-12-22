@@ -30,7 +30,7 @@ def test_render_grant_draws_boxes_beside_the_rail():
     assert len(keys) == len(set(keys)), "box keys must be unique"
     # Needs attention, then this grant's tasks, then Details; Money, Delivery, Relationship after.
     assert keys == ["attention", "tasks", "details", "money", "budget", "documents", "reporting",
-                    "mou", "meetings", "comms", "notes", "ai"], keys
+                    "mou", "meetings", "comms", "notes", "ai", "log"], keys
     assert "closed:true" not in src, "every box is open"
 
 
