@@ -1,9 +1,8 @@
 """PR-2H — migration atomicity + column drift.
 
-Builds a DB from an *older* schema snapshot (accounts predating domain/board_poc,
-target_gifts on the old account_id PK) and asserts ensure_schema() brings it
-forward: the missing columns get added, the as_vg→board_poc fold preserves data,
-and the target_gifts rebuild is complete (rows preserved, no stranded temp table).
+Builds a DB from an *older* schema snapshot (accounts predating domain/board_poc) and asserts
+ensure_schema() brings it forward: the missing columns get added and the as_vg→board_poc fold
+preserves data. The retired target_gifts table is left as it was.
 """
 import os
 import sqlite3
@@ -12,13 +11,16 @@ import tempfile
 os.environ.setdefault("AVANTI_DATASTORE", "sqlite")
 os.environ.setdefault("AVANTI_SQLITE_PATH", os.path.join(tempfile.mkdtemp(), "crm.sqlite"))
 
+import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
+
+import datastore  # noqa: E402
 import webdb  # noqa: E402
 
 
 def _old_db(path):
     """A pre-migration DB: accounts without domain/board_poc (but with legacy as_vg),
-    and target_gifts on the old account_id primary key (no target_id)."""
+    and the retired target_gifts table still holding a row."""
     c = sqlite3.connect(path)
     c.execute("CREATE TABLE accounts (account_id TEXT PRIMARY KEY, account_name TEXT, "
               "type TEXT, fr_poc TEXT, as_vg TEXT, created_by TEXT, created_at TEXT)")
@@ -28,8 +30,6 @@ def _old_db(path):
               "basis_amount REAL, status TEXT, owner TEXT, manual TEXT, updated_by TEXT, updated_at TEXT)")
     c.execute("INSERT INTO target_gifts (account_id, entity, amount, currency) "
               "VALUES ('ACC-1','AF India',100,'INR')")
-    c.execute("INSERT INTO target_gifts (account_id, entity, amount, currency) "
-              "VALUES ('ACC-2','AF USA',200,'USD')")
     c.commit()
     c.close()
 
@@ -67,17 +67,13 @@ def test_account_save_works_after_migration(olddb):
     assert r["domain"] == "new.org" and r["board_poc"] == "AS"
 
 
-def test_target_gifts_rebuilt_completely(olddb):
-    cols = _cols(olddb, "target_gifts")
-    assert "target_id" in cols
-    rows = {r["target_id"]: r for r in webdb.rows("target_gifts")}
-    # both old rows preserved, target_id = account_id:entity
-    assert "ACC-1:AF India" in rows and "ACC-2:AF USA" in rows
-    assert rows["ACC-1:AF India"]["amount"] == 100
-    # the temporary rename target must not survive the rebuild
-    c = sqlite3.connect(olddb)
-    try:
-        left = c.execute("SELECT name FROM sqlite_master WHERE name='_target_gifts_old'").fetchone()
-    finally:
-        c.close()
-    assert left is None
+def test_retired_asks_are_kept_but_never_recreated(olddb, tmp_path, monkeypatch):
+    """target_gifts (retired Dec 2026): a database that has it keeps its rows; one that does not
+    never gets it back, from the schema or from an old parquet copy."""
+    rows = webdb.rows("target_gifts")
+    assert [r["amount"] for r in rows] == [100]
+    assert "target_gifts" not in webdb.HUMAN_DDL and "target_gifts" not in webdb._COLUMN_MIGRATIONS
+    pd.DataFrame([{"account_id": "ACC-1", "amount": 5}]).to_parquet(tmp_path / "target_gifts.parquet")
+    monkeypatch.setattr(datastore, "TABLES_DIR", tmp_path)
+    fresh = sqlite3.connect(":memory:")
+    assert webdb._import_derived(fresh) == {}

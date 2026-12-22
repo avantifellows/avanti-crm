@@ -96,11 +96,6 @@ def test_account_stage_is_pipeline(crm):
                               today="2026-12-09") == "Pipeline"
 
 
-def test_open_asks_float_renewal_due(crm):
-    assert grant_funnel.is_open_ask("Renewal due")
-    assert not grant_funnel.is_open_ask("Rejected")
-
-
 def test_daily_brief_counts_it_in_pipeline(crm, monkeypatch):
     import priorities
     monkeypatch.setattr(crm, "getPipeline", lambda user, back=0: {

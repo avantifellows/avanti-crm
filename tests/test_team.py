@@ -56,7 +56,7 @@ def test_team_picker_options_dept_filter(crm_full):
     assert {o["value"] for o in fr} == {"AS"}     # AS=FR active; ZZ inactive excluded
     assert {o["value"] for o in ops} == {"RV"}    # RV=Ops
     assert all("label" in o and "value" in o for o in fr)
-    # webBootstrap exposes the Fundraising list for client pickers (target-gift owner)
+    # webBootstrap exposes the Fundraising list for client pickers (FR PoC)
     assert server.webBootstrap(crm_full.user)["fr_people"] == fr
 
 
@@ -66,17 +66,6 @@ def test_account_form_drops_legacy_fields(crm_full):
     # location is now the structured geoloc pair (geoname_id + location_note), not free text
     assert {"fr_poc", "board_poc", "fc_nfc", "priority", "geoname_id", "location_note"} <= names
     assert "location" not in names   # the old free-text combo is gone
-
-
-def test_target_owner_name_to_initials_migration(crm_full):
-    import webdb
-    webdb.insert("team", {"initials": "SS", "name": "Sara Sample", "department": "Fundraising",
-                          "role": "editor", "active": "1"})
-    webdb.insert("target_gifts", {"target_id": "ACC-X:AF USA", "account_id": "ACC-X",
-                                  "owner": "Sara Sample", "entity": "AF USA",
-                                  "amount": 1000, "manual": "1"})
-    webdb._migrate_target_gift_owners()
-    assert webdb.one("target_gifts", "target_id", "ACC-X:AF USA")["owner"] == "SS"
 
 
 def test_get_team_lists_all(crm_full):

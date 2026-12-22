@@ -87,7 +87,7 @@ def read(name: str, **kwargs) -> pd.DataFrame:
 
 # Core human-owned tables — the fallback protected set if the webdb import below
 # fails for any reason. The authoritative list is webdb.HUMAN_DDL/_SKIP_SQL.
-_CORE_CANONICAL = {"accounts", "contacts", "grants", "donations", "target_gifts", "team"}
+_CORE_CANONICAL = {"accounts", "contacts", "grants", "donations", "team"}
 
 
 def _protected_tables() -> set:

@@ -144,9 +144,9 @@ def test_the_merge_leaves_other_contacts_attendance_alone():
     assert _attendance_of("C-other") == [("EV-1", "attended"), ("EV-1", "invited")]
 
 
-# ---- phones, target gifts, aliases, Google links (contact_merge.move_rows) ----
-# A merge used to carry none of these: the dup's phone row was orphaned, and its target gift
-# and donation alias kept pointing at a contact that no longer existed.
+# ---- phones, aliases, Google links (contact_merge.move_rows) ----
+# A merge used to carry none of these: the dup's phone row was orphaned, and its
+# donation alias kept pointing at a contact that no longer existed.
 
 import contact_phones
 import google_contacts
@@ -198,14 +198,12 @@ def test_no_phone_rows_means_no_phone_change():
     assert not [r for r in webdb.rows("changelog") if r["field"] == "phone"]
 
 
-def test_target_gifts_and_aliases_follow_the_keeper():
+def test_aliases_follow_the_keeper():
     _pair()
-    webdb.insert("target_gifts", {"target_id": "ACC-1:AF India", "account_id": "ACC-1", "contact_id": "C-dup"})
     webdb.insert("donation_aliases", {"alias": "a example", "account_id": "ACC-1", "contact_id": "C-dup"})
     res = webdb.merge_contact("C-dup", "C-keep", "u")
-    assert webdb.one("target_gifts", "target_id", "ACC-1:AF India")["contact_id"] == "C-keep"
     assert webdb.one("donation_aliases", "alias", "a example")["contact_id"] == "C-keep"
-    assert res["moved"]["target_gifts"] == 1 and res["moved"]["donation_aliases"] == 1
+    assert res["moved"]["donation_aliases"] == 1
 
 
 def _link(owner, cid, rn):

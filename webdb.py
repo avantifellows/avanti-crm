@@ -270,13 +270,6 @@ HUMAN_DDL = {
                'created_by TEXT, created_at TEXT)'),
     "event_attendance": ('CREATE TABLE IF NOT EXISTS event_attendance ('
                          'event_id TEXT, contact_id TEXT, status TEXT, name TEXT)'),
-    # RETIRED Dec 2026 (donor_renewal.py): nothing reads or writes it but asks_retire.py. The
-    # table and its two migrations go in the PR that deletes that script. It held one renewal
-    # "ask" per (account, entity), mostly a machine copy of the last gift.
-    "target_gifts": ('CREATE TABLE IF NOT EXISTS target_gifts ('
-                     'target_id TEXT PRIMARY KEY, account_id TEXT, contact_id TEXT, amount REAL, currency TEXT, '
-                     'entity TEXT, expected_date TEXT, basis_date TEXT, basis_amount REAL, '
-                     'status TEXT, owner TEXT, manual TEXT, updated_by TEXT, updated_at TEXT)'),
     "changelog": ('CREATE TABLE IF NOT EXISTS changelog ('
                   'ts TEXT, "user" TEXT, table_name TEXT, row_id TEXT, action TEXT, field TEXT, old TEXT, new TEXT, '
                   'source TEXT)'),
@@ -366,7 +359,10 @@ _SKIP_SQL = set(HUMAN_DDL) | {"sheet_accounts", "sheet_grants", "sheet_contacts"
 # the refresh re-created it seconds later from the stale gs://…/data/tables/todos.parquet
 # the pipeline last wrote — all 1,481 rows. The blob can be deleted too; that just saves a
 # download per refresh, it is not what makes this correct.
-_RETIRED_TABLES = {"todos", "account_briefs", "account_concerns"}   # last two: Dec 2026, kept 30 days
+#
+# `target_gifts` (individual asks, replaced by donor_renewal.py) was human-owned, not derived: it is
+# here so an old parquet copy cannot bring it back. The live table is left alone, unread.
+_RETIRED_TABLES = {"todos", "account_briefs", "account_concerns", "target_gifts"}   # last three: Dec 2026, kept 30 days
 
 
 @contextmanager
@@ -447,7 +443,6 @@ def _run_schema_and_migrations():
     # Before every migration: several read Avanti's private config (org_config.py).
     import org_config
     org_config.seed()
-    _migrate_target_gifts_pk()
     _migrate_donor_files_pk()
     # BEFORE _migrate_columns: it would otherwise add the year-keyed carry columns as empty
     # siblings of the old one, and the rename would then have nothing to carry the figures on.
@@ -472,7 +467,6 @@ def _run_schema_and_migrations():
     task_grid.migrate_status_case()
     _migrate_team_roles()
     _migrate_team_indexes()
-    _migrate_target_gift_owners()
     _migrate_override_to_pinned_note()
     _migrate_grant_codes()
     _migrate_park_dup_grant_codes()
@@ -788,29 +782,6 @@ def _migrate_override_to_pinned_note():
                       "VALUES(?,?,?,?,'1')", (aid, now_iso(), "migrated", text))
 
 
-def _migrate_target_gift_owners():
-    """Normalise a free-typed target-gift owner (a teammate's full name) to their initials
-    token, so it matches every other record and _who / filters resolve it. (The older
-    first-name owners were fixed once on prod and that hardcoded step is gone.)"""
-    with _conn() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='target_gifts'").fetchone():
-            return
-        # Manual target gifts let owner be free-typed (e.g. a full name); the form is
-        # a team picker now. Map any owner that matches a team member's full name → initials.
-        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='team'").fetchone():
-            name2ini = {}
-            for r in c.execute("SELECT initials, name FROM team").fetchall():
-                ini = (r["initials"] or "").strip().upper()
-                nm = (r["name"] or "").strip().lower()
-                if ini and nm:
-                    name2ini[nm] = ini
-            for r in c.execute("SELECT target_id, owner FROM target_gifts").fetchall():
-                o = (r["owner"] or "").strip()
-                if o and o.lower() in name2ini and name2ini[o.lower()] != o:
-                    c.execute("UPDATE target_gifts SET owner=? WHERE target_id=?",
-                              (name2ini[o.lower()], r["target_id"]))
-
-
 def _migrate_clear_placeholder_tags():
     """Two files hold the string "— tag" — the placeholder text of the box that used to invite you
     to type into `tag`. Somebody clicked it, saved, and the placeholder became the value.
@@ -873,7 +844,6 @@ _TEAM_TOKEN_COLS = [
     ("contacts", "owner"), ("contacts", "board_poc"),
     ("grants", "ops_poc"),
     ("tasks", "assignee"),
-    ("target_gifts", "owner"),
     ("donations", "poc"),
 ]
 # NOT here, deliberately:
@@ -1377,10 +1347,10 @@ def _migrate_archived_flag():
 def _migrate_flag_columns():
     """Same '0'/'false' → '' normalisation as archived, for the other TEXT flags
     (only '1' = true). '0' is truthy in JS *and* Python, so a literal '0' was read
-    as on (e.g. target_gifts.manual='0' wrongly looked manually-edited). Idempotent;
+    as on. Idempotent;
     only rewrites the false-sentinels, never touches '1'."""
     targets = {"contacts": ["champion", "avanti_alum", "collaborator"], "donor_notes": ["pinned"],
-               "contact_notes": ["pinned"], "target_gifts": ["manual"], "team": ["active", "agent_write"]}
+               "contact_notes": ["pinned"], "team": ["active", "agent_write"]}
     with _conn() as c:
         for tbl, flags in targets.items():
             if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone():
@@ -1495,8 +1465,9 @@ def _migrate_donor_files_pk():
     There are 0 duplicates today, so this is closing the door rather than cleaning up after it.
     INSERT OR REPLACE would collapse any that appeared, keeping the last.
 
-    Same atomic pattern as _migrate_target_gifts_pk: an explicit BEGIN so a crash mid-copy cannot
-    leave the RENAME+CREATE committed while the rows sit stranded in the _old table."""
+    The explicit BEGIN makes it atomic: sqlite3 runs DDL in autocommit unless a transaction is
+    open, so without it a crash mid-copy would leave the RENAME+CREATE committed while the rows
+    sit stranded in the _old table."""
     with _conn() as c:
         row = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='donor_files'").fetchone()
         if not row:
@@ -1527,38 +1498,6 @@ def _migrate_donor_files_pk():
         c.execute("DROP TABLE _donor_files_old")
         print(f"[webdb] migrate: donor_files → file_id PRIMARY KEY "
               f"({len(old)} rows in, {kept} kept)")
-
-
-def _migrate_target_gifts_pk():
-    """Rebuild target_gifts from account_id-PK (one ask per account) to
-    target_id-PK (one ask per account+entity). target_id = '<account_id>:<entity>'."""
-    with _conn() as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='target_gifts'").fetchone():
-            return
-        cols = [r[1] for r in c.execute("PRAGMA table_info(target_gifts)").fetchall()]
-        if "target_id" in cols:
-            return  # already migrated (fresh DBs create it with target_id from HUMAN_DDL)
-        old = [dict(r) for r in c.execute("SELECT * FROM target_gifts").fetchall()]
-        # Make the RENAME+CREATE+INSERT+DROP one atomic unit. In sqlite3's legacy
-        # isolation mode DDL runs in autocommit unless a transaction is already open,
-        # so without this explicit BEGIN a crash mid-INSERT would leave the RENAME +
-        # CREATE committed (new table has target_id → the check above then reports
-        # "already migrated") while rows stayed stranded in _target_gifts_old. The
-        # explicit transaction rolls the whole rebuild back on any failure; _conn()'s
-        # `with c:` commits it on clean exit.
-        c.execute("BEGIN")
-        c.execute("ALTER TABLE target_gifts RENAME TO _target_gifts_old")
-        c.execute(HUMAN_DDL["target_gifts"])
-        newcols = ["target_id", "account_id", "contact_id", "amount", "currency", "entity",
-                   "expected_date", "basis_date", "basis_amount", "status", "owner",
-                   "manual", "updated_by", "updated_at"]
-        for r in old:
-            r["target_id"] = (r.get("account_id") or "") + ":" + (r.get("entity") or "")
-            c.execute("INSERT OR REPLACE INTO target_gifts(%s) VALUES(%s)"
-                      % (",".join(newcols), ",".join("?" * len(newcols))),
-                      [r.get(k) for k in newcols])
-        c.execute("DROP TABLE _target_gifts_old")
-        print(f"[webdb] migrate: target_gifts → per-entity PK ({len(old)} rows)")
 
 
 # Columns that may be missing on an already-created table (CREATE TABLE IF NOT
@@ -1862,8 +1801,6 @@ _COLUMN_MIGRATIONS = {
                 # Renewals (grant_renewals.py): the grant this one renews, and "1" when an
                 # ending grant will not be renewed (clears its Renewal not started warning).
                 "renews_grant_id", "no_renewal"],
-    # Retired with its table (see HUMAN_DDL): "1" = a person edited the ask. asks_retire.py reads it.
-    "target_gifts": ["manual"],
     # People model (June 2026): department gates the FR-POC vs Ops-POC pickers;
     # role drives edit access (admin/editor/viewer); active hides ex-staff.
     # board_role (Board Member/Advisor/Executive/Other) is independent of department

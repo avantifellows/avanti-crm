@@ -1679,7 +1679,7 @@ _CRM_OVERVIEW = (
     "- Accounts (donors) — orgs & individuals; a derived lifecycle Contact → Cultivation → "
     "Pipeline → Committed (Donor) → Lapsed, driven by accounts.stage + grants.\n"
     "- Contacts — people at donors; Grants / Asks & Giving — the ask pipeline + committed money.\n"
-    "- Target gifts — individual asks. Reporting — grant report deadlines (some sheet-derived).\n"
+    "- Reporting — grant report deadlines (some sheet-derived).\n"
     "- Donor knowledge base (KB) — per-donor Summary + sources, with a grounded donor chat.\n"
     "- Comms engagement — AI-detected comms OPPORTUNITIES (visits, fireside chats, events, "
     "student-success stories) from a donor's email/Discord, with a tile that expands to the "

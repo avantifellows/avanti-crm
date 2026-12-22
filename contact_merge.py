@@ -7,7 +7,6 @@ Every table with a `contact_id` column, and what a merge does with it:
   contact_phones        UNION — the dup's numbers join the keeper's (one row per contact,
                         deduped on the last ten digits by contact_phones.normalize), then the
                         dup's row goes. Before this, a merge orphaned the dup's phone.
-  target_gifts          REPOINT — retired (donor_renewal.py), kept until the table goes.
   donation_aliases      REPOINT — so the next import of that alias attributes to the keeper.
   google_contact_links  REPOINT per owner where the keeper has no link of its own, with the
                         push hash cleared so the next push rewrites that Google person as the
@@ -78,13 +77,12 @@ def _repoint_google_links(c, dup_id: str, keeper_id: str, now: str) -> tuple[int
 
 
 def move_rows(c, dup_id: str, keeper_id: str, user: str, now: str) -> dict:
-    """Carry the dup's phones, target gifts, aliases and Google links to the keeper, on the
+    """Carry the dup's phones, aliases and Google links to the keeper, on the
     merge's open connection `c`. Returns counts per table (phones = numbers the keeper gained;
     google_contact_deletes = the dup's Google people queued for the next push)."""
     counts = {"contact_phones": _union_phones(c, dup_id, keeper_id, user, now)}
-    for t in ("target_gifts", "donation_aliases"):
-        counts[t] = (c.execute(f'UPDATE "{t}" SET contact_id=? WHERE contact_id=?', (keeper_id, dup_id)).rowcount
-                     if _has(c, t) else 0)
+    counts["donation_aliases"] = (c.execute("UPDATE donation_aliases SET contact_id=? WHERE contact_id=?",
+                                            (keeper_id, dup_id)).rowcount if _has(c, "donation_aliases") else 0)
     counts["google_contact_links"], counts["google_contact_deletes"] = _repoint_google_links(c, dup_id, keeper_id, now)
     import ea_links   # late: ea_links imports webdb
     counts["ea_links"] = ea_links.merge_into(c, dup_id, keeper_id)   # EAs of the dup now assist the keeper

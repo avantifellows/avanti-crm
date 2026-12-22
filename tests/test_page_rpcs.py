@@ -120,18 +120,6 @@ def test_dashboard_pipeline_keyed_by_entity():
     assert any(g["account"] == "Example Foundation" for g in usa["grants"])
 
 
-def test_pipeline_ignores_a_retired_ask_row():
-    """target_gifts was retired in Dec 2026: a row left in it puts nobody on Giving. An ask to a
-    person is a grant now."""
-    webdb.insert("target_gifts", {"target_id": "ACC-IND-VIVEK:AF USA", "account_id": "ACC-IND-VIVEK",
-                                  "amount": 5000.0, "currency": "USD", "entity": "AF USA", "status": "asked"})
-    try:
-        assert "ACC-IND-VIVEK" not in {i["account_id"] for i in server.getPipeline(USER)["AF USA"]["individuals"]}
-    finally:
-        webdb.delete("target_gifts", "target_id", "ACC-IND-VIVEK:AF USA")
-
-
-
 # ===== Accounts list (#donors) =====
 def test_list_donors_shape():
     rows = server.listDonors(USER)

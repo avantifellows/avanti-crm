@@ -305,7 +305,7 @@ environment computes the same id for the same person, minted once and never edit
 is a **display label**. Renaming initials therefore rewrites nothing; `rename_team_initials` and
 its cascade are deleted (see the internal PLAN-team-identity doc).
 
-The nine token columns are listed in `webdb._TEAM_TOKEN_COLS`, and `_migrate_team_ids` swapped
+The token columns are listed in `webdb._TEAM_TOKEN_COLS`, and `_migrate_team_ids` swapped
 the value in place (3,347 of 3,363 rows). Deliberately excluded: `donations.tagged_by`, which is
 an audit field holding `'system'` and email addresses, not an ownership token. Sixteen values
 survive as raw handles because none names one member — `accounts.board_poc` `'AS/VG'`/`'Both'`
@@ -2127,10 +2127,10 @@ status. A past donor with no live grant is worked out from their gifts:
 `next_gift` feeds the **Next gift** column on the list views (a live grant wins over it). See
 [DESIGN.md](DESIGN.md#the-shared-relationship-list-spine). Tests: `tests/test_donor_renewal.py`.
 
-**The old table.** `asks_retire.py` (one-shot, dry run by default) carries over what people recorded:
-a first ask becomes a grant, an amount set by hand becomes the expected renewal, a skipped ask
-becomes Not renewing, and the rest are dropped with a reason. `target_gifts`, its migrations and the
-repoint in `contact_merge` stay, read by nothing else, until that has run on prod.
+**The old table.** A one-shot (`asks_retire.py`, run on prod 22 Dec 2026, then deleted) carried over
+what people had recorded: a first ask became a grant, a skipped ask became Not renewing, and the rest
+were dropped. No code reads or creates `target_gifts` now. It is in `webdb._RETIRED_TABLES`, so an old
+parquet copy cannot bring it back; a database that already has the table keeps it, unread, for 30 days.
 
 **Individual-account grants count (2026-09-16).** `getPipeline`'s phase totals used to skip any
 grant whose ACCOUNT type was `Individual`, on the theory that individuals roll up by gift instead.
@@ -2247,7 +2247,7 @@ What changed in its place:
   "retired" label until they regenerate).
 - `writeGrantFields` lives in `grant_fields.py`, without the gate's re-check.
 - An old `#kb/<id>` link opens the account.
-- `kb_archive.py` (one-shot, then deleted) saved each KB summary as an account note through
+- `kb_archive.py` (one-shot, run on prod 22 Dec 2026, then deleted) saved each KB summary as an account note through
   `addNote`, closed the open KB cleanup tasks as Not needed through `flag_tasks.closeTask`, and
   wrote the three tables and the retired columns to `gs://$AVANTI_GCS_BUCKET/archive/donor-kb-2026-12/`
   with a manifest. The tables and columns stay in the database, unread.
@@ -2639,7 +2639,7 @@ contact belongs to. The full design is in the internal mailing-lists plan.
   is NOT on, then deletes the rest.
 - **…and its phones, aliases and Google links** (`contact_merge.move_rows`, same
   transaction). Until Oct 2026 a merge orphaned the dup's `contact_phones` row and left its
-  `target_gifts` / `donation_aliases` pointing at a deleted contact. Now: the dup's numbers are
+  `donation_aliases` pointing at a deleted contact. Now: the dup's numbers are
   unioned into the keeper's row (deduped on the last ten digits, keeper's spellings first, the
   change log says "(merged)" and never the number); aliases are repointed; a
   `google_contact_links` row moves to the keeper only in a book where the keeper has no link (hash

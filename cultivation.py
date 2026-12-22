@@ -10,8 +10,7 @@ overdue) say nothing there. What matters is who owns it, what happens next, when
 from them, how long it has sat, who decides, and what the account has given us before. Most of
 the answers already live in the CRM; `giving_history.getGivingHistory` gathers them in one read:
 
-  accounts  {account_id: {...}} for every account with a live Pipeline or Cultivation grant or an
-            open individual target gift:
+  accounts  {account_id: {...}} for every account with a live Pipeline or Cultivation grant:
     next step       the soonest open task on the account (any of its grants included)
     last heard      the later of the last email FROM the funder (activity, direction 'in') and
                     the last meeting held (grant_meetings). An email we sent with no reply does

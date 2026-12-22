@@ -42,7 +42,7 @@ LIVE_GRANT_STATUS = STAGE_PIPELINE | STAGE_COMMITTED | set(LEGACY_BUCKET)
 
 # Default probability that an ask at a given stage lands — the weighted-pipeline forecast
 # multiplier (the internal PIPELINE-MODEL-PLAN doc, not in this repo). Stage-default only, no per-grant override.
-# Covers the grant ladder, award labels, and individual target-gift statuses.
+# Covers the grant ladder and award labels.
 ASK_STAGE_PROB = {
     "qualified lead": 0.0, "outreach made": 0.0, "in conversation": 0.20,
     "concept note": 0.40, "sent": 0.60, "renewal due": 0.70, "final stages of approval": 0.80,
@@ -50,9 +50,7 @@ ASK_STAGE_PROB = {
     "grant complete / ended": 1.0, "closed": 1.0,
     "rejected": 0.0, "deprioritized": 0.0, "on hold": 0.0,
     "submitted": 0.40, "shortlisted": 0.60, "awarded": 1.0, "not selected": 0.0,  # award labels
-    "open": 0.0, "asked": 0.60, "given": 1.0, "skipped": 0.0,                      # target gifts
 }
-_GIFT_OPEN = {"open", "asked"}   # individual target-gift stages that are live asks
 
 # --- Giving page phase columns ------------------------------------------------------------
 # getPipeline totals each grant into one column. Proposal (a live ask that's out) = Sent +
@@ -125,12 +123,6 @@ def ask_probability(stage) -> float:
     """Landing probability (0.0–1.0) for an ask at this stage; unknown → 0. Reads the
     effective map so an admin-set grant_status probability takes effect."""
     return funnel()["prob"].get(_k(stage), 0.0)
-
-
-def is_open_ask(stage) -> bool:
-    """A live ask (any funnel rung, or an open/asked target gift) — floats to the top of an
-    account's asks list."""
-    return bool(bucket(stage)) or _k(stage) in _GIFT_OPEN
 
 
 def client_map() -> dict:
