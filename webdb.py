@@ -3366,6 +3366,7 @@ ACCOUNT_PARQUET_COLS = [
     "grant_codes", "n_grants", "total_grant_approved_fy26",
     "total_grant_approved_fy27", "cost_centres", "created_at", "domain", "legal_name",
     "n_committed_grants",
+    "institution_id",   # email_match.employers
 ]
 CONTACT_PARQUET_COLS = [
     "contact_id", "account_id", "first_name", "last_name", "full_name",
@@ -3482,6 +3483,7 @@ def export_canonical_to_parquet(push: bool = False) -> dict:
             "created_at": _s(a.get("created_at")),
             "domain": _s(a.get("domain")),
             "legal_name": _s(a.get("legal_name")),
+            "institution_id": _s(a.get("institution_id")),
             "n_committed_grants": r["n_committed"] if r else 0,
         })
     accounts_out = pd.DataFrame(arows, columns=ACCOUNT_PARQUET_COLS)

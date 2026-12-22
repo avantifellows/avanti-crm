@@ -209,7 +209,7 @@ function _drawDonor(){
   var er=_engRows(a.engagement,a.engagement_tier,a.engagement_detail);
   var engVal=(engChip||'<span class="text-zinc-400">—</span>')+(er?' <details class="inline-block align-middle"><summary class="cursor-pointer list-none text-xs text-teal-700 inline">why</summary><div class="mt-2 text-left">'+er+'</div></details>':'');
   var inst=p.institution;
-  var instVal=inst?('<a onclick="go(\'institution\',\''+esc(inst.institution_id||'')+'\')" class="text-teal-700 hover:underline cursor-pointer">'+esc(inst.legal_name||inst.domain||'')+' ↗</a> <span class="text-xs text-zinc-400 font-normal">'+inst.member_count+' member'+(inst.member_count!=1?'s':'')+'</span> '+(can?
+  var instVal=inst?('<a onclick="go(\'institution\',\''+esc(inst.institution_id||'')+'\')" class="text-teal-700 hover:underline cursor-pointer">'+esc(inst.legal_name||inst.domain||'')+' ↗</a> '+(inst.member_count?'<span class="text-xs text-zinc-400 font-normal">'+inst.member_count+' other account'+(inst.member_count!=1?'s':'')+'</span> ':'')+(can?
       '<a onclick="changeAccountInstitution(\''+esc(aid)+'\')" class="text-xs text-teal-700 hover:underline cursor-pointer font-normal">Change</a> · <a onclick="clearAccountInstitution(\''+esc(aid)+'\')" class="text-xs text-zinc-400 hover:text-zinc-700 cursor-pointer font-normal">Remove</a>':''))
     :(can?'<button onclick="changeAccountInstitution(\''+esc(aid)+'\')" class="text-sm text-teal-700 hover:underline">Map…</button>':'');
   var ccs=p.cost_centres||[];
@@ -256,7 +256,7 @@ function _drawDonor(){
   // role with their notes, the thank-you ●, ✎ and × per tag, + Tag a person, How to reach them.
   var peopleSec='<div class="card ring-soft p-5 mb-4">'+_aHead('',contacts.length+' contact'+(contacts.length===1?'':'s')+' · the role edits in the row',peopleBtns)+
     (pRows?'<div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Name</th><th>Role here</th><th>Email</th><th>Engagement</th><th></th></tr></thead><tbody>'+pRows+'</tbody></table></div>':'<div class="text-sm text-zinc-400 py-2">No contacts yet.</div>')+
-    '</div><div class="mb-4">'+_acctPeopleCard()+'</div>';
+    '</div>'+(window._companyPeopleCard?_companyPeopleCard(p):'')+'<div class="mb-4">'+_acctPeopleCard()+'</div>';
 
   // ── Grants: every row opens its grant page ──
   var nAsks=gActive.length;

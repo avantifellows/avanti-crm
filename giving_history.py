@@ -136,11 +136,24 @@ def _grant_brief(g: dict, aid: str = "") -> dict:
             "mirror": "1" if aid and __import__("grant_renewals").is_mirror(g, aid) else ""}
 
 
+def next_steps(accts: list, aids) -> dict:
+    """{account_id: its next step}: the open task due first (an undated one last), for these accounts."""
+    import task_states
+    ids = {ref: a["account_id"] for a in accts for ref in (a.get("account_name"), a.get("account_id")) if ref}
+    step: dict = {}
+    for t in sorted((t for t in webdb.rows("tasks") if task_states.is_open(t.get("status"))),
+                    key=lambda t: (str(t.get("deadline") or "9999")[:10], t.get("created_at") or "")):
+        aid = ids.get(t.get("account") or "")
+        if aid in aids and aid not in step:
+            step[aid] = {"task_id": t.get("task_id") or "", "title": t.get("title") or "",
+                         "deadline": str(t.get("deadline") or "")[:10], "assignee": t.get("assignee") or ""}
+    return step
+
+
 def getGivingHistory(user, account_ids=None):
     """See the module doc. account_ids: the accounts on the sheet (a list)."""
     import grant_funnel
     import grant_renewals
-    import task_states
     from server import _rows
     today = date.today()
     accts = _rows("accounts")
@@ -177,14 +190,7 @@ def getGivingHistory(user, account_ids=None):
             if r:
                 g_out[g.get("grant_id") or ""] = {"renewal": r}
 
-    step: dict = {}
-    for t in sorted((t for t in webdb.rows("tasks") if task_states.is_open(t.get("status"))),
-                    key=lambda t: (str(t.get("deadline") or "9999")[:10], t.get("created_at") or "")):
-        a = _acct(t.get("account"))
-        if a and a["account_id"] in aids and a["account_id"] not in step:
-            step[a["account_id"]] = {"task_id": t.get("task_id") or "", "title": t.get("title") or "",
-                                     "deadline": str(t.get("deadline") or "")[:10], "assignee": t.get("assignee") or ""}
-
+    step = next_steps(accts, aids)
     contacts = _rows("contacts")
     c_accts = last_heard.contact_accounts(accts, contacts)   # contact -> the accounts it sits on
     heard = last_heard.latest(aids, c_accts)    # email / WhatsApp from them, notes, meetings held

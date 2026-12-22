@@ -1278,7 +1278,7 @@ function submitForm(){
   var tbl=FCFG.table, isNew=!FCFG.rowNum;
   runF('saveRecord',[{table:FCFG.table,rowNum:FCFG.rowNum,values:vals}],function(res){
     btn.disabled=false; btn.textContent='Save'; closeModal();
-    if(res&&res.created_institution)_toast('✓ Created new institution: '+res.created_institution);
+    if(res&&res.created_institution)_toast('✓ Created new institution: '+res.created_institution);_movedToast(res);
     if(FONSAVE){FONSAVE();}else{route();}
   },function(){btn.disabled=false; btn.textContent='Save';});
 }
@@ -5374,7 +5374,7 @@ function _npSearch(){
     // one; the contacts list was just noise (you're already starting from a contact).
     if(accs.length){
       h+='<div class="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold px-1 mb-1">Existing accounts · link to one</div>';
-      accs.forEach(function(a){h+='<button onclick="_npPick(\''+esc(a.account_id)+'\',\''+aesc(a.account_name)+'\')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-50 flex items-center justify-between gap-2"><span class="font-medium text-sm">'+esc(a.account_name)+'</span><span class="text-xs text-zinc-400 shrink-0">'+esc(a.type||'')+'</span></button>';});
+      accs.forEach(function(a){h+='<button onclick="_npPick(\''+esc(a.account_id)+'\',\''+aesc(a.account_name)+'\',\''+esc(a.type||'')+'\')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-50 flex items-center justify-between gap-2"><span class="font-medium text-sm">'+esc(a.account_name)+'</span><span class="text-xs text-zinc-400 shrink-0">'+esc(a.type||'')+'</span></button>';});
     } else { h+='<div class="text-xs text-zinc-400 px-1 py-2">No existing account matches.</div>'; }
     h+='<div class="border-t border-zinc-100 mt-2 pt-2"><button id="npNewBtn" onclick="_npCreate()" class="w-full text-left px-3 py-2 rounded-lg hover:bg-teal-50 text-teal-700 text-sm">+ Create new account “'+esc(q)+'” ('+esc(window._npType||'Foundation')+')</button></div>';
     box.innerHTML=h;
@@ -5390,25 +5390,6 @@ function _startChasingAsk(aid,name){
       grant_code:(sc&&sc.code)||'',status:'Qualified lead',entity:'AF India',currency:'INR'}}],function(r){
         if(!r||!r.id){_toast((r&&r.error)||'Could not mark for outreach',true);return;}
         var ov=document.getElementById('npOverlay');if(ov)ov.remove();_toast('Marked for outreach');go('donor',aid);});});
-}
-function _npPick(aid,aname,atype){
-  var go2=function(){_startChasingAsk(aid,aname);};
-  if(window._npContact){var cid=window._npContact.cid;window._npContact=null;run('assignContact',[cid,aname||''],function(){go2();});}
-  else go2();
-}
-function _npCreate(){
-  var name=(document.getElementById('npName').value||'').trim();if(!name)return;
-  var b=document.getElementById('npNewBtn');if(b){b.disabled=true;b.textContent='Creating…';}
-  var type=window._npType||'Foundation';
-  var reset=function(){if(b){b.disabled=false;b.textContent='+ Create new account';}};
-  // A refused name (e.g. one with a comma — account_names.py) toasts the server's reason; reset the button.
-  runF('saveRecord',[{table:'Accounts',values:{account_name:name,type:type}}],function(res){
-    if(!res||!res.id){reset();_toast('Could not create account.',true);return;}
-    var aid=res.id;
-    var done=function(){_startChasingAsk(aid,name);};
-    if(window._npContact){var cid=window._npContact.cid;window._npContact=null;run('assignContact',[cid,name],function(){done();});}
-    else done();
-  },reset);
 }
 // Mark a contact (person) as a prospect — ask whether to track the person or their org.
 function _contactToProspect(cid,name,org){

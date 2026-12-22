@@ -55,7 +55,7 @@ def test_owner_order_domain_poc_then_mailbox_then_fallback():
 
 ACCOUNTS = [
     {"account_name": "Zeta Trust", "domain": "", "legal_name": ""},
-    {"account_name": "Zenlant", "domain": "zenl.com"},
+    {"account_id": "ACC-ZEN", "account_name": "Zenlant", "domain": "zenl.com"},
     {"account_name": "Demo Advisory Foundation", "domain": ""},
     {"account_name": "Old Co", "domain": "oldco.com", "archived": "1"},
     {"account_name": "Avanti Fellows USA (AF USA)", "domain": ""},
@@ -136,13 +136,23 @@ def test_promote_discoveries_links_tasks_and_drops(monkeypatch, tmp_path):
     monkeypatch.setattr(server, "_rows", lambda t, *a, **k: tables.get(t, []))
     monkeypatch.setattr(person_gate, "screen", lambda pending, **k: (list(pending), []))
     saved, tasks = [], []
-    monkeypatch.setattr(server, "saveRecord", lambda u, p: saved.append(p["values"]))
+    def save(u, p):
+        if p["table"] == "Institutions":
+            made.append(p["values"]["legal_name"])
+            return {"id": "INST-T"}
+        saved.append(p["values"])
+        webdb.insert("contacts", {"contact_id": f"C-{len(saved)}", **p["values"]})
+        return {"id": f"C-{len(saved)}"}
+    made = []
+    monkeypatch.setattr(server, "saveRecord", save)
     monkeypatch.setattr(server, "createTask", lambda u, v: tasks.append(v))
 
     res = server.promoteDiscoveries("system")
     by = {v["primary_email"]: v.get("account", "") for v in saved}
-    assert by == {"sanjay@zenl.com": "Zenlant", "w@vendorco.com": "",
+    assert made == ["Zenlant"]      # its domain says where he works: the institution, not the account
+    assert webdb.one("contacts", "contact_id", "C-1")["institution_id"] == "INST-T"
+    assert by == {"sanjay@zenl.com": "", "w@vendorco.com": "",
                   "s@vendorco.com": "", "prof@iitb.ac.in": ""}
     assert [t["title"].split("<")[1].split(">")[0] for t in tasks] == ["w@vendorco.com"]
     assert res["tasks_created"] == 1 and res["contacts_added"] == 4
-    assert res["linked_by"] == {"domain_exact": 1}
+    assert res["linked_by"] == {"institution": 1}

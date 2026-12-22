@@ -19,6 +19,21 @@ the ground-level map of the network behind the money.
    **Add contact** opens a search box straight away and searches as you type; if nobody matches,
    **+ Create** adds the typed name as a new contact.
 
+## Institution or account?
+
+An **institution** is where someone works. An **account** is who gives. A company we raise from has
+both: its account holds the grants and the people who run them, and its institution also holds the
+people there who give, or might give, their own money. Each of those has their own account, linked
+to the same institution.
+
+When the CRM finds a new person by email or in a meeting, a matching email domain links them to the
+institution. They go on the account too only when something clearer connects them: they were on an
+email or in a meeting with someone already on that account, or the meeting's title names it. At a
+company where people have their own accounts, only the meeting title does. If you take someone off
+an account, the nightly run does not put them back.
+
+To rename an institution, open it and click **Edit**.
+
 ## When to use it
 
 - Locating a centre by name or state.

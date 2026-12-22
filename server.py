@@ -51,7 +51,7 @@ import giving_export                  # Giving CSV: the entity's FY calendar + t
 import gazetteer                     # GeoNames city gazetteer: structured location display + search
 import partner_links, ea_links       # contacts.partner_id: two-way contact link; ea_to_contact_id: whose EA (both via saveRecord)
 import private_contacts, google_contacts, google_tasks_sync  # per-user PRIVATE address book (owner-gated) + its Google sync; CRM tasks → Google Tasks
-import contact_edit, contact_phones, email_sync    # contact_edit: the contact page's one-field save; admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
+import contact_edit, company_people, contact_phones, email_sync    # contact_edit: the contact page's one-field save; admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
 import donor_hints, inline_log, grant_rename, grant_log, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, cultivation, giving_history, grant_renewals, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, deploy_pause, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events, flag_suppressions, grant_view, flag_tasks, giving_stages  # giving_stages: the Renewals and Lapsed lanes of Giving, each grant's weighted ask; flag_tasks: tasks linked to flags, closed with a note (grant page PR 5); grant_view: getGrantPage, everything the grant page draws in one call; flag_suppressions: Don't flag / Not needed with a note, and admin defaults by kind of grant; account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; deploy_pause: the CRM pauses while a deploy runs; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
 import location_resolve, contact_segments, corpus  # free-text location -> geoname_id; the Contacts list's six-way Segment; corpus gifts
 import grant_budget_flags             # per-grant 'No budget' / 'Amount Mismatch' against the budget app
@@ -2876,51 +2876,6 @@ def getDonorProfile(user, accId):
             "notes": _notes("donor_notes", "account_id", accId)}
 
 
-def _institution_rollup(acc: dict) -> dict | None:
-    """The account's institution + sibling accounts mapped to it (their giving),
-    so the account page can show 'Other giving from <institution>' without the
-    org absorbing the individuals. None when the account has no institution."""
-    iid = (acc.get("institution_id") or "").strip()
-    if not iid:
-        return None
-    inst = next((i for i in webdb.rows("institutions") if i.get("institution_id") == iid), None)
-    if not inst:
-        return None
-    self_id = acc.get("account_id")
-    # Individual donor page: show the employer affiliation (the "Institution: X"
-    # chip + Change/Remove) but NOT the cohort of co-workers' giving. Listing every
-    # other employee's donations on someone's personal account is confusing — e.g.
-    # other Google donors should not appear on one Google employee's page. The full
-    # member rollup is for institutional accounts (the org/foundation pages).
-    if (acc.get("type") or "").strip() == "Individual":
-        return {"institution_id": iid, "legal_name": inst.get("legal_name", ""),
-                "domain": inst.get("domain", ""), "members": [], "member_count": 0,
-                "total_display": ""}
-    members = [a for a in _rows("accounts")
-               if (a.get("institution_id") or "").strip() == iid
-               and a.get("account_id") != self_id
-               and not str(a.get("archived") or "").strip()]
-    donccy = _donations_ccy_by_account()   # per-currency: never sum USD + INR into one number
-    gcount: dict = {}
-    for g in _rows("grants"):
-        nm = (g.get("account") or "").strip()
-        if nm and not str(g.get("archived") or "").strip():
-            gcount[nm] = gcount.get(nm, 0) + 1
-    out, tot = [], {}
-    for a in members:
-        ccy = donccy.get(a.get("account_id"), {})
-        for c, v in ccy.items():
-            tot[c] = tot.get(c, 0.0) + v
-        out.append({"account_id": a.get("account_id"), "account_name": a.get("account_name", ""),
-                    "type": a.get("type", ""), "fr_poc": a.get("fr_poc", ""),
-                    "giving_display": _ccy_display(ccy), "_usd": _usd_equiv(ccy),
-                    "grants": gcount.get((a.get("account_name") or "").strip(), 0)})
-    out.sort(key=lambda x: -x["_usd"])
-    return {"institution_id": iid, "legal_name": inst.get("legal_name", ""),
-            "domain": inst.get("domain", ""), "members": out, "member_count": len(out),
-            "total_display": _ccy_display(tot)}
-
-
 def _is_pending_gift(d) -> bool:
     """Money not yet in the bank: an undeposited check (vo-pending) or a Stripe bank transfer
     still clearing (stripe_api_import). Out of giving totals + receipts until it lands."""
@@ -3060,7 +3015,7 @@ def getDonorFull(user, accId):
     p["events"] = _events_for({c.get("contact_id") for c in p["contacts"]})  # inherited from contacts
     p["donations"] = getDonations(user, accId)
     p["own"], p["feed"], p["people"], p["fundraisers"] = account_edit.own_fields(accId), _activity_feed(accId), account_people.for_account(accId), fundraiser_links.for_account(accId, {c.get("contact_id") for c in p["contacts"]})   # people: who to talk to (account_people.py); fundraisers: fundraiser_links.py
-    p["institution"] = _institution_rollup(p["account"])
+    p["institution"] = company_people.for_account(p["account"])
     _pa = p["account"]
     # Derived funnel position for the stage chip, and the Renewal box of a donor who gives without a grant.
     _dr = donor_renewal.for_page(_pa, p.get("grants", []), _donations())
@@ -3395,8 +3350,8 @@ def getContactFull(user, cid):
     p["donations"] = getContactDonations(user, cid)
     p["lists"], p["ea"], p["dups"] = _contact_list_names(cid), ea_links.for_contact(cid, p["contact"]), contact_dupes.for_contact(cid)   # list chips; EAs; possible twins
     # each tagged account name → id, so the chips link (id "" = no such account: muted, not a dead link)
-    _n2id = {a.get("account_name"): a.get("account_id") for a in _rows("accounts")}
-    p["accounts"] = [{"name": nm, "id": _n2id.get(nm, "")} for nm in _acct_names(p["contact"])]
+    _by = {a.get("account_name"): a for a in _rows("accounts")}
+    p["accounts"] = [{"name": nm, "id": _by.get(nm, {}).get("account_id", ""), "type": _by.get(nm, {}).get("type", "")} for nm in _acct_names(p["contact"])]
     # Resolve the contact's institution for a clickable chip in the header.
     _iid = (p["contact"].get("institution_id") or "").strip()
     _inst = next((x for x in _rows("institutions") if x.get("institution_id") == _iid), None) if _iid else None
@@ -4348,7 +4303,8 @@ def saveRecord(user, payload):
     if table == "Contacts":   # the picker's contact id, or a typed name → one contact (made if new)
         fields["partner_id"] = partner_links.resolve(fields.get("partner_id"), fields.get("account", ""), user, rowid)
         fields["ea_to_contact_id"] = ea_links.resolve(fields.get("ea_to_contact_id"), rowid)   # whom they assist
-    if tbl == "tasks":   # Open by default, and never ownerless (task_owner: account FR POC, else org default)
+    if tbl == "tasks":   # Open by default, on the account of the person it is about (company_people), and never ownerless (task_owner)
+        fields["account"] = fields.get("account") if rowid else company_people.task_account(fields)
         fields["status"], fields["assignee"] = fields.get("status") or "Open", task_owner.for_task(fields.get("assignee"), fields.get("account"))
     if tbl == "comms_engagements":
         # 'account' is the ref display (name); store the canonical account_id alongside
@@ -4452,7 +4408,8 @@ def saveRecord(user, payload):
         email_rekey.on_contact_saved(nid, fields)
         if fields.get("partner_id"):
             partner_links.sync(nid, fields["partner_id"], "", user)
-    return {"ok": True, "id": nid, "created_institution": created_institution}
+    return {"ok": True, "id": nid, "created_institution": created_institution,
+            "moved_to": fields["account"] if tbl == "tasks" and fields["account"] != (vals.get("account") or "") else ""}
 
 
 def setAccountType(user, account_id, type=""):
@@ -7150,9 +7107,9 @@ def setCommsTag(user, post_id, cost_centre=""):
 def promoteDiscoveries(user, limit=400):
     """Turn email-discovered people (the `discoveries` table) into real contacts,
     writing LIVE canonical via saveRecord (NOT the pipeline's export_sqlite). For
-    each new discovery whose email isn't already a contact: linked when
-    discovery_owner.resolve_account is certain, else unlinked, plus a 'Tag contact' task
-    only when discovery_owner.needs_task (one of us wrote to them; never .edu/.gov/mailboxes).
+    each new discovery whose email isn't already a contact: linked to the institution their
+    domain names, and to the account when something clearer ties them to it (email_match); with
+    neither, unlinked, plus a 'Tag contact' task only when discovery_owner.needs_task.
     We deliberately do NOT auto-create accounts from a domain — a domain can't tell
     a donor-org from a vendor/university, and junk accounts pollute the donor
     pipeline (e.g. tiss.edu, bsg.ox.ac.uk). Idempotent: keyed on the email already
@@ -7168,7 +7125,7 @@ def promoteDiscoveries(user, limit=400):
     # included, which then flowed on to Mailchimp as if they were donors. A rejection is
     # remembered in person_checks + ignore_list, so a discovery that fails here is not
     # re-proposed on every subsequent run.
-    import person_gate, discovery_owner
+    import person_gate, discovery_owner, email_match
     pending = {}
     for d in _rows("discoveries"):
         if d.get("kind") != "contact" or (d.get("status") or "new") != "new":
@@ -7184,6 +7141,7 @@ def promoteDiscoveries(user, limit=400):
     if pending:
         keep, rejected = person_gate.screen(pending, webdb=webdb)
         emails = _rows("emails")
+        placer = email_match.Placer([a for a in accounts if not str(a.get("archived") or "").strip()], contacts, emails)
         allowed, clues = set(keep), discovery_owner.mailbox_clues(keep, emails, _mailbox_initials_map())
         addressed = discovery_owner.addressed_by_us(emails)
         out["rejected_not_person"] = len(rejected)
@@ -7201,14 +7159,16 @@ def promoteDiscoveries(user, limit=400):
             continue
         domain = email.split("@", 1)[1]
         name = (d.get("name") or email).strip()
-        # discovery_owner decides: link (domain / name / colleague majority), else a task
-        # only for someone we wrote to, else an unlinked contact and no task.
-        acct, why = discovery_owner.resolve_account(email, accounts, contacts)
-        if acct:
-            saveRecord(user, {"table": "Contacts", "values": {
-                "full_name": name, "primary_email": email, "account": acct}})
-            out["linked_by"][why] = out["linked_by"].get(why, 0) + 1
-            dest = acct
+        # discovery_owner names the account the domain points at; email_match says whether that makes
+        # them a contact of it, or only someone at its institution.
+        acct = next((a for a in accounts if a.get("account_name") == discovery_owner.resolve_account(email, accounts, contacts)[0]), None)
+        at = placer.place(email, acct)
+        if at["account"] or at["institution"]:
+            cid = saveRecord(user, {"table": "Contacts", "values": {
+                "full_name": name, "primary_email": email, "account": at["account"]}})["id"]
+            placer.link(user, cid, email, acct)
+            out["linked_by"][at["why"]] = out["linked_by"].get(at["why"], 0) + 1
+            dest = at["account"] or at["institution"] + " (institution)"
         else:
             saveRecord(user, {"table": "Contacts", "values": {
                 "full_name": name, "primary_email": email,
@@ -7805,7 +7765,7 @@ def _post_discord_channel(channel_id, message):
 RPC = {f.__name__: f for f in [
     webBootstrap, getDashboard, getPipeline, exportGivingView, getNeedsCounts, listDonors, listContacts,
     getActivity, getTodos, getDonorProfile, getDonorFull, getContactProfile, getContactFull, getGrantFull, grant_view.getGrantPage, grant_log.getGrantLog, grant_view.getAccountIssues,
-    getResearch, getDuplicateAccounts, getDuplicateContacts, getDuplicateGrants, listGrants, listBudgetLines, getInstitutions, getInstitutionFull, getFormConfig, saveRecord, assignContact, unassignContact, setArchived, mergeAccount, mergeContact, mergeInstitution, mergeGrant, setAccountInstitution, setContactInstitution, contact_edit.setContactField, contact_edit.getContactChoices, ignoreDuplicate, createTask, setTaskStatus,
+    getResearch, getDuplicateAccounts, getDuplicateContacts, getDuplicateGrants, listGrants, listBudgetLines, getInstitutions, getInstitutionFull, getFormConfig, saveRecord, assignContact, unassignContact, setArchived, mergeAccount, mergeContact, mergeInstitution, mergeGrant, setAccountInstitution, setContactInstitution, contact_edit.setContactField, contact_edit.getContactChoices, company_people.makeIndividualAccount, ignoreDuplicate, createTask, setTaskStatus,
     addReporting, addReportingSeries, updateReporting, updateReportingSeries, setReportingStatus, deleteReporting, deleteReportingSeries, reporting_inputs.setReportingInputs, account_domains.undoLearntDomains, contact_rescreen.rescreenRejectedContacts,
     setAccountTaskStatus, setAccountTaskOwner, concern_tasks.resolveConcern, concern_tasks.dismissConcern, getGrantMeetings, saveMeeting, setMeetingStatus, setMeetingDismissed, sendCalendarInvite, getTeam, saveTeamMember, suggestDiscordLinks, linkDiscordId,
     addNote, addInstruction, getChangelog, getUsage, listEvents, getEventFull,

@@ -49,7 +49,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                    frozenset({E, A}), frozenset({
                        "addNote", "editNote", "pinNote", "setInlineField", "setInlineFields", "setInlineCells",
                        "setSummary", "setTaskStatus", "closeTask", "addFlagTask", "assignContact", "unassignContact", "setAccountInstitution",
-                       "setContactInstitution", "setContactField", "setAccountType", "setAccountField", "renameAccount", "setGivingVehicle", "setVehiclePerson",
+                       "setContactInstitution", "makeIndividualAccount", "setContactField", "setAccountType", "setAccountField", "renameAccount", "setGivingVehicle", "setVehiclePerson",
                        "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "setRenewalStatus", "setDonorNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setCommsTag",
                        "setCommsTags", "editStory", "setStoryStudent", "tagPostStudent", "removeStoryPhoto",
                        "writeGrantFields", "setDonorRenewal", "accountForInstitution",

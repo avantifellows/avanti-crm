@@ -152,6 +152,9 @@
     var donorish=['Committed','Pipeline','Renewals','Lapsed','Corpus donor'].indexOf(st)>=0;
     var b=donorish?'<button type="button" class="ct-btn go" data-go="'+aesc('donor/'+(P.account_id_primary||''))+'" title="Already '+(st==='Pipeline'?'in the pipeline':(st==='Lapsed'?'a lapsed donor':'a donor'))+': open this cycle’s ask on the account page">Open an ask →</button>'
       :(can?'<button type="button" class="ct-btn go" data-act="outreach">Mark for outreach</button>':'');
+    // At a company, with no account of their own yet: company_people.js moves them to one.
+    var xs=P.accounts||[],own=xs.some(function(a){return a.type==='Individual';});
+    if(can&&!own&&!_arch(c.archived)&&(xs.length||p_inst().id))b+='<button type="button" class="ct-btn" data-act="own" title="For someone who might give their own money: they get their own account, linked to the company">Make individual account</button>';
     if(can)b+='<button type="button" class="ct-btn" data-act="merge">Merge…</button>'+
       '<button type="button" class="ct-btn" data-act="archive">'+(_arch(c.archived)?'Unarchive':'Archive')+'</button>';
     return '<div class="mb-6"><a onclick="_back(\'contacts\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Back</a>'+
@@ -358,6 +361,7 @@
   var ACT={
     name:function(b){startName(b);},
     outreach:function(){var c=P.contact;_contactToProspect(c.contact_id,c.full_name||'',c.organisation||'');},
+    own:function(){_ownAccount(CID);},
     merge:function(){mergeContactInto(CID,P.contact.full_name||'');},
     archive:function(){
       var on=!_arch(P.contact.archived),n=P.contact.full_name||'this contact';

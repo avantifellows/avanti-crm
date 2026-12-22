@@ -53,7 +53,7 @@ Every module, grouped by role, with a one-line purpose. Names link to source. Th
 | [`research_accounts.py`](../research_accounts.py) | Gemini + web-search CSR/giving research per org (the per-account narrative also lives here + `webdata.run_summaries`) |
 | [`enrich_donor_summaries.py`](../enrich_donor_summaries.py) | Nightly (the `donor_enrich` task in the [`nightly` chain](../vm/cron/chains/nightly.sh)) — Profile + Next-steps summaries for donors (mail-grounded) and short summaries for Individuals without giving (`--apply`). Change-aware since 21 Nov 2026: an account is regenerated only when its CRM inputs change or its summary is 30 days old (`donor_summary_state`), and a next step a person typed is never overwritten. Absorbed `summarize_individuals.py` (deleted). |
 | [`contact_personal.py`](../contact_personal.py) | Personal/HNI context per contact |
-| [`apply_contact_links.py`](../apply_contact_links.py) · [`link_orphan_contacts.py`](../link_orphan_contacts.py) · [`donor_links.py`](../donor_links.py) | Apply durable contact↔account links; adopt orphans |
+| [`apply_contact_links.py`](../apply_contact_links.py) · [`link_orphan_contacts.py`](../link_orphan_contacts.py) · [`donor_links.py`](../donor_links.py) | Apply durable contact↔account links; link orphans to their institution, or the account on clearer evidence (`email_match.py`) |
 | [`channel_links.py`](../channel_links.py) · [`channel_match.py`](../channel_match.py) | Discord channel → account mapping (durable + fuzzy) |
 
 ## Timeline & tasks (L3 / L4)

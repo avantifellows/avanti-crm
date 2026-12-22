@@ -1,5 +1,7 @@
-"""Backfill contacts.account for orphan contacts whose email domain clearly
-maps to an existing CRM account.
+"""Link contacts on no account to the INSTITUTION their email domain names, and to the account
+only when something clearer than the domain ties them to it (email_match has the rule).
+
+find_account says which account a domain points at:
 
 Match priority (per contact, must be unambiguous):
   1. account.domain == email_domain                  (e.g. @acme.com     → Acme)
@@ -9,7 +11,8 @@ Match priority (per contact, must be unambiguous):
   4. account.account_name contains the stem
 
 Only links when exactly one account matches; multi-matches get flagged in
-the printed report for manual review. Idempotent.
+the printed report for manual review. A contact someone took off an account is never put
+back on it (company_people.taken_off). Idempotent.
 
 Usage on the VM:
   AVANTI_SQLITE_PATH=/data/crm.sqlite ./venv/bin/python link_orphan_contacts.py [--apply]
@@ -20,7 +23,10 @@ import re
 import sys
 
 import bank_counterparties
+import email_match
 import webdb
+
+USER = "link_orphan_contacts"
 
 GENERIC = {"gmail.com", "googlemail.com", "yahoo.com", "yahoo.in", "yahoo.co.in",
            "hotmail.com", "outlook.com", "live.com", "icloud.com", "me.com",
@@ -101,25 +107,34 @@ def find_account(email: str, accts: list[dict]) -> tuple[list[dict], str]:
 
 def run(apply: bool = False) -> dict:
     webdb.ensure_schema()
-    accts = webdb.rows("accounts")
+    accts = [a for a in webdb.rows("accounts") if _s(a.get("archived")) != "1"]
     contacts = webdb.rows("contacts")
-    orphans = [c for c in contacts
-               if not _s(c.get("account")) and _s(c.get("primary_email"))]
-    stats = {"orphans": len(orphans), "linked": 0, "ambiguous": 0, "no_match": 0}
+    orphans = [c for c in contacts if not _s(c.get("account")) and _s(c.get("primary_email"))
+               and _s(c.get("archived")) != "1"]
+    stats = {"orphans": len(orphans), "linked": 0, "institution": 0, "ambiguous": 0, "no_match": 0}
+    placer = email_match.Placer(accts, contacts)
     for c in orphans:
-        cands, reason = find_account(c.get("primary_email", ""), accts)
-        if len(cands) == 1:
-            target = cands[0]["account_name"]
-            print(f"  link  {c['contact_id']:12s} {(_s(c.get('full_name')))[:24]:24s} {_s(c.get('primary_email')):40s} → {target}  [{reason}]")
-            if apply:
-                webdb.update_fields("contacts", "contact_id", c["contact_id"], {"account": target})
-                webdb.log("contacts", c["contact_id"], "link", target, "link_orphan_contacts")
-            stats["linked"] += 1
-        elif len(cands) > 1:
-            print(f"  ambig {c['contact_id']:12s} {_s(c.get('primary_email')):40s} → {len(cands)} candidates ({reason}): "
+        cid, email = c["contact_id"], _s(c.get("primary_email"))
+        cands, reason = find_account(email, accts)
+        if len(cands) > 1:
+            print(f"  ambig {cid:12s} {email:40s} → {len(cands)} candidates ({reason}): "
                   + ", ".join(a["account_name"] for a in cands[:4]))
             stats["ambiguous"] += 1
-        else:
+        acct = cands[0] if len(cands) == 1 else None
+        got = placer.place(email, acct, cid)
+        who = f"{cid:12s} {_s(c.get('full_name'))[:24]:24s} {email:40s}"
+        if got["account"]:
+            print(f"  link  {who} → {got['account']}  [{got['why']}, {reason}]")
+            stats["linked"] += 1
+            if apply:
+                webdb.update_fields("contacts", "contact_id", cid, {"account": got["account"]})
+                webdb.log("contacts", cid, "link", got["account"], USER)
+        if got["institution"] and not _s(c.get("institution_id")):
+            print(f"  inst  {who} → {got['institution']}")
+            stats["institution"] += 1
+            if apply:
+                placer.link(USER, cid, email, acct)
+        elif not got["account"] and not cands:
             stats["no_match"] += 1
     return stats
 

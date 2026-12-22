@@ -15,6 +15,7 @@ import re
 import pandas as pd
 
 import datastore
+import email_match
 
 EMAIL = re.compile(r"[\w.%+\-]+@([\w.\-]+)")
 
@@ -28,9 +29,10 @@ GENERIC = {"gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com",
 def main():
     acc = datastore.read("accounts")
     dom2id = {}
+    employers = email_match.employers(acc.to_dict("records"))   # their people may be donors themselves
     for _, a in acc.iterrows():
         d = str(a.get("domain") or "").strip().lower()
-        if d:
+        if d and a["account_id"] not in employers:
             dom2id.setdefault(d, a["account_id"])
 
     con = datastore.read("contacts")

@@ -13,7 +13,7 @@ over the 2026-10-09 backlog showed that "we wrote to them on a work-sounding thr
   rescreenRejectedContacts(user)                         → the review list: every rejected
       person one of our staff wrote to, with a sample subject (nothing written);
   rescreenRejectedContacts(user, emails=[...], apply=True) → creates exactly those, through
-      saveRecord, linked to an account by email domain where one matches; records the verdict
+      saveRecord, linked by email domain as every found contact is (email_match); records the verdict
       so the nightly gate keeps them.
 
 Evidence is rebuilt from the pulled email with the same collect_candidates the nightly run
@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 
+import email_match
 import webdb
 
 
@@ -50,7 +51,7 @@ def rescreenRejectedContacts(user, emails=None, apply=False):
     for a in server._rows("accounts"):
         d = (a.get("domain") or "").lower().strip()
         if d and d not in generic and not str(a.get("archived") or "").strip():
-            dom2acct.setdefault(d, a.get("account_name"))
+            dom2acct.setdefault(d, a)
 
     # The review list: rejected people we wrote to, minus what the free rule still rejects
     # outright (a role mailbox, a blast, a receipt).
@@ -67,6 +68,7 @@ def rescreenRejectedContacts(user, emails=None, apply=False):
     if apply:
         if not chosen:
             raise ValueError("apply needs the reviewed `emails` list — nothing is created wholesale")
+        placer = email_match.Placer(server._rows("accounts"), server._rows("contacts"), server._rows("emails"))
         for em in sorted(chosen & set(review)):
             c = review[em]
             person_gate.remember(webdb, em, True, "manual: reviewed in the Oct 2026 rescreen", "rescreen")
@@ -74,12 +76,14 @@ def rescreenRejectedContacts(user, emails=None, apply=False):
                       "notes": f"Added by the contact-gate rescreen ({webdb.now_iso()[:10]}): the gate had "
                                f"rejected this person as not work. First seen {c.get('first_seen_ts', '')[:10]}."}
             acct = dom2acct.get(c.get("domain") or "")
-            if acct:
-                values["account"] = acct
-            server.saveRecord(user, {"table": "Contacts", "values": values})
+            at = placer.place(em, acct)
+            values["account"] = at["account"]
+            cid = server.saveRecord(user, {"table": "Contacts", "values": values})["id"]
+            if at["institution"]:
+                placer.link(user, cid, em, acct)
             created.append(em)
     return {"apply": bool(apply), "rejected_people": len(rejected), "already_contacts": len(rejected & have),
             "review": len(review), "created": len(created), "not_in_review": unknown,
             "rows": [f"{em} · {c.get('full_name') or ''} · {c.get('text', '')[:80]}"
-                     + (f" → {dom2acct[c['domain']]}" if c.get("domain") in dom2acct else "")
+                     + (f" → {dom2acct[c['domain']]['account_name']}" if c.get("domain") in dom2acct else "")
                      for em, c in review.items()]}

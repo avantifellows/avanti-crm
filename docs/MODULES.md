@@ -224,7 +224,7 @@ the most mail with that address (`emails.viewing_user` → member via `discovery
 aliases included, leavers and shared mailboxes ignored); else a named teammate (`FALLBACK_OWNER = "MD"`). It used
 to be one fixed person, which left 2,034 open tasks on them when they left.
 **Whether there is a task at all** (`discovery_owner.resolve_account` / `needs_task`, Nov 2026):
-`promoteDiscoveries` first tries to link the new contact — `link_orphan_contacts.find_account` with
+`promoteDiscoveries` first asks which account the domain points at (what that links them to is `email_match`, below) — `link_orphan_contacts.find_account` with
 exactly one live candidate (saved domain, or a domain stem naming one account; it refuses our banks'
 domains), else **colleague majority** (the other live contacts at the domain that are linked all sit on
 one account and are at least half of them). Our own domains and free mail never link. Only an unlinked
@@ -961,6 +961,34 @@ UI: `apps_script/modules/ea_links.js` (`_eaToHtml` and `_eaOfHtml`, called by
 foundation plus its employees' workplace gifts. Lets you see one consolidated
 picture across related records. (Core model shipped — Phases 1-5; the old INSTITUTIONS_PLAN.md was
 retired into the internal master plan.)
+
+### People at a company who are prospects themselves (`company_people.py`, Dec 2026)
+A company's account keeps the people and tasks that are about the company; someone there who might
+give their own money has an Individual account at the same `institution_id`.
+- `makeIndividualAccount(contact_id, name, task_ids, keep, confirm)` (editors; contact page button
+  and the "this person" branch of Mark for outreach): without `confirm` it returns the plan and
+  writes nothing. It makes the account (or uses the Individual account with that name), links it and
+  the contact to the institution (made from the company when there is none), copies FR and Board POC,
+  and moves the open tasks that name them, never one tied to a grant. `keep` leaves them on the
+  company too, by default only if they hold an `account_people` role there.
+- `for_account` is `getDonorFull`'s `institution`: on a company, `people` (stage from
+  `contact_segments.stage_for`, next step from `giving_history.next_steps`) and `no_account`, the
+  count at the institution on no account. A person's page never lists colleagues. It replaced
+  `server._institution_rollup`, whose list of siblings no page drew.
+- `task_account` routes a NEW task in `saveRecord`; the answer carries `moved_to`. Edits never move.
+- UI: `modules/company_people.js`.
+
+### What an email domain links (`email_match.py`, Dec 2026)
+A domain gives the institution. `Placer.place` adds the account only when the person shares an email
+or meeting with a contact on it, or the meeting title names it; the shared email or meeting does not
+count at an `employers()` account (one whose institution also has a live Individual account), nor does
+anything automatic undo `company_people.taken_off()` (read from the changelog). Used by
+`link_orphan_contacts`, `promoteDiscoveries`, `calendar_ingest.contacts_from_events` and
+`contact_rescreen`. `Placer.link` makes the company's institution if it has none, and never changes
+one a contact already has. Filing of mail (`link_profiles.build_domain_map`, `apply_contact_links`)
+and of meetings (`ingest_events`) by domain is unchanged for other funders and off at `employers()`:
+there only the addresses of the account's own contacts file to it (`accounts.parquet` carries
+`institution_id` for this).
 
 ## Cultivation (the "Prospect" stage — a *state of the account*)
 **A relationship being cultivated *before* there is a grant.** There is **no separate
@@ -4421,7 +4449,7 @@ step of the nightly cron chain, before promote / signature enrichment): (1) `con
 meeting with a team member on it (≤`MAX_ATTENDEES`=15; skips own/room addresses, existing emails,
 and free-mail guests unless they are the meeting's only outsider; the meeting counts as two-way
 contact for the gate, and the outsider count is its participant count, so a lone guest is judged
-rather than passed on a title word), linked by `accounts.domain` or by exactly one account name in the title,
+rather than passed on a title word), linked by exactly one account name in the title, else through `email_match` on `accounts.domain`,
 screened by `person_gate`, written with `saveRecord`; (2) `account_domains.persist` fills a
 BLANK `accounts.domain` on an ORGANISATION (never `type='Individual'` — a person's contacts carry
 their employer's domain) when every linked contact at a person address shares one domain that is

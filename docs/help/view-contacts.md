@@ -60,6 +60,12 @@ to the account from the next nightly run. A domain someone typed is never change
    - With view-only access you see the same details as text.
 4. **Mark for outreach** — from a contact who isn't yet tracked, start a chase on their
    organisation or on them as an individual; see [how](page:how-mark-outreach).
+   **Make individual account** — for someone at a company who might give their own money. They get
+   an account of their own, linked to the company's institution, with the company's FR and Board
+   POC. The box shows the open tasks about them, ticked to move along; untick any that are the
+   company's. If they also work with us on the company's grants, tick **Also keep them as a
+   contact**. If they already have an account, it moves them to that one. No grant is added: do that
+   on the account page when there is an ask. The button is not shown once they have an account.
 5. **Add** — **+ Contact** or the **+** quick-add; attach to an account if you know it.
 6. **Partner** — on the contact page, under **Background**, click **Set** (or **Change**) and search
    for their partner (each shown with their organisation or email, so two people with one name can be told apart). If the

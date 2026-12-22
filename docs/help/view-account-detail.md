@@ -121,6 +121,12 @@ The people at this funder, and who to talk to.
   toast says how many), instead of waiting for the nightly run. A contact can sit on several
   accounts, so assigning never takes them off another one. **+ Contact** creates a new person. **Unassign** takes someone off this account.
   On a family foundation or DAF, a ☆ beside a name marks the person behind the vehicle.
+- **People here with their own account**, on a company's page: the donors and prospects at its
+  institution, with each one's stage, next step and FR POC. Their tasks and grants are on their own
+  account. It also says how many more contacts are at the institution on no account. To add someone,
+  open their contact page and click **Make individual account**. A new task on the company about one
+  of these people goes to their account, and a message says so; it stays on the company if it is for
+  a grant, or if they are still a contact here.
 - **Who to talk to**, under the table, answers "who do I message at this funder, and how?", so
   nobody has to ask the CRM owner before a thank-you round or an update. **+ Tag a person** tags
   what someone does in the decision:

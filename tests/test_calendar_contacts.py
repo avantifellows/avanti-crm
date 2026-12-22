@@ -45,11 +45,21 @@ def test_outside_attendees_of_a_team_meeting_become_contacts(crm_full, gate_keep
     res = calendar_ingest.contacts_from_events("system", [ev])
     steve = _contact("steve@example.org")
     assert steve["full_name"] == "Steve Rao"
-    assert steve["account"] == "Example Foundation"         # linked by domain
+    assert not (steve["account"] or "")                     # a domain says where he works, not more
+    assert webdb.one("institutions", "institution_id", steve["institution_id"])["legal_name"] == "Example Foundation"
     assert not (_contact("pat@newco.test")["account"] or "")             # unknown org → unlinked
     assert _contact("friend@gmail.com") is None                        # personal guest skipped
     assert _contact("room-1@resource.calendar.google.com") is None      # a room is not a person
-    assert res["contacts_added"] == 2 and res["linked"] == 1             # the team member isn't added
+    assert res["contacts_added"] == 2 and res["linked"] == 0             # the team member isn't added
+
+
+def test_a_guest_beside_a_contact_of_the_account_joins_it(crm_full, gate_keeps_all):
+    webdb.update_fields("accounts", "account_id", "ACC-EXAMPLE", {"domain": "example.org"})
+    server.saveRecord("system", {"table": "Contacts", "values": {
+        "full_name": "Ravi Test", "primary_email": "ravi@example.org", "account": "Example Foundation"}})
+    calendar_ingest.contacts_from_events("system", [_meeting(
+        "Quarterly review", "owner@avantifellows.org", "ravi@example.org", "steve@example.org")])
+    assert _contact("steve@example.org")["account"] == "Example Foundation"
 
 
 def test_the_meeting_title_names_the_account_when_the_domain_is_unknown(crm_full, gate_keeps_all):

@@ -61,6 +61,7 @@ import channel_match
 import contact_hygiene
 import datastore
 import email_common
+import email_match
 import org_config
 
 
@@ -206,11 +207,16 @@ def build_domain_map(accounts: pd.DataFrame, email_to_account: dict[str, str]
     ORGANISATION account — a firm's 36 contacts outweigh the one alumnus of it who
     is a contact elsewhere. Anything else is returned in `shared` and left to the
     exact-address pass, which still matches each person to their own account.
+
+    An account whose company also has people with their own Individual account
+    (email_match.employers) takes no domain at all, typed or inferred: only its own contacts'
+    addresses file to it. A stranger's mail there may be about their own giving.
     """
     aliases = {**org_config.get("domain_aliases", {}), **DOMAIN_ALIASES}
     domain_to_account: dict[str, str] = {}
+    employers = email_match.employers(accounts.to_dict("records"))
     for _, a in accounts.iterrows():
-        if pd.notna(a.get("domain")) and a["domain"]:
+        if pd.notna(a.get("domain")) and a["domain"] and a["account_id"] not in employers:
             d = str(a["domain"]).lower().strip()
             if d and d not in GENERIC_DOMAINS:
                 domain_to_account.setdefault(d, a["account_id"])
@@ -230,7 +236,9 @@ def build_domain_map(accounts: pd.DataFrame, email_to_account: dict[str, str]
         if d in domain_to_account or d in aliases:
             continue
         owner, n = per_acct.most_common(1)[0]
-        if len(per_acct) == 1 or (owner not in individual and n >= 2
+        if owner in employers:
+            shared[d] = set(per_acct)
+        elif len(per_acct) == 1 or (owner not in individual and n >= 2
                                   and n * 2 > sum(per_acct.values())):
             domain_to_account[d] = owner
         else:

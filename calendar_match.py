@@ -31,15 +31,16 @@ def attendee_emails(event: dict) -> list:
 
 
 def match_event(event: dict, domain_to_account: dict,
-                live_grants_by_account: dict, poc_emails: dict) -> dict | None:
+                live_grants_by_account: dict, poc_emails: dict, people: dict | None = None) -> dict | None:
     """→ {account_id, grant_id} or None.
     domain_to_account: {domain → account_id}; live_grants_by_account: {account_id →
-    [live grant dicts]}; poc_emails: {team email → initials}."""
+    [live grant dicts]}; poc_emails: {team email → initials}; people: {address → account_id}, for
+    accounts whose domain is left out because it says too little (email_match.employers)."""
     ems = attendee_emails(event)
     funder_accts = []
     for e in ems:
         d = domain_of(e)
-        aid = domain_to_account.get(d) if d not in OWN_DOMAINS else None
+        aid = ((people or {}).get(e) or domain_to_account.get(d)) if d not in OWN_DOMAINS else None
         if aid and aid not in funder_accts:
             funder_accts.append(aid)
     if not funder_accts:

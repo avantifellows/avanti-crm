@@ -9,10 +9,11 @@ Two passes over the same events (data/calendar_*.json, written by calendar_pull.
     meeting set up by invite alone (a corporate funder, Oct 2026) left the account
     with no people and therefore no emails either — emails attach through linked contacts.
 
-Attendee → account, in order: the attendee's email domain is an account's domain; else exactly
-one account's name appears in the meeting title ("Acme Research & Technologies <> Avanti").
-Unmatched corporate attendees are still added, unlinked, so the nightly orphan linker and the
-domain inference in account_domains can place them. A personal (free-mail) guest is added only
+Attendee → account: exactly one account's name appears in the meeting title ("Acme Research &
+Technologies <> Avanti"), or the attendee's email domain is an account's AND a contact already on
+that account was in the meeting or on an email with them. A domain alone links them to the
+institution (email_match has the rule). Unmatched corporate attendees are still added, unlinked, so
+the nightly orphan linker and the domain inference in account_domains can place them. A personal (free-mail) guest is added only
 when they are the meeting's ONLY outsider — that is a meeting with an individual (a donor call,
 Oct 2026), whereas a personal address among a company's people is usually
 someone's plus-one or a stray forward.
@@ -24,6 +25,7 @@ from __future__ import annotations
 import re
 
 import calendar_match
+import email_match
 import webdb
 
 # A meeting with more people than this is a webinar, town hall or event — not a relationship.
@@ -66,7 +68,8 @@ def contacts_from_events(user, events, limit: int = 200) -> dict:
     for a in accts:
         d = (a.get("domain") or "").lower().strip().lstrip("@")
         if d and d not in generic and d not in calendar_match.OWN_DOMAINS:
-            dom2acc.setdefault(d, a.get("account_name"))
+            dom2acc.setdefault(d, a)
+    by_name = {a.get("account_name") or "": a for a in accts}
     names = [a.get("account_name") or "" for a in accts]
 
     cand: dict = {}
@@ -87,8 +90,10 @@ def contacts_from_events(user, events, limit: int = 200) -> dict:
             if (not d or em in team or em in have or em in cand or d in calendar_match.OWN_DOMAINS
                     or (d in generic and outsiders != [em]) or any(d.endswith(x) for x in _NOT_PEOPLE)):
                 continue
-            cand[em] = {"name": by_email.get(em, ""), "account": dom2acc.get(d) or _title_account(title, names),
-                        "title": title, "date": (ev.get("start") or "")[:10], "outsiders": len(outsiders)}
+            told, at = by_name.get(_title_account(title, names)), dom2acc.get(d)
+            named = bool(told) and at in (None, told)      # a title naming ANOTHER company says nothing about them
+            cand[em] = {"name": by_email.get(em, ""), "account": told if named else at, "named": named,
+                        "beside": [e for e in ems if e != em], "title": title, "date": (ev.get("start") or "")[:10], "outsiders": len(outsiders)}
 
     out = {"contacts_added": 0, "linked": 0, "rejected_not_person": 0, "examples": []}
     if not cand:
@@ -101,19 +106,23 @@ def contacts_from_events(user, events, limit: int = 200) -> dict:
          for em, c in cand.items()},
         webdb=webdb)
     out["rejected_not_person"] = len(rejected)
+    placer = email_match.Placer(accts, server._rows("contacts"))
     for em, c in cand.items():
         if em not in keep:
             continue
         name = c["name"] or contact_hygiene.name_from_email(em) or em   # never invent a name
         values = {"full_name": name, "primary_email": em,
                   "notes": f"Added from a calendar meeting: {c['title']} ({c['date']})."}
-        if c["account"]:
-            values["account"] = c["account"]
+        at = placer.place(em, c["account"], beside=c["beside"], named=c["named"])
+        if at["account"]:
+            values["account"] = at["account"]
             out["linked"] += 1
-        server.saveRecord(user, {"table": "Contacts", "values": values})
+        cid = server.saveRecord(user, {"table": "Contacts", "values": values})["id"]
+        if at["institution"]:
+            placer.link(user, cid, em, c["account"])
         out["contacts_added"] += 1
         if len(out["examples"]) < 12:
-            out["examples"].append(f"{name} <{em}> → {c['account'] or '(unlinked)'}")
+            out["examples"].append(f"{name} <{em}> → {at['account'] or at['institution'] or '(unlinked)'}")
         if out["contacts_added"] >= limit:
             break
     return out
@@ -127,11 +136,15 @@ def ingest_events(user, events):
     _rows, _DEAD_GRANT_STATUS, _grant_owner = server._rows, server._DEAD_GRANT_STATUS, server._grant_owner
     accts = _rows("accounts")
     name2id = {a.get("account_name"): a["account_id"] for a in accts}
-    dom2acc = {}
+    shared, dom2acc = email_match.employers(accts), {}
     for a in accts:
         d = (a.get("domain") or "").lower().strip()
-        if d:
+        if d and a["account_id"] not in shared:
             dom2acc.setdefault(d, a["account_id"])
+    # An account whose company also employs our individual donors: its own contacts' addresses, not the domain.
+    people = {e: name2id[n] for c in _rows("contacts") if not str(c.get("archived") or "").strip()
+              for n in server._acct_names(c) if name2id.get(n) in shared
+              for e in re.split(r"[,;\s]+", f"{c.get('primary_email') or ''} {c.get('other_emails') or ''}".lower()) if "@" in e}
     live_by_acc = {}
     for g in _rows("grants"):
         if str(g.get("archived") or "").strip() or str(g.get("status") or "").lower() in _DEAD_GRANT_STATUS:
@@ -149,7 +162,7 @@ def ingest_events(user, events):
     now = datetime.now(timezone.utc)
     matched = upserted = 0
     for ev in events:
-        m = calendar_match.match_event(ev, dom2acc, live_by_acc, poc_emails)
+        m = calendar_match.match_event(ev, dom2acc, live_by_acc, poc_emails, people)
         if not m:
             continue
         matched += 1
@@ -161,7 +174,8 @@ def ingest_events(user, events):
             print(f"[calendar] unparseable end time {ends!r}: {type(e).__name__}: {e}")
         accepted = any(a.get("responseStatus") == "accepted"
                        for a in (ev.get("attendees") or [])
-                       if calendar_match.domain_of(a.get("email")) in dom2acc.keys() - calendar_match.OWN_DOMAINS)
+                       if (a.get("email") or "").lower().strip() in people
+                       or calendar_match.domain_of(a.get("email")) in dom2acc.keys() - calendar_match.OWN_DOMAINS)
         status = "held" if (ended and accepted) else "scheduled"
         mid = "gcal:" + (ev.get("id") or "")
         sched = (ev.get("start") or "")[:10]
