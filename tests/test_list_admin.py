@@ -47,7 +47,7 @@ def test_seed_is_idempotent_and_add_only(db):
 def test_grant_status_seeded_with_mapping_matches_code(db):
     f = server._funnel()
     assert f["committed"] == {"approved", "signed"}
-    assert f["pipeline"] == {"sent", "renewal due", "final stages of approval"}
+    assert f["pipeline"] == {"sent", "final stages of approval"}
     assert f["cultivation"] == {"qualified lead", "outreach made", "in conversation", "concept note"}
     assert f["out_labels"].get("deprioritized") == "Deprioritized"
     assert f["prob"]["concept note"] == 0.40 and f["prob"]["sent"] == 0.60

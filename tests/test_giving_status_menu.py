@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not i
 
 GROUPS = {
     "Committed": ["Approved", "Signed", "Grant Complete / Ended"],
-    "Pipeline": ["Renewal due", "Sent", "Final stages of approval"],
+    "Pipeline": ["Sent", "Final stages of approval"],
     "Cultivation": ["In conversation", "Concept note"],
     "Prospecting": ["Qualified lead", "Outreach made"],
     "Off the sheet": ["Rejected", "Deprioritized", "On hold"],

@@ -25,7 +25,7 @@ def _g(**kw):
 
 @pytest.mark.parametrize("status,stage", [
     ("Qualified lead", "cultivation"), ("Concept note", "cultivation"), ("Sent", "pipeline"),
-    ("Renewal due", "pipeline"), ("Approved", "committed"), ("Signed", "committed"),
+    ("Concept note", "cultivation"), ("Approved", "committed"), ("Signed", "committed"),
     ("Grant Complete / Ended", "ended"), ("Rejected", "lost"), ("Deprioritized", "lost"),
     ("On hold", "lost"), ("", "")])
 def test_stage_of_uses_the_funnel_bucket(status, stage):
@@ -110,8 +110,15 @@ def test_core_lists_and_missing():
     assert FS.missing(_g(entity="AF USA", fc_nfc="FC"), "committed", "AS") == []
     assert FS.missing(_g(status="Sent", fy28_amount="1,00,000"), "pipeline", "AS") == []
     assert FS.missing(_g(status="Sent"), "pipeline", "AS") == ["amount_ahead"]
-    assert "renews" in FS.missing(_g(status="Renewal due", fy27_amount="5"), "pipeline", "AS")
     assert FS.missing(_g(status="Rejected"), "lost", "") == []   # no fields-to-fill out of the funnel
+
+
+def test_a_renewal_in_conversation_shows_its_link_and_term():
+    """It used to start at Renewal due, a pipeline status, where both show (22 Dec 2026)."""
+    where = lambda **k: {f["key"]: f["where"] for f in FS.layout(_g(status="In conversation", **k))["fields"]}  # noqa: E731
+    new, ren = where(), where(renews_grant_id="GR-OLD")
+    assert new["renewal"] == new["term"] == "" and ren["renewal"] == ren["term"] == "details"
+    assert {k for k in ren if ren[k] != new[k]} == {"renewal", "term"}
 
 
 def test_layout_lists_every_field_so_show_all_needs_no_second_call():

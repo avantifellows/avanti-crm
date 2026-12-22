@@ -700,7 +700,7 @@ var _ASK_PROB={'qualified lead':0,'outreach made':0,'in conversation':0.2,'conce
 function _askProb(s){var k=(s||'').trim().toLowerCase(),P=(window.ME&&ME.funnel&&ME.funnel.prob)||{};return (k in P?P[k]:_ASK_PROB[k])||0;}
 // Grant status → funnel bucket ('cultivation' | 'pipeline' | 'committed' | ''), from the server's
 // grant_funnel (ME.funnel.bucket) so the Giving lanes, pills and donor page classify exactly as
-// the server does — a status added in Admin → Lists (e.g. Renewal due) lands everywhere at once.
+// the server does — a status added in Admin → Lists lands everywhere at once.
 var _GF_FALLBACK={'qualified lead':'cultivation','outreach made':'cultivation','in conversation':'cultivation','concept note':'cultivation','sent':'pipeline','renewal due':'pipeline','final stages of approval':'pipeline','submitted':'pipeline','shortlisted':'pipeline','proposal':'pipeline','proposal stage':'pipeline','approved':'committed','signed':'committed','awarded':'committed'};
 function _gfBucket(s){var k=String(s||'').trim().toLowerCase(),B=(window.ME&&ME.funnel&&ME.funnel.bucket)||_GF_FALLBACK;return B[k]||'';}
 // Stage model: derived funnel-position chip + a setter for the stored cultivation stage.
@@ -2798,7 +2798,7 @@ function _gbulkRender(){
   var sel=Object.keys(window._gsel||{});if(!sel.length){el.innerHTML='';return;}
   var st=window._gbulkStage||'';
   el.innerHTML='<div class="card ring-soft p-3 mb-3 flex flex-wrap items-center gap-3" style="background:#FFF6E8;"><span class="text-sm font-medium">'+sel.length+' grant'+(sel.length>1?'s':'')+' selected</span><span class="text-sm text-zinc-500">→ move to</span>'+
-    '<select onchange="window._gbulkStage=this.value;_gbulkRender();" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm"><option value="">Stage…</option>'+['Renewal due','Sent','Final stages of approval','Approved','Signed','Rejected','Deprioritized'].map(function(s){return '<option'+(s===st?' selected':'')+'>'+s+'</option>';}).join('')+'</select>'+
+    '<select onchange="window._gbulkStage=this.value;_gbulkRender();" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm"><option value="">Stage…</option>'+['Sent','Final stages of approval','Approved','Signed','Rejected','Deprioritized'].map(function(s){return '<option'+(s===st?' selected':'')+'>'+s+'</option>';}).join('')+'</select>'+
     (st==='Signed'?'<input id="gbulkMou" placeholder="Signed MoU link (applies to all)" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm min-w-[260px]">':'')+
     '<button onclick="_gbulkApply()" class="px-3 py-2 rounded-lg bg-teal-700 text-white text-sm hover:bg-teal-800">Apply</button>'+
     '<button onclick="window._gsel={};_gbulkRender();" class="text-sm text-zinc-500 hover:text-zinc-800">Clear</button></div>';

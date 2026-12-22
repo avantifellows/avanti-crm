@@ -20,7 +20,7 @@ PROPOSED (PR 7, Dec 2026), switched off until Akshay decides (flag_decisions.SWI
                     its key) is left out; when nothing is left it is clear. Unknown without the
                     accounts' FR POCs (`acct_fr_poc`), since FR POC is the account's.
   DECISION-PASSED   Pipeline. decision_date is set and in the past.
-  RENEWAL-ASK-LATE  Pipeline, at Renewal due. The grant it renews has renewal_state STARTED
+  RENEWAL-ASK-LATE  Cultivation: a renewal ask whose proposal is not out. The grant it renews has renewal_state STARTED
                     (grant_renewals) and ends within RENEWAL_ASK_LATE_DAYS (red), or within
                     RENEWAL_ASK_AMBER_DAYS when that is set (amber). Unknown without `renewals`.
 """
@@ -35,6 +35,7 @@ from flag_engine import COMMITTED, Rule, clear, fired, unknown
 
 OPEN_STAGES = frozenset({"cultivation", "pipeline", "committed"})
 PIPELINE = frozenset({"pipeline"})
+CULTIVATION = frozenset({"cultivation"})
 
 
 def _today(ctx) -> _dt.date:
@@ -125,7 +126,7 @@ def _ask_late(g, ctx):
     grant_renewals.renewal_state (the one definition, shared with the Committed sheet and
     REN-NOTSTARTED): only STARTED counts, so a grant marked Not renewing, or no longer committed,
     never fires."""
-    if str(g.get("status") or "").strip().lower() != "renewal due":
+    if not str(g.get("renews_grant_id") or "").strip():
         return clear()
     src = ctx.get("renewals")
     if src is None:
@@ -142,8 +143,8 @@ def _ask_late(g, ctx):
     if not sev:
         return clear()
     when = f"ends in {left} days" if left >= 0 else f"ended {-left} days ago"
-    return fired(f"Current grant ends {end}; ask still at Renewal due",
-                 f"The grant this renews {when}, and the renewal ask has not moved past Renewal due. "
+    return fired(f"Current grant ends {end}; ask still at {g.get('status')}",
+                 f"The grant this renews {when}, and the renewal proposal has not gone out. "
                  "Send it, or move the status on.", severity=sev)
 
 
@@ -158,6 +159,6 @@ RULES = [
          _fields, 84, "Fields the grant's stage needs are blank."),
     Rule("DECISION-PASSED", D.FAMILY["DECISION-PASSED"], "details", PIPELINE, D.SEVERITY["DECISION-PASSED"], True,
          _decision, 85, "The funder's decision date has passed and the ask is still open."),
-    Rule("RENEWAL-ASK-LATE", D.FAMILY["RENEWAL-ASK-LATE"], "renewal", PIPELINE, D.SEVERITY["RENEWAL-ASK-LATE"],
+    Rule("RENEWAL-ASK-LATE", D.FAMILY["RENEWAL-ASK-LATE"], "renewal", CULTIVATION, D.SEVERITY["RENEWAL-ASK-LATE"],
          True, _ask_late, 86, "The grant a renewal ask renews ends soon and the ask has not gone out."),
 ]

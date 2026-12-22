@@ -80,6 +80,13 @@ def test_one_task_for_the_fr_poc_when_the_renewal_falls_due(db):
     assert renewal_tasks.run()["made"] == 0 and len(_mine(db)) == 1, "the next night makes no second one"
 
 
+def test_a_started_renewal_is_on_the_list_but_gets_no_task(db):
+    _grant(db, "GR-DUE", 60)
+    _grant(db, "GR-NEXT", 425, name="Labs next year", status="In conversation", renews_grant_id="GR-DUE")
+    assert "GR-DUE" not in renewal_tasks.due_grants()
+    assert renewal_tasks.run()["made"] == 0 and not _mine(db)
+
+
 def test_setting_the_renewal_field_closes_the_task_and_undo_reopens_it(db):
     _grant(db, "GR-DUE", 60)
     renewal_tasks.run()

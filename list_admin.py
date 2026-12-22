@@ -64,7 +64,6 @@ _GS_SEED: dict[str, tuple] = {
     "outreach made": ("cultivation", 0, ""),
     "in conversation": ("cultivation", 20, ""),
     "concept note": ("cultivation", 40, ""),
-    "renewal due": ("pipeline", 70, ""),     # an existing donor's next grant, still to initiate
     "sent": ("pipeline", 60, ""),
     "final stages of approval": ("pipeline", 80, ""),
     "approved": ("committed", 100, ""),

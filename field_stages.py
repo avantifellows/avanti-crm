@@ -101,11 +101,11 @@ BY_KEY = {f["key"]: f for f in FIELDS}
 # --- the fields a stage needs filled (FIELDS-STAGE; docs/FLAGS.md decision 1) ---------------
 # The recommended core list. Board 4's full Show list fires on every open grant (submission
 # deadline and decision date are almost never set), so the flag reads this shorter one.
-#   key -> blank test below. "amount_ahead" = any of FY27–FY29; "renews" only at Renewal due;
+#   key -> blank test below. "amount_ahead" = any of FY27–FY29;
 #   the four money terms only on AF India (AF USA is not in the Budget app).
 CORE = {
     "cultivation": ("fr_poc", "grant_type", "currency", "entity"),
-    "pipeline": ("term", "fr_poc", "amount_ahead", "renews"),
+    "pipeline": ("term", "fr_poc", "amount_ahead"),
     "committed": ("term", "fr_poc", "fc_nfc", "cost_centre", "grant_flexibility",
                   "line_item_adherence", "utilisation"),
 }
@@ -114,7 +114,7 @@ CORE = {
 # Details (PR 6 did not move them); when the Budget box draws them, add "budget" here.
 BOXES_READY = ("meetings", "documents")
 
-CORE_LABEL = {"amount_ahead": "Amount for FY27–FY29", "renews": "The grant it renews"}
+CORE_LABEL = {"amount_ahead": "Amount for FY27–FY29"}
 AMOUNT_AHEAD_YEARS = (27, 28, 29)
 
 
@@ -156,16 +156,12 @@ def _blank(g: dict, key: str, fr_poc: str = "") -> bool:
             except ValueError:
                 return 0.0
         return not any(num(g.get(f"fy{y}_amount")) > 0 for y in AMOUNT_AHEAD_YEARS)
-    if key == "renews":
-        return not _s(g.get("renews_grant_id"))
     return not any(_s(g.get(c)) for c in BY_KEY[key]["cols"])
 
 
 def core(g: dict, stage: str) -> tuple:
     """The core keys this grant must have filled at its stage."""
     keys = CORE.get(stage, ())
-    if "renews" in keys and _s(g.get("status")).lower() != "renewal due":
-        keys = tuple(k for k in keys if k != "renews")
     if _s(g.get("entity")) == "AF USA":
         keys = tuple(k for k in keys if k not in AF_INDIA_ONLY)
     return keys
@@ -204,6 +200,8 @@ def layout(g: dict, *, stage: str | None = None, fr_poc: str = "", board_poc: st
         blank = (not _s(board_poc)) if k == "board_poc" else (
             False if k in ("budget_app", "renewal") else _blank(g, k, fr_poc))
         m = mode(k, st, _s(g.get("entity")))
+        if m == HIDE and k in ("renewal", "term") and st == "cultivation" and _s(g.get("renews_grant_id")):
+            m = SHOW             # a renewal starts at In conversation with its link and term already set
         out.append({"key": k, "label": fd["label"], "group": fd["group"], "mode": m,
                     "where": where(m, fd.get("box", "")), "cols": list(fd["cols"]), "box": fd.get("box", ""), "scope": fd.get("scope", "grant"),
                     "readonly": bool(fd.get("readonly")), "why": fd.get("why", ""),

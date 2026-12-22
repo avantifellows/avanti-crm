@@ -26,7 +26,7 @@
 function _gOpts(g){
   var gl=(window.ME&&ME.lists)||{};
   var L=function(name,fb){var v=gl[name];return (v&&v.length)?v:(fb||[]).map(function(x){return {value:x,label:x};});};
-  var o={GS:L('grant_status',['Qualified lead','Outreach made','In conversation','Concept note','Renewal due','Sent','Final stages of approval','Approved','Signed','Grant Complete / Ended','Rejected','Deprioritized','On hold']),
+  var o={GS:L('grant_status',['Qualified lead','Outreach made','In conversation','Concept note','Sent','Final stages of approval','Approved','Signed','Grant Complete / Ended','Rejected','Deprioritized','On hold']),
     GT:L('grant_type',['CSR','Corporate','Individual','Foundation','Award']),CD:L('comms_cadence',['None','Monthly','Quarterly','Half-yearly']),
     ENT:L('entity',['AF India','AF USA']),CURO:L('currency',['INR','USD']),LIA:L('line_item_adherence',['Yes','No']),
     UTL:L('utilisation',['Full utilisation','Carry forward allowed']),MOS:L('mou_status',['Attached','Draft','WIP','No MoU']),

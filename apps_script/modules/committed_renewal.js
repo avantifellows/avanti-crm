@@ -70,11 +70,19 @@ function _crPill(b,person){
   var c=b.state==='started'?'bg-teal-100 text-teal-800':b.state==='not_renewing'?'bg-zinc-100 text-zinc-600':
     person||_crLater(b)?'bg-zinc-100 text-zinc-600':'bg-rose-100 text-rose-700';
   return '<span class="inline-flex text-xs px-2 py-0.5 rounded-full font-medium '+c+'">'+esc(_crWord(b,person))+'</span>';}
-// One grant's field: the pill (click to change it) and, once there is one, the link to the renewal grant.
+// One grant's field: the pill (click to change it) and, once there is one, the link to the renewal
+// grant with the stage it has reached.
 function _crField(b,person,edit){
   var p=_crPill(b,person);
-  if(edit)p='<span class="she" tabindex="0" data-ren="'+esc(b.grant_id)+'" data-acc="'+esc(b.account_id||'')+'" title="Click to create or link the renewal grant, or mark it No renewal needed. Either takes it off this list." onclick="_crOpen(this,event)" onkeydown="if(event.key===\'Enter\')_crOpen(this,event)">'+p+'</span>';
-  return p+(b.state==='started'?'<div class="mt-0.5">'+_crNext(b)+'</div>':'');}
+  if(edit)p='<span class="she" tabindex="0" data-ren="'+esc(b.grant_id)+'" data-acc="'+esc(b.account_id||'')+'" title="Click to create or link the renewal grant, or mark it No renewal needed, which takes it off this list." onclick="_crOpen(this,event)" onkeydown="if(event.key===\'Enter\')_crOpen(this,event)">'+p+'</span>';
+  return p+(b.state==='started'?'<div class="mt-0.5">'+_crNext(b)+(b.renewal_status?'<span class="text-xs text-zinc-500"> · '+esc(b.renewal_status)+'</span>':'')+'</div>':'');}
+// Several grants on one account row: how many still need a renewal, and how many have one started.
+function _crCount(bs,person){
+  var s=bs.filter(function(b){return b.state==='started';}).length,n=bs.length-s;
+  return [n?n+' '+_crNotStarted(person).toLowerCase():'',s?s+' started':''].filter(Boolean).join(' · ');}
+// Is this grant's renewal settled, so it leaves the Renewals list (giving_stages.py)? No renewal
+// needed, or a renewal grant that is already won.
+function _crSettled(b){return b.state==='not_renewing'||(b.state==='started'&&(_gfBucket(b.renewal_status)==='committed'||/^\s*grant complete \/ ended\s*$/i.test(b.renewal_status||'')));}
 // The choices, as <option>s. grants: the account's (getGivingHistory). One can be linked as the
 // renewal when it is the same entity's, renews nothing yet, is not closed, and does not end first.
 function _crOptions(b,grants){
@@ -93,9 +101,9 @@ function _crSave(gid,v,done,fail){
     if(!r||!r.ok){_toast('Save failed',true);return fail();}
     window._shHistFor=null;done(r);},fail);}
 function _crSaid(r){return r.state==='started'?'Renewal grant created: '+r.renewal_name:_CR_TXT[r.state];}
-// On the Renewals sheet: swap the pill for the choices. Only Renewal required is listed there
-// (giving_stages.py), so any other choice takes the row off: the toast says so and offers Undo,
-// except after creating a grant, which undoing here would leave behind unlinked.
+// On the Renewals sheet: swap the pill for the choices. A started renewal stays on the list, with the
+// link, until that grant is won; a settled one (_crSettled) goes, and the toast says so. Undo puts
+// the field back, except after creating a grant, which undoing here would leave behind unlinked.
 function _crOpen(el,ev){
   if(ev){ev.stopPropagation();if(ev.preventDefault)ev.preventDefault();}
   var gid=el.getAttribute('data-ren'),x=_shAccX(el.getAttribute('data-acc'))||{},E=null,b=null,P=(window._dashData&&_dashData.pipeline)||{};
@@ -106,9 +114,11 @@ function _crOpen(el,ev){
   s.onclick=function(e){e.stopPropagation();};
   s.onkeydown=function(e){if(e.key==='Escape')back();};s.onblur=back;
   s.onchange=function(){if(done)return;done=true;s.disabled=true;var v=s.value;_crSave(gid,v,function(r){
-    var was=E.renewals;if(r.state!=='not_started')E.renewals=was.filter(function(o){return o!==b;});
+    var was=E.renewals,old={state:b.state,renewal_id:b.renewal_id,renewal_name:b.renewal_name,renewal_status:b.renewal_status};
+    var put=function(x){['state','renewal_id','renewal_name','renewal_status'].forEach(function(k){b[k]=x[k]||'';});};
+    put(r);if(_crSettled(b))E.renewals=was.filter(function(o){return o!==b;});
     _shRedraw();
-    var msg=(b.grant_name||'Grant')+' · '+_crSaid(r)+' · off the Renewals list';
+    var msg=(b.grant_name||'Grant')+' · '+_crSaid(r)+(_crSettled(b)?' · off the Renewals list':'');
     if(v==='new')_toast(msg,false,true);
-    else _shUndoToast(msg,function(){_crSave(gid,'req',function(){E.renewals=was;_shRedraw();_toast('Back on the Renewals list',false,true);},_shRedraw);});},_shRedraw);};
+    else _shUndoToast(msg,function(){_crSave(gid,old.state==='started'?'id:'+old.renewal_id:'req',function(){put(old);E.renewals=was;_shRedraw();_toast('Undone',false,true);},_shRedraw);});},_shRedraw);};
   el.replaceWith(s);s.focus();}

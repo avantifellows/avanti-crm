@@ -2,6 +2,8 @@
 a gift-only donor's giving by year. Fake data only."""
 import datetime as dt
 
+import pytest
+
 import account_gifts
 import giving_stages
 import grant_renewals
@@ -26,18 +28,37 @@ def _run(grants, rows=None, back=0):
     return out["AF India"]
 
 
-def test_renewals_hold_the_won_grants_ending_this_year_still_at_renewal_required():
+def test_renewals_hold_the_won_grants_ending_this_year_until_the_renewal_is_settled():
     grants = [_g("A1", "Acme", "Signed", "2027-03-31", fy27_amount="100"),
               _g("B1", "Beta", "Approved", "2027-03-31", fy27_amount="200"),
-              _g("B2", "Beta", "Renewal due", "2028-03-31", fy28_amount="250", renews_grant_id="B1"),
+              _g("B2", "Beta", "In conversation", "2028-03-31", fy28_amount="250", renews_grant_id="B1"),
               _g("G1", "Gamma", "Signed", "2027-03-31", no_renewal="1"),
               _g("A2", "Acme", "Signed", "2028-03-31")]                 # ends next year: not yet
     E = _run(grants)
     by = {r["grant_id"]: r for r in E["renewals"]}
-    assert set(by) == {"A1"}, "off the list once a renewal grant is created (B1) or no renewal is needed (G1)"
+    assert set(by) == {"A1", "B1"}, "a started renewal (B1) stays; no renewal needed (G1) does not"
+    b = by["B1"]
+    assert (b["state"], b["renewal_id"], b["renewal_status"]) == ("started", "B2", "In conversation")
+    assert b["status"] == "Approved" and by["A1"]["renewal_id"] == ""
     assert by["A1"]["state"] == "not_started" and by["A1"]["soon"] and by["A1"]["days_left"] == 100
     assert by["A1"]["yr"] == [0.0, 100.0, 0.0] and by["A1"]["account_id"] == "ACC-ACME"
     assert by["A1"]["status"] == "Signed", "its own status, not its renewal's"
+
+
+@pytest.mark.parametrize("status,there", [
+    ("Qualified lead", True), ("Sent", True), ("Final stages of approval", True), ("Rejected", True),
+    ("Approved", False), ("Signed", False), ("Grant Complete / Ended", False)])
+def test_a_started_renewal_stays_until_the_renewal_grant_is_won(status, there):
+    """Akshay, 22 Dec 2026: "once they entered the renewal process they are no longer visible"."""
+    grants = [_g("B1", "Beta", "Approved", "2027-03-31"), _g("B2", "Beta", status, "2028-03-31", renews_grant_id="B1")]
+    assert ([r["grant_id"] for r in _run(grants)["renewals"]] == ["B1"]) is there
+
+
+def test_a_renewal_started_early_is_listed_before_the_180_days():
+    far = _g("B1", "Beta", "Approved", "2028-03-31")
+    assert _run([far], back=-1)["renewals"] == [], "not due yet, nothing started"
+    started = _run([far, _g("B2", "Beta", "In conversation", "2029-03-31", renews_grant_id="B1")], back=-1)
+    assert [r["grant_id"] for r in started["renewals"]] == ["B1"]
 
 
 def test_lapsed_is_a_won_grant_that_ended_in_the_last_three_years_with_nothing_live():
@@ -130,7 +151,7 @@ def test_the_af_usa_mirror_stays_out_of_renewals_and_lapsed():
     accts = ACCTS + [{"account_id": grant_renewals.MIRROR_ACCOUNT, "account_name": "AF USA", "type": "Platform"}]
     mirror = dict(_g("U1", "AF USA", "Approved", "2027-03-31", fy27_amount="70"), account_id=grant_renewals.MIRROR_ACCOUNT)
     ended = dict(_g("U0", "AF USA", "Grant Complete / Ended", "2026-03-31"), account_id=grant_renewals.MIRROR_ACCOUNT)
-    ask = dict(_g("U2", "AF USA", "Renewal due", "2028-03-31"), account_id=grant_renewals.MIRROR_ACCOUNT)
+    ask = dict(_g("U2", "AF USA", "In conversation", "2028-03-31", renews_grant_id="U1"), account_id=grant_renewals.MIRROR_ACCOUNT)
     real = _g("A1", "Acme", "Signed", "2027-03-31")
     out = {"AF India": {"currency": "INR", "grants": [dict(ask), dict(real)], "individuals": [], "institutions": []}}
     giving_stages.grant_stages(out, [mirror, ended, ask, real], accts, 0, today=TODAY)

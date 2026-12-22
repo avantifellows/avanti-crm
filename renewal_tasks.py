@@ -3,8 +3,8 @@
 A renewal falls due grant_renewals.RENEW_WINDOW_DAYS (180) before the grant's end date. That day the
 grant joins Giving's Renewals list, and the nightly step here gives its account's FR POC a task.
 
-WHICH GRANTS. Exactly the ones on that list, this year's and next year's (giving_stages.grant_stages
-through getPipeline), so the list and the tasks cannot disagree. No task is made when:
+WHICH GRANTS. Exactly the ones on that list at Renewal required, this year's and next year's
+(giving_stages.grant_stages through getPipeline), so the list and the tasks cannot disagree. No task is made when:
   * the grant has had its renewal task: an open one is enough, and one a person closed stays closed;
   * an open task on the grant, or on its account with no grant named, already says "renew";
   * someone switched the Renewal not started flag off for it (flag_suppressions).
@@ -47,13 +47,15 @@ def _open(t: dict) -> bool:
 
 
 def due_grants() -> dict:
-    """{grant id: its Renewals-list row}, over the current year's list and next year's."""
+    """{grant id: its Renewals-list row} for those still at Renewal required, over the current year's
+    list and next year's. One whose renewal has started is on the list too, but needs no task."""
     import server
     out = {}
     for back in (0, -1):
         for ent in ("AF India", "AF USA"):
             for r in (server.getPipeline("system", back).get(ent) or {}).get("renewals", []):
-                out[r["grant_id"]] = r
+                if r["state"] == grant_renewals.NOT_STARTED:
+                    out[r["grant_id"]] = r
     return out
 
 

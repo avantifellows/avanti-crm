@@ -22,7 +22,7 @@ every time. Highest applicable wins:
 | Funnel position | What puts the account here |
 |---|---|
 | **Committed** | An Approved/Signed grant live this period, or an individual who gave this year |
-| **Pipeline** | A live proposal out (*Sent* / *Final stages*), a donor's next grant to set up (*Renewal due*) |
+| **Pipeline** | A live proposal out (*Sent* / *Final stages*) |
 | **Cultivation** | An early ask being worked (*Qualified lead → Concept note*) |
 | **Renewals** | An individual who gave last year and has not given yet this year |
 | **Lapsed** | Committed/gave before, but the term ended and nothing new is live; or an individual who last gave before last year, or is marked *Not renewing* |
@@ -47,10 +47,11 @@ it produces, and its **weight** in the forecast (the probability the money lands
 
 ### Pipeline stages (live proposal out)
 - **Sent** · **60%** — a full proposal/application has gone to the funder; awaiting decision.
-- **Renewal due** · **70%** — an existing donor's current grant is ending and the next one still has
-  to be initiated. Likely, because renewals usually come through. See [Renewal due](page:renewal-due).
 - **Final stages of approval** · **80%** — verbal yes, board/committee sign-off, or contracting in
   progress. Very likely to land.
+
+An open grant that **renews an earlier one** weighs at least **70%** at any of these stages, because
+the donor already funds us. See [Renewals](page:renewal-due).
 
 ### Committed (won)
 - **Approved** · **100%** — the grant is approved for the period.

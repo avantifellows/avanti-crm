@@ -24,7 +24,7 @@ function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'
 function aesc(s){return esc(s).replace(/'/g,"\\'");}
 function _cellAttr(k,i,f){return ' data-cell="'+k+'|'+i+'|'+f+'"';}
 var CAN=true;function _canEdit(){return CAN;}
-var _GF={'qualified lead':'cultivation','in conversation':'cultivation','sent':'pipeline','renewal due':'pipeline',
+var _GF={'qualified lead':'cultivation','in conversation':'cultivation','sent':'pipeline',
   'final stages of approval':'pipeline','approved':'committed','signed':'committed'};
 function _gfBucket(s){return _GF[String(s||'').toLowerCase()]||'';}
 """
@@ -42,7 +42,7 @@ SIX = ["cultivation", "pipeline", "committed", "ended", "rejected", "paused"]
 
 @needs_node
 def test_every_grant_status_has_one_of_six_stages():
-    got = _run(STATUS, "['Qualified lead','In conversation','Sent','Renewal due','Approved','Signed',"
+    got = _run(STATUS, "['Qualified lead','In conversation','Sent','Final stages of approval','Approved','Signed',"
                        "'Grant Complete / Ended','Rejected','Deprioritized','Not selected','On hold','',"
                        "'warm'].map(stageOf)")
     assert got == ["cultivation", "cultivation", "pipeline", "pipeline", "committed", "committed",

@@ -22,8 +22,8 @@ import flag_fixtures as F  # noqa: E402
 TODAY = "2026-12-21"
 PROPOSED = ("PAY-OVERDUE", "BUD-LINE-OVER", "BUD-UNSPENT", "CONTACT-30", "DOC-NEEDED",
             "COMMS-NOPLAN", "FIELDS-STAGE", "DECISION-PASSED", "RENEWAL-ASK-LATE")
-FUNNEL = {"committed": {"approved", "signed"}, "pipeline": {"sent", "renewal due"},
-          "cultivation": {"qualified lead"}}
+FUNNEL = {"committed": {"approved", "signed"}, "pipeline": {"sent"},
+          "cultivation": {"qualified lead", "in conversation"}}
 
 
 def _renewals(end="2027-01-31", **old):
@@ -67,7 +67,7 @@ _DUE = [{"disb_id": "DB-1", "due_date": "2026-10-01", "amount": "50000", "curren
          "note": "on signing", "status": "due"},
         {"disb_id": "DB-2", "due_date": "2027-01-01", "amount": "50000", "currency": "INR",
          "note": "", "status": "upcoming"}]
-_RENEW = dict(status="Renewal due", renews_grant_id="G0", fy28_amount="100000")
+_RENEW = dict(status="In conversation", renews_grant_id="G0", fy28_amount="100000")
 
 # code -> (fired case, clear case, unknown case or None when the rule reads only the grant)
 CASES = {
@@ -265,9 +265,6 @@ def test_fields_stage_lists_the_core_fields_by_stage():
     assert _states("FIELDS-STAGE", lead, _ctx()) == ["clear"]
     r = _run("FIELDS-STAGE", lead, _ctx(acct_fr_poc={}))[0]
     assert r["label"] == "1 field to fill for this stage" and "FR POC" in r["detail"]
-    # Pipeline at Renewal due also needs the grant it renews.
-    r = _run("FIELDS-STAGE", _g(status="Renewal due", fy28_amount="5"), _ctx())[0]
-    assert "The grant it renews" in r["detail"]
 
 
 def test_fields_stage_leaves_out_a_field_marked_not_needed():
@@ -284,9 +281,10 @@ def test_fields_stage_leaves_out_a_field_marked_not_needed():
 def test_renewal_ask_late_red_then_two_steps(monkeypatch):
     r = _run("RENEWAL-ASK-LATE", *CASES["RENEWAL-ASK-LATE"][0])[0]
     assert r["severity"] == "red" and "ends in 41 days" in r["detail"]
-    # Only at Renewal due; another pipeline status is clear.
-    assert _states("RENEWAL-ASK-LATE", _g(status="Sent", renews_grant_id="G0"),
-                   _ctx()) == ["clear"]
+    # A new ask renews nothing; once the proposal is out the rule no longer applies.
+    assert _states("RENEWAL-ASK-LATE", _g(status="In conversation"), _ctx()) == ["clear"]
+    assert "fired" not in _states("RENEWAL-ASK-LATE", _g(status="Sent", renews_grant_id="G0"),
+                                  _ctx(renewals=_renewals("2027-01-31")))
     monkeypatch.setattr(D, "RENEWAL_ASK_LATE_DAYS", 30)
     monkeypatch.setattr(D, "RENEWAL_ASK_AMBER_DAYS", 90)
     r = _run("RENEWAL-ASK-LATE", *CASES["RENEWAL-ASK-LATE"][0])[0]

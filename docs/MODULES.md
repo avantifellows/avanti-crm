@@ -1026,12 +1026,13 @@ it *does* produce a derived account state: `_account_stage` returns **"Depriorit
 above Contact, below Lapsed) so parked funders (DIV/Dharma/Elevate) stay visible and filterable;
 it reuses the `rejection_reason` field for the "why we passed" note, sits at 0% probability, and is
 outside `_LIVE_GRANT_STATUS`/the `_STAGE_*` sets (so it never counts in the active funnel).
-**Renewal due** (added 2026-12) is a **pipeline** status at **70%** for an existing donor whose
-current grant ends and whose next grant still has to be initiated — logged ahead of a proposal so
-next year's renewals (Giving's next-year view, `getPipeline(-1)`) are pipeline, not a sheet note.
-70% is from the CRM's own history (AF India renewals kept 84% of FY25 money into FY26, 80% of FY26
-into FY27). It has its own phase column, `Renewal`, in `getPipeline` (beside Sent / Final), and the
-Pipeline tile counts its orgs. The grant's **term** is structured
+**Renewal due** was a status for two weeks in Dec 2026 and is retired: renewal is a field
+(`grant_renewals.py`). `webdb._migrate_renewal_due_status` moved its grants to In conversation and
+removed it from the list; `LEGACY_BUCKET` still reads it as pipeline in an old export. An open ask with
+`renews_grant_id` weighs at least `grant_funnel.RENEWAL_PROB` (**70%**) at any stage, through
+`grant_funnel.ask_weight(row)`, the one function that weighs an ask (`giving_stages.weight`,
+`getPipeline`'s `weighted`). 70% is from the CRM's own history (AF India renewals kept 84% of FY25
+money into FY26, 80% of FY26 into FY27). Tests: `tests/test_renewal_ask.py`. The grant's **term** is structured
 **`start_date` / `end_date`** (replacing the old free-text `period`); they drive the
 org-**Lapsed** signal and were backfilled from the FY span. The grant detail page edits
 **every field inline** (no big form — the Grants form is create-only); see [DESIGN.md](DESIGN.md).
@@ -1437,15 +1438,15 @@ gave way to the Lapsed stage in Dec 2026, below.) `grant_budget_flags.TOLERANCE`
 
 ### Giving stages (`giving_stages.py`, 21 Dec 2026)
 Six lanes on Giving instead of three: **Prospecting** (Qualified lead, Outreach made) →
-**Cultivation** (In conversation, Concept note) → **Pipeline** (asks: Renewal due, Sent, Final stages) →
+**Cultivation** (In conversation, Concept note) → **Pipeline** (asks: Sent, Final stages) →
 **Renewals** → **Committed** → **Lapsed**. `getPipeline` ends with `giving_stages.attach(out, …)`,
 which adds per entity:
 
 - `renewals`: every won grant (`grant_renewals.won`: committed, or Ended) whose `end_date` falls in
-  the viewed year (`grant_renewals.year_of`) and whose Renewal field is still Renewal required (state
-  `not_started`: no `no_renewal`, and no live grant renews it, `renewals_by_id`). It carries the
-  grant's three years, `days_left` and `soon` (inside `RENEW_WINDOW_DAYS`, which now only sets the
-  colour).
+  the viewed year (`grant_renewals.year_of`) until its renewal is settled: `not_started` inside
+  `RENEW_WINDOW_DAYS`, or `started` while the renewing grant (`renewals_by_id`) is not won. Each row has
+  `renewal_id`, `renewal_name` and `renewal_status` for the link and its stage. It carries the
+  grant's three years, `days_left` and `soon` (inside the window; it sets the colour).
 - `lapsed`: won grants that ended in the three years before the viewed year, not started (or
   marked No renewal needed), whose account has nothing live in the year in EITHER entity: no grant row
   of the view in a funnel bucket, no open or won grant running into the year. (A funder that
@@ -1453,7 +1454,7 @@ which adds per entity:
   `elsewhere` = "1" when they gave to the other entity more recently (`donor_renewal.primary`): that
   one renews them, or counts them lapsed. The account test is there because
   renewals made before Dec 2026 are not linked.
-- `w` on each grant row: Budgeted × stage probability for open asks (pipeline or cultivation
+- `w` on each grant row: Budgeted × `grant_funnel.ask_weight` for open asks (pipeline or cultivation
   bucket), 0 otherwise and for past years. Each tile sums its own lane's `w`. The old `weighted`
   total (kept, other callers read it) counted every non-Approved/Signed grant with money, so an
   ended grant with money in the year landed at 100% (₹8.1L on AF India FY27).
@@ -1753,23 +1754,23 @@ carries `renewed` and `compliance.flags` adds an amber *Renewal not started* fla
 `renewal`, an *other* issue; it does not make health red). `missing()` gives the Pipeline's ghost
 rows for the year after the grant ends (`year_of`: AF India April–March, AF USA calendar year).
 Writes: `setRenews` (same account, not itself, no loop), `setNoRenewal`, and `startRenewal`, which
-creates the renewal through `server.saveRecord` (status Renewal due, term from the day after, last
-year's amount, `grant_guards.suggest_code`) and then links it. `suggestRenewalLinks` (read-only)
-ranks an unlinked Renewal due grant's candidates by shared words in name and cost centre, for a
-person to confirm. The grant page's **Renewal** box is `_grantRenewalCard(p)`.
+creates the renewal through `server.saveRecord` (status In conversation, term from the day after, last
+year's amount, `grant_guards.suggest_code`) and then links it. The grant page's **Renewal** box is `_grantRenewalCard(p)`.
 
 **Renewal is a field, not a status** (22 Dec 2026): Renewal required, Renewal grant created (a link) or No
 renewal needed. `setRenewalStatus(grant_id, status, renewal_id)` is the one write: `created` (links
 `renewal_id`, or creates the renewal), `not_needed` (refused while a grant renews it) or `required`
 (clears the mark and the link). Nothing new is stored: the link is `renews_grant_id` on the renewing
 grant. `committed_renewal.js` draws it (`_crField`, `_crOptions`, `_crSave`) on Giving's Renewals sheet and
-on the grant page. `giving_stages.grant_stages` lists only Renewal required, and `_shLane` puts the
-renewal grant in the lane of its own status.
+on the grant page. `giving_stages.grant_stages` lists a grant until its renewal is won or not needed
+(`_crSettled` is the browser's copy of that test, for the redraw after a save), and `_shLane` puts the
+renewal grant in the lane of its own status. `field_stages.layout` shows Renewal and Term on a renewal
+still in Cultivation.
 
 **Due 180 days before the end date, with a task** (`renewal_tasks.py`, 22 Dec 2026). `in_window` is the one
 test: the Renewals list, the flag, the next move and the field (*Due from ‹date›* before it;
 `_CR_DAYS` in `committed_renewal.js`) all use it. The nightly step `housekeeping step renewal_tasks` makes one
-task per grant on the Renewals lists (this year's and next year's), owned by the account's FR POC
+task per grant at Renewal required on the Renewals lists (this year's and next year's), owned by the account's FR POC
 (`task_owner`), linked to the flag REN-NOTSTARTED. It skips a grant that has had one, one whose open task
 already says "renew", and one with the flag switched off. `settle` closes the task from the Renewal
 field and reopens it when the field goes back; it never reopens a task a person closed.
@@ -2231,7 +2232,7 @@ in `list_admin`, invalidated on any list edit; an unseeded DB falls back to the 
 (`STAGE_*`, `ASK_STAGE_PROB`, `LIVE_GRANT_STATUS`), `funnel()`, `bucket(status)`
 (committed / pipeline / cultivation / '', award + legacy labels folded in), `grant_phase`
 (committed / proposal — Cost Centres, grant guards, summaries), `phase_column` (getPipeline's
-Sent / Renewal / Final / Approved / Signed; an admin-added pipeline status lands in Sent) and
+Sent / Final / Approved / Signed; an admin-added pipeline status lands in Sent) and
 `client_map()` (shipped as `webBootstrap.funnel`, read by `_gfBucket` / `_askProb` in the SPA for
 the Giving lanes, status pills and the donor page). server.py re-exports the old underscore names.
 `priorities` (daily brief), `compliance.getAgreements(include_pipeline)` and `comms_plan` scopes

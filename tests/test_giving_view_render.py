@@ -76,7 +76,7 @@ DATA = {"pipeline": {"AF India": {
         G(id="G3", status="Sent", acct="Gamma", amt=300),
         G(id="G4", status="Final stages of approval", acct="Gamma", amt=200),
         G(id="G5", status="Qualified lead", acct="Delta", amt=0),
-        G(id="G6", status="Renewal due", acct="Epsilon", amt=400),
+        G(id="G6", status="Sent", acct="Epsilon", amt=400),
         G(id="G7", status="Signed", acct="Acme", amt=50),
         dict(G(id="G8", status="Signed", acct="Pat", amt=90), type="Individual"),   # an individual's own grant
         G(id="G10", status="Sent", acct="Eta", amt=150),
@@ -334,6 +334,34 @@ def test_a_renewal_shows_the_grants_own_status_and_its_renewal_apart():
     assert ">Signed<" in cell(acct, "Grant stage") and "2 renewal required" in cell(acct, "Renewal stage")
 
 
+def test_a_started_renewal_stays_on_the_tab_with_its_link_and_stage():
+    """Akshay, 22 Dec 2026: grants whose renewal had started vanished from Renewals; keep them there."""
+    data = json.loads(json.dumps(DATA))
+    E = data["pipeline"]["AF India"]
+    E0 = E["renewals"][0]
+    on = dict(state="started", renewal_id="N1", renewal_name="Next one", renewal_status="In conversation")
+    E["renewals"] = [dict(E0, **on),
+                     dict(E0, account="Iota", account_id="ACC-Iota", grant_id="I1", grant_name="Iota one"),
+                     dict(E0, account="Iota", account_id="ACC-Iota", grant_id="I2", grant_name="Iota two", **on)]
+    html = _render_src("renewals", data, pre="window._shExp={'ACC-Iota':1};" + WITH_HIST)
+    zeta = _acct(html, "Zeta")
+    assert ">Renewal grant created<" in zeta and 'href="#grant/N1"' in zeta and "· In conversation<" in zeta
+    assert ">Signed<" in zeta, "the grant's own status is a column of its own"
+    assert "1 renewal required · 1 started" in _acct(html, "Iota")
+    big, sub = _tile(html, "Renewals")[:2]
+    assert big == "₹265", "three grants at 70 and the 55 expected of Ravi: started ones count until won"
+    assert "2 started" in sub
+
+
+def test_the_cultivation_tile_shows_its_weighted_money():
+    """Renewals under way start In conversation, so their weighted money left the Pipeline tile."""
+    data = json.loads(json.dumps(DATA))
+    for g in data["pipeline"]["AF India"]["grants"]:
+        g["w"] = 21 if g["status"] == "In conversation" else 0
+    assert "₹21 weighted" in _render_src("cultivation", data)
+    assert "weighted · in conversation" not in _render("cultivation")
+
+
 def test_a_person_whose_grant_ends_reads_due_to_renew_like_a_donor_with_no_grant():
     """One label for individuals (Akshay, 22 Dec 2026); Not started stays for organisations."""
     data = json.loads(json.dumps(DATA))
@@ -459,7 +487,7 @@ def test_the_status_line_drops_zero_counts_and_the_old_caption():
 def test_pipeline_holds_every_ask_new_or_renewing():
     pipe = _render("pipeline")
     assert ">Gamma<" in pipe and ">Eta<" in pipe, "new asks"
-    assert ">Renewal due<" in _acct(pipe, "Epsilon"), "a renewal ask sits in the lane of its own status"
+    assert ">Sent<" in _acct(pipe, "Epsilon"), "a renewal ask sits in the lane of its own status"
     assert ">Neha<" not in pipe, "a person with no grant has no ask"
     for other in ("Zeta", "Ravi", "Delta", "Theta"):
         assert f">{other}<" not in pipe, other
@@ -470,7 +498,7 @@ def test_lane_rule_drops_ended_grants_with_no_money_this_year():
     js = (_STUBS + preview_js("var _GF_FALLBACK=", "function _gfBucket(") + "\n" + (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "giving_widths.js").read_text() + "\n" + (MODS / "table_sort.js").read_text() + "\n" + (MODS / "cultivation_split.js").read_text() + "\n" + (MODS / "committed_renewal.js").read_text() + "\n" + (MODS / "giving_status.js").read_text() + "\n" + (MODS / "giving_edit.js").read_text() + "\n" + (MODS / "issues.js").read_text() + "\n" + (MODS / "cultivation.js").read_text()
           + "\nprocess.stdout.write(JSON.stringify([_shLane({status:'Grant Complete / Ended',amount:0}),"
           + "_shLane({status:'Grant Complete / Ended',amount:5}),_shLane({status:'Rejected'}),_shLane({status:'Sent'}),"
-          + "_shLane({status:'Renewal due'}),_shLane({status:'Renewal due',mirror:'1'})]));")
+          + "_shLane({status:'Sent',renews_grant_id:'G-OLD'}),_shLane({status:'In conversation',renews_grant_id:'G-OLD',mirror:'1'})]));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(js)
     r = subprocess.run(["node", f.name], capture_output=True, text=True)
@@ -525,7 +553,7 @@ def _with_people_holding_grants() -> dict:
     `type` is the ACCOUNT's, `grant_type` the grant's own, which can say Foundation for a person."""
     data = json.loads(json.dumps(DATA))
     E = data["pipeline"]["AF India"]
-    for gid, status, amt in (("P-CMT", "Approved", 31), ("P-PIPE", "Sent", 32), ("P-REN", "Renewal due", 33),
+    for gid, status, amt in (("P-CMT", "Approved", 31), ("P-PIPE", "Sent", 32), ("P-REN", "Final stages of approval", 33),
                              ("P-CULT", "In conversation", 34), ("P-LEAD", "Qualified lead", 0), ("P-OUT", "Outreach made", 0)):
         E["grants"].append(dict(G(id=gid, status=status, acct="Asha " + gid, amt=amt), type="Individual", issues=[],
                                 grant_type="Foundation" if gid == "P-PIPE" else "Individual"))

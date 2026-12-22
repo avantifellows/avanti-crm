@@ -22,8 +22,7 @@ you ever setting a "stage" by hand.
    In conversation → Concept note. Fill in the likely amount. *(Still **Cultivation** — being
    worked, early.)*
 
-4. **A proposal goes out.** Status → **Sent** / **Final stages of approval** (or, for a donor whose
-   grant is ending, **Renewal due** before the proposal is written). *(The account reads
+4. **A proposal goes out.** Status → **Sent** / **Final stages of approval**. *(The account reads
    **Pipeline**, and the ask now contributes to the **weighted** pipeline = amount × stage
    probability.)*
 
