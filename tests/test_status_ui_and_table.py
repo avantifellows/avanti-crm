@@ -130,6 +130,13 @@ def test_table_empty_and_foot():
     assert '<td colspan="2" class="text-zinc-400">None yet.</td>' in got and '<tr id="f"></tr></tbody>' in got
 
 
+@needs_node
+def test_a_column_can_carry_a_second_heading_line_and_a_sort_value():
+    got = _run(TABLE, "table([{label:'A',sub:'7 of 12 &',kind:'num',sort:function(r){return r.n;},cell:function(r){return r.t;}},{label:'B',key:'t'}],[{n:-8,t:'8% under'}])")
+    assert '<th class="text-right">A<div class="uit-sub">7 of 12 &amp;</div></th><th>B</th>' in got
+    assert '<td data-label="A" class="num text-right" data-sort="-8">8% under</td><td data-label="B">8% under</td>' in got
+
+
 def test_tables_stack_under_700px():
     block = TABLE[TABLE.index("var UIT_CSS="):TABLE.index("if(typeof document")]
     assert "@media (max-width:700px)" in block and "table.uit thead{display:none;}" in block

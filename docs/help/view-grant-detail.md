@@ -141,10 +141,22 @@ the grant's **MoU status** (the MoU summary stays in its own box).
 
   Under them: a note of the money **projected unspent** at year end (amber when the grant's
   utilisation rule is *Full utilisation*, because that money is lost), or of a projected
-  **overspend**; a **Line items** table (budget, actuals, % utilised, year-end, % of budget, a line
-  projected over its budget in red); and **Expense heads** (staff, travel, books…) with their
-  actuals and projection, collapsed. If the Budget app holds a different total for the grant than
+  **overspend**; a **Line items** table (below); and **Expense heads** (staff, travel, books…) with
+  their actuals and projection, collapsed. If the Budget app holds a different total for the grant than
   the CRM, a line says so; the percentages are always against the CRM's funds available.
+
+  The **Line items** table reads left to right as a sum:
+
+  | Column | What it is |
+  |---|---|
+  | **Committed Budget** | The donor's budget for the line, as the Budget app holds it. |
+  | **Actuals (till Oct 2026)** | Booked in Tally up to the last closed month, which the heading names. Under it, how much of the budget year that covers: *7 of 12 months, FY27*. |
+  | **Projections** | The Budget app's projection for the months not yet closed. |
+  | **Actuals + Projections** | The two added: what the line is expected to spend by year end. |
+  | **Actuals + Projections - Committed Budget** | The difference. **+** is over the budget, **−** is under. |
+  | **% Overspend / Underspend** | That difference as a % of the Committed Budget: *12% over*, *8% under*, or *On budget* when it rounds to 0%. A dash when the line has no committed budget. |
+
+  When the last column says *over*, it and the difference beside it are in red.
 
   **FR check.** The line budgets are pulled from the Budget app, but what the donor committed to is
   in the signed MoU or grant document. So under the line items the grant's FR person records a check,

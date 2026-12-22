@@ -4,7 +4,8 @@
 //   Budget      the CRM's fyNN_amount + carry forward (both still edit in place), and per line
 //               item the donor line budget the Budget app holds.
 //   Actuals     Tally, booked to the grant, up to the last closed month.
-//   Year-end    actuals + the Budget app's projection for the months not yet closed.
+//   Year-end    actuals + the Budget app's projection for the months not yet closed. The Line items
+//               table shows its two parts, their sum, and the sum against the Committed Budget.
 // Actuals and projection come from the daily Budget connector pull (budget_utilisation.py,
 // getGrantFull.budget). So do the line budgets, which FR checks against the MoU or grant document
 // (_gbCheckHtml below; the record of what the donor committed to is the document, not the app). A grant the pull does not carry (AF USA, no grant code, not in the Budget
@@ -15,6 +16,18 @@ function _gbPct(a,b){return b>0?Math.round(a*100/b):null;}
 // budget shows 100%, and must not be red (18 Dec 2026, seen on a live grant).
 function _gbOver(spent,budget){var p=_gbPct(spent,budget);return p!=null&&p>100;}
 function _gbPctCell(p,warn){return p==null?'<span class="text-zinc-300">—</span>':'<span class="num'+(warn?' text-red-700 font-semibold':'')+'">'+p+'%</span>';}
+// The same rounded % as a distance from the budget, in words: "12% over", "8% under". Red exactly when _gbOver.
+function _gbVarCell(spent,budget){var p=_gbPct(spent,budget);if(p==null)return _gbPctCell(null);
+  return '<span class="num'+(_gbOver(spent,budget)?' text-red-700 font-semibold':'')+'">'+(p===100?'On budget':Math.abs(p-100)+'% '+(p>100?'over':'under'))+'</span>';}
+// The Line items table on a wide screen: long headings wrap between words, figures never break.
+var GB_CSS='@media (min-width:701px){'+
+  'table.gb-lines th,table.gb-lines td{padding-left:.35rem;padding-right:.35rem;}'+
+  'table.gb-lines th{font-size:.66rem;letter-spacing:0;line-height:1.3;vertical-align:bottom;}'+
+  'table.gb-lines th.text-right{text-align:right;width:1%;min-width:5rem;}'+
+  'table.gb-lines td.num{white-space:nowrap;}}'+
+  '@media (max-width:700px){table.gb-lines td.num:last-child{margin-left:0;text-align:left;}}';
+if(typeof document!=='undefined'&&document.head&&document.getElementById&&!document.getElementById('gbCss')){
+  var _gbS=document.createElement('style');_gbS.id='gbCss';_gbS.textContent=GB_CSS;document.head.appendChild(_gbS);}
 function _gbMonthLabel(ym){var m=/^(\d{4})-(\d{2})$/.exec(ym||'');if(!m)return ym||'';
   return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+m[1];}
 
@@ -54,13 +67,16 @@ function _grantBudgetHtml(b,o){
   if(lines.length){
     // One unit for the whole table (pageUnit), so a ₹1.2Cr line does not sit over a ₹45.0L one. ui_table.js stacks it on a phone.
     var u={unit:pageUnit(lines.map(function(l){return Math.max(l.funds,l.actuals+l.projection);}))},M=function(v){return esc(fmtMoney(v,'INR',u));};
+    var sum=function(l){return l.actuals+l.projection;},gapOf=function(l){return sum(l)-l.funds;};   // over budget is positive
     h+='<div class="mt-5 text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Line items</div>'+table([
       {label:'Line item',kind:'lead',cell:function(l){return esc(l.line||'(grant level)');}},
-      {label:'Budget',kind:'num',cell:function(l){return M(l.funds);}},
-      {label:'Actuals',kind:'num',cell:function(l){return M(l.actuals);}},
-      {label:'% utilised',kind:'num',cell:function(l){return _gbPctCell(_gbPct(l.actuals,l.funds));}},
-      {label:'Year-end',kind:'num',cell:function(l){var e=l.actuals+l.projection;return _gbOver(e,l.funds)?'<span class="text-red-700 font-semibold">'+M(e)+'</span>':M(e);}},
-      {label:'% of budget',kind:'num',cell:function(l){var e=l.actuals+l.projection;return _gbPctCell(_gbPct(e,l.funds),_gbOver(e,l.funds));}}],lines);
+      {label:'Committed Budget',kind:'num',cell:function(l){return M(l.funds);}},
+      {label:'Actuals'+(thru?' (till '+thru+')':''),sub:b.months_closed?b.months_closed+' of 12 months, FY'+String(b.fy||'').slice(-2):'',kind:'num',cell:function(l){return M(l.actuals);}},
+      {label:'Projections',kind:'num',cell:function(l){return M(l.projection);}},
+      {label:'Actuals + Projections',kind:'num',cell:function(l){return M(sum(l));}},
+      {label:'Actuals + Projections - Committed Budget',kind:'num',sort:gapOf,cell:function(l){
+        var d=gapOf(l),t=d?(d>0?'+':'')+M(d):'₹0';return _gbOver(sum(l),l.funds)?'<span class="text-red-700 font-semibold">'+t+'</span>':t;}},
+      {label:'% Overspend / Underspend',kind:'num',sort:function(l){var p=_gbPct(sum(l),l.funds);return p==null?'':p-100;},cell:function(l){return _gbVarCell(sum(l),l.funds);}}],lines,{cls:'gb-lines'});
   }
   h+=_gbCheckHtml(b.check,id,g);
   var heads=b.heads||[];

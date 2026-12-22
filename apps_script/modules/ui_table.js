@@ -10,6 +10,8 @@
 //
 // cols: [{label, key?, kind?: 'lead'|'mark'|'acts'|'num', cls?, cell?: fn(row, i) -> html}]
 //   cell returns ready HTML; without it the cell is esc(row[key]).
+//   sub: a small second line under the heading (wide screens; a phone shows the label alone).
+//   sort: fn(row, i) -> number, for a cell whose text does not sort as a number ("8% under").
 // opts: {id, cls, empty: 'text when there are no rows', rowAttr: fn(row, i) -> ' attr="…"',
 //        foot: extra '<tr>…</tr>' HTML after the rows (build its cells with uiTd),
 //        phoneAll: true to show every row on a phone (a list the reader acts on, all of it)}
@@ -26,6 +28,7 @@ function uiTd(c,html,attrs){
 // PHONE_ROWS (tr.uit-x) wait behind "Show all" (.uit-more) until the table gets .uit-all.
 var UIT_CSS=
   '.uit-more{display:none;}'+
+  '.uit-sub{font-size:.65rem;font-weight:400;text-transform:none;letter-spacing:0;}'+
   '@media (max-width:700px){'+
     'table.uit,table.uit tbody{display:block;width:100%;min-width:0;}'+
     'table.uit thead{display:none;}'+
@@ -52,12 +55,12 @@ function _uitAll(btn){var t=btn.previousElementSibling;if(t&&t.tagName==='TABLE'
 function table(cols,rows,o){
   o=o||{};cols=cols||[];rows=rows||[];
   var cap=!o.phoneAll&&rows.length>PHONE_ROWS+1;
-  var head='<thead><tr>'+cols.map(function(c){return '<th'+(c.kind==='num'?' class="text-right"':'')+'>'+esc(c.label||'')+'</th>';}).join('')+'</tr></thead>';
+  var head='<thead><tr>'+cols.map(function(c){return '<th'+(c.kind==='num'?' class="text-right"':'')+'>'+esc(c.label||'')+(c.sub?'<div class="uit-sub">'+esc(c.sub)+'</div>':'')+'</th>';}).join('')+'</tr></thead>';
   var body=rows.length?rows.map(function(r,i){
       var a=o.rowAttr?o.rowAttr(r,i):'';
       if(cap&&i>=PHONE_ROWS)a=/\bclass="/.test(a)?a.replace(/\bclass="/,'class="uit-x '):a+' class="uit-x"';
       return '<tr'+a+'>'+cols.map(function(c){
-        return uiTd(c,c.cell?c.cell(r,i):esc(r[c.key]==null?'':r[c.key]));}).join('')+'</tr>';}).join('')
+        return uiTd(c,c.cell?c.cell(r,i):esc(r[c.key]==null?'':r[c.key]),c.sort?' data-sort="'+aesc(c.sort(r,i))+'"':'');}).join('')+'</tr>';}).join('')
     :(o.empty?'<tr><td colspan="'+cols.length+'" class="text-zinc-400">'+o.empty+'</td></tr>':'');
   return '<div class="uit-wrap overflow-x-auto scroll-thin"><table'+(o.id?' id="'+aesc(o.id)+'"':'')+' class="modern uit'+(o.cls?' '+o.cls:'')+'" style="margin:0">'+
     head+'<tbody>'+body+(o.foot||'')+'</tbody></table>'+
