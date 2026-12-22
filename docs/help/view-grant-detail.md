@@ -39,6 +39,8 @@ with a note, is in [Flags on the grant page](page:grant-flags).
   AI read when there is one).
 - **A red box** has an open flag: a red outline, the count in its title and the flags listed at
   its top. A flag someone switched off is a grey line with its note, who and when.
+- **Activity log**, the last box, lists who did what on this grant, newest first. See *Activity
+  log* below.
 - **Actions keep your place.** Marking a report done, reopening or deleting one, saving the
   reporting or meeting form, or marking a meeting held or missed refreshes the page without
   jumping back to the top.
@@ -161,6 +163,30 @@ the grant's **MoU status** (the MoU summary stays in its own box).
 
 All of these — doc links, reporting cadence + dates, cost centre, FY26/27 amounts — are edited here
 in the CRM (the grant page is the source of truth). Reporting deadlines are added on the grant too.
+
+## Activity log
+
+The last box on the page. It shows the latest eight changes, with **Show all** for the rest:
+
+- **Notes** added, edited or deleted, with the words, and what they replaced.
+- **Flags** switched off (**Don't flag**, **Not needed**) or turned back on, with the note.
+- **Tasks** added, closed with their note, done, reopened or deleted.
+- **Changes to the grant**: status, amounts, dates, people, document links, and renewals linked or
+  unlinked.
+- **Reports, meetings, payouts, linked gifts and comms items** added, changed or removed.
+
+Each line has the date and the person. *Through Claude* means Claude made the change for them, and
+*Automatic check* means the CRM closed or reopened a task because its flag changed.
+
+What it cannot show:
+
+- Before late December 2026, a change made by clicking a field on the page was saved without the old
+  value. Those lines say what a field was **set to**, not what it was. The same goes for a note:
+  *Notes written* means it may have replaced an earlier one.
+- Meetings pulled in from a calendar, and comms items loaded from the comms team's sheet, are not in
+  the log. Neither is anything before June 2026, when the CRM began recording changes.
+
+Every change to every record is still in **Settings → Edit log**.
 
 ## Renewal
 
