@@ -1430,8 +1430,8 @@ In the browser `_shLane` puts an open ask that renews a grant (Renewal due, or `
 now in `GIVING_GRANT_FIELDS`) in Renewals and a Qualified lead / Outreach made in Prospecting.
 The Renewals tile is drawn last, after All stages, in violet (`subBtn`'s `tone`, `_TILE`; Akshay, 22 Dec
 2026): apart from the funnel's teal, and not the red or amber that mean late or at risk here. It reads
-"Renewals due in " + `_fyLabel` of the VIEWED year, which holds for all of it: a grant ending in Y comes up
-in Y (for Y+1 money) and a donor who gave in Y-1 is due in Y; "Y+1" would be wrong for the donors. The
+"Renewals due for " + `_yLabel` of the year AFTER the viewed one (FY28 on FY27, CY27 on 2026): a grant
+ending in Y is renewed for Y+1. The tile also holds donors who gave in Y-1 and are due in Y. The
 `renewals` key and the All stages sheet's order (the money first) did not change.
 Renewal and lapsed grants are row kind `'ren'` (`_shBriefRow`), with `exp`, the amount at stake,
 summed into **Up for renewal** / **Last amount**. `grant_renewals.missing` and getGivingHistory's

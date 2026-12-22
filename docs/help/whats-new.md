@@ -4,7 +4,7 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
-**22 Dec 2026 · Renewals is the last tile on Giving, in violet.** It now comes after **All stages** and says which year it is for: **Renewals due in FY27** on AF India, **2026** on AF USA, following the year you pick. That covers grants ending in the year, the asks that renew them, and donors who gave last year but not yet this one. What it counts, its total and its sheet are the same. See [Giving](page:view-giving).
+**22 Dec 2026 · Renewals is the last tile on Giving, in violet.** It now comes after **All stages** and says which year it is for: **Renewals due for FY28** on AF India, **CY27** on AF USA, always the year after the one you pick. It holds grants ending in the year, the asks that renew them, and donors who gave last year but not yet this one. What it counts, its total and its sheet are the same. See [Giving](page:view-giving).
 
 **22 Dec 2026 · People with a grant now sit under Individuals on Giving.** A person whose money is recorded as a grant was listed among the organisations. Now everyone whose account type is *Individual* is in the **Individuals** group at the end of the stage, on every stage, Prospecting included, and the tiles count them as people. No amount or total changes. See [Giving](page:view-giving).
 

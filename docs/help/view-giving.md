@@ -36,9 +36,8 @@ go back to.
   shown as **Did not renew**, or **Not renewing** when someone decided so. A donor who **missed a
   year or more** (last gave two or three years ago) is here too, or one marked Not renewing.
   After three years with no gift they drop off the page.
-- **Renewals due in FY27** (*2026* on AF USA; the year is the one you are viewing): everything up for
-  renewal. A grant that ends in FY27 is due for renewal in FY27, though the new money is for FY28; a
-  donor who gave in FY26 is due to give again in FY27.
+- **Renewals due for FY28** (*CY27* on AF USA; always the year after the one you are viewing):
+  everything up for renewal. A grant that ends in FY27 is renewed for FY28.
   Every grant we won that **ends in the year you are viewing** shows here unless someone marked it **Not renewing**: **Not started** (rose when it
   ends within six months, amber before that) or **Started** with the renewal's stage. The asks
   that renew a grant (status *Renewal due*, or linked to the grant they continue) stay here until

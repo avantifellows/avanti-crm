@@ -540,7 +540,7 @@ def test_prospectings_two_headings_count_the_organisations():
 
 
 def _tile(html: str, name: str) -> tuple[str, str]:
-    return re.search(name + r'(?: due in&nbsp;\w+)?</div><div class="num[^>]*>([^<]*)</div><div[^>]*>([^<]*)<', html).groups()
+    return re.search(name + r'(?: due for&nbsp;\w+)?</div><div class="num[^>]*>([^<]*)</div><div[^>]*>([^<]*)<', html).groups()
 
 
 def _tiles(html: str) -> list[tuple[str, str, str]]:
@@ -558,15 +558,15 @@ def test_the_renewals_tile_comes_last_in_its_own_colour():
     assert "bg-teal-700" in off[3][1], "a selected stage stays teal"
 
 
-@pytest.mark.parametrize("ent,back,year", [("AF India", 0, "FY27"), ("AF India", 1, "FY26"), ("AF India", -1, "FY28"),
-                                           ("AF USA", 0, "2026"), ("AF USA", 1, "2025"), ("AF USA", -1, "2027")])
-def test_the_renewals_tile_names_the_viewed_year(ent, back, year):
-    """The year being viewed, as the year picker writes it: a grant ending in it and a donor whose
-    gift is due in it are both "due in" that year. The next year would be wrong for the donors."""
+@pytest.mark.parametrize("ent,back,year", [("AF India", 0, "FY28"), ("AF India", 1, "FY27"), ("AF India", -1, "FY29"),
+                                           ("AF USA", 0, "CY27"), ("AF USA", 1, "CY26"), ("AF USA", -1, "CY28")])
+def test_the_renewals_tile_names_the_year_after_the_viewed_one(ent, back, year):
+    """Akshay, 22 Dec 2026: "Renewals due for FY28", and CY27 on AF USA, on the FY27 / 2026 view. A
+    grant that ends in the viewed year is renewed for the next one."""
     data = {**DATA, "pipeline": {ent: DATA["pipeline"]["AF India"]}}
     clock = "var _D=Date;Date=function(a){return arguments.length?new _D(a):new _D(2026,11,22);};Date.now=_D.now;Date.parse=_D.parse;"
     html = _render_src("committed", data, pre=f"{clock}CUR_ENT={json.dumps(ent)};window.CUR_DSH_BACK={back};")
-    assert _tiles(html)[-1][2] == f"Renewals due in&nbsp;{year}"
+    assert _tiles(html)[-1][2] == f"Renewals due for&nbsp;{year}"
 
 
 def test_tiles_count_a_person_with_a_grant_as_a_person():

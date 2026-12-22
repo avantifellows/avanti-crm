@@ -151,9 +151,9 @@ function _dashView(d){
     subBtn('committed','Committed', money(cmtTotal,cur), (_nAccts(_grpByAcct(aAll.committed.filter(_noInd)))+instCmtAll.length)+' orgs · '+nPeople(nCmtPeople))+
     subBtn('lapsed','Lapsed', _nA(bLap.concat(instLapAll,indLapAll))+' donor'+(_nA(bLap.concat(instLapAll,indLapAll))===1?'':'s'), money(lapTotal,cur)+' last time · '+nPeople(nLapPeople),'Grants that ended in the last three years with no renewal and nothing else live with the donor, and donors who have missed a year or more')+
     subBtn('all','All stages', LANES.reduce(function(s,l){return s+aAll[l].length;},0)+' grants', 'every stage on one sheet')+
-    // Last, after All stages. "due in" the VIEWED year is true of everything on it: a grant ending in FY27
-    // comes up for renewal in FY27 (for FY28 money), and a donor who gave in FY26 is due again in FY27.
-    subBtn('renewals','Renewals due in&nbsp;'+esc(yl), money(renTotal,cur), _nA(renGrants.filter(_noInd).concat(instRenAll))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(nRenPeople),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year','violet')+
+    // Last, after All stages, named for the year AFTER the viewed one (Akshay, 22 Dec 2026): a grant ending
+    // in FY27 is renewed for FY28. It also holds donors who gave last year and are due in the viewed year.
+    subBtn('renewals','Renewals due for&nbsp;'+esc(_yLabel(ent,yy+1)), money(renTotal,cur), _nA(renGrants.filter(_noInd).concat(instRenAll))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(nRenPeople),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year','violet')+
     '</div>';
 
   // ── Toolbar: search · four pills · More · Needs · Select · CSV ···· chips ──
