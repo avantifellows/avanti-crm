@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**22 Dec 2026 · Renewals is the last tile on Giving, in violet.** It now comes after **All stages** and says which year it is for: **Renewals due in FY27** on AF India, **2026** on AF USA, following the year you pick. That covers grants ending in the year, the asks that renew them, and donors who gave last year but not yet this one. What it counts, its total and its sheet are the same. See [Giving](page:view-giving).
+
 **22 Dec 2026 · People with a grant now sit under Individuals on Giving.** A person whose money is recorded as a grant was listed among the organisations. Now everyone whose account type is *Individual* is in the **Individuals** group at the end of the stage, on every stage, Prospecting included, and the tiles count them as people. No amount or total changes. See [Giving](page:view-giving).
 
 **22 Dec 2026 · Donors who give without a grant have a Renewal box, and the separate asks are gone.** The CRM used to keep an "ask" for every individual donor, nearly always a copy of their last gift. It now works the renewal out from what they gave. Open a donor's account: **Renewal** shows their last gift, what we expect next (the same again; click to change it) and **Not renewing**. On Giving they move by themselves from Committed to Renewals to Lapsed, a **Next move** says when to ask, and someone who gives every month reads **Gives regularly**. The Accounts list has a **Renewals** stage to match. To ask a person for the first time, use **+ Add ask**: it makes a grant, as for an organisation. The Tasks page no longer has *Asks due*: use **+ Task** on the next move. See [Giving](page:view-giving) and [Account page](page:view-account-detail).
