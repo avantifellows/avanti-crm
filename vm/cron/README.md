@@ -11,7 +11,7 @@ dependency order. Ordering is guaranteed by the chain, not by guessing cron time
 |---|---|---|
 | `01:00`, `07:00`, `13:00`, `19:00` | [`money`](chains/money.sh) | `bank_pull` → `razorpay_pull` → `stripe_pull` → `chariot_pull` → `reconcile` → `receipts_autogen` → `fidelity_pull` |
 | `01:30`, `13:30` | [`checks`](chains/checks.sh) | `checks_archive` → `checks_enrich` → `donor_hints` |
-| `21:30` (03:00 IST) | [`nightly`](chains/nightly.sh) | `pipeline` → `master_photos` → `promote_discoveries` → `media_library` → `last_contact` → `link_orphans` → `signature_enrich` → `summaries` → `receipts_verify` → `backup` |
+| `21:30` (03:00 IST) | [`nightly`](chains/nightly.sh) | `pipeline` → `master_photos` → `promote_discoveries` → `media_library` → `last_contact` → `link_orphans` → `signature_enrich` → `renewal_tasks` → `summaries` → `receipts_verify` → `backup` |
 | `:15` hourly | — ([`committed_pickup`](tasks/committed_pickup.sh), standalone) | load the daily Budget connector pull (`grant_utilisation_fy*.txt`, `budget_utilisation.py --pickup`) from `/data/budget_exports/` **if it changed** (md5 in `app_config`); the Mac drops it each morning. Feeds the grant page's Budget section and the Committed line budgets behind Giving's Budget flags. (The hand-exported Committed CSV it also loaded is retired, 18 Dec 2026.) |
 | `:35` hourly | — ([`google_contacts_sync`](tasks/google_contacts_sync.sh), standalone) | pull each connected user's Google Contacts into their private CRM book (full on first run, then incremental via Google's sync token), then push every CRM contact into their "Avanti CRM" group — a dry run (writes nothing) until an admin switches that user `live`. Kill switch: `app_config google_sync_disabled=1`. |
 | Sun `04:00` | — ([`student_roster`](tasks/student_roster.sh), standalone) | refresh the Student stories roster (warehouse grade 11-13 students → `gs://…/student_stories/roster.parquet`) with the CRM's service account. Refuses a short roster. |
@@ -24,7 +24,7 @@ enrichment run once nightly. Staggered so no two heavy runs overlap on the 1 GB 
 **Cron is the only scheduler (Nov 2026).** The web server used to run its own daily pass at
 05:30 IST. Its jobs are now steps in these chains, called as `python -m housekeeping step <name>`:
 `80g_receipts` and `india_provisional` in the money chain (after razorpay), `us_giving_receipts` and `fundraiser_digest` there too (after stripe; the first retries AF USA giving-page receipts and sends the tax receipt for bank transfers that cleared, the second's 13:00 UTC run sends organisers' evening summaries); `refresh`, `instructions`, `calendar`,
-`comms_classify`, `engagement`, `student_stories`, `dossiers` and `summaries` in
+`comms_classify`, `engagement`, `student_stories`, `renewal_tasks`, `dossiers` and `summaries` in
 the nightly chain (`summaries` does nothing until `app_config summaries_nightly = 1`). Its Razorpay/Stripe pulls were dropped: the money chain already makes them. The web
 process keeps only its startup refresh. Everything finishes well before the India workday
 (~09:00 IST = 03:30 UTC). `connector_health` reads `job_runs` and reports any chain that failed

@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -39,7 +40,7 @@ def test_needs_renewal_is_not_started_inside_the_window():
     soon = (TODAY + dt.timedelta(days=30)).isoformat()
     far = (TODAY + dt.timedelta(days=400)).isoformat()
     assert grant_renewals.needs_renewal(_g("G-1", end_date=soon), set(), TODAY)
-    assert not grant_renewals.needs_renewal(_g("G-1", end_date=far), set(), TODAY), "outside six months"
+    assert not grant_renewals.needs_renewal(_g("G-1", end_date=far), set(), TODAY), "outside the 180 days"
     assert not grant_renewals.needs_renewal(_g("G-1", end_date=soon, no_renewal="1"), set(), TODAY)
     assert not grant_renewals.needs_renewal(_g("G-1", end_date=soon), {"G-1"}, TODAY)
 
@@ -47,7 +48,7 @@ def test_needs_renewal_is_not_started_inside_the_window():
 def test_brief_names_the_year_it_ends_and_the_renewal():
     gs = [_g("G-3"), _g("G-R", status="Sent", renews_grant_id="G-3", end_date="")]
     b = grant_renewals.renewal_brief(gs[0], grant_renewals.renewals_by_id(gs))
-    assert b == {"state": "started", "end_year": 27, "renewal_id": "G-R", "renewal_status": "Sent"}
+    assert b == {"state": "started", "end_date": "2027-03-31", "end_year": 27, "renewal_id": "G-R", "renewal_status": "Sent", "renewal_name": ""}
     usa = grant_renewals.renewal_brief(_g("G-U", entity="AF USA", end_date="2027-03-31"), {})
     assert usa["end_year"] == 27 and usa["state"] == "not_started"
     assert grant_renewals.renewal_brief(_g("G-X", status="Sent"), {}) is None
@@ -72,6 +73,7 @@ node = pytest.mark.skipif(shutil.which("node") is None, reason="node not install
 
 def _js(body: str):
     src = ("function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');}\n"
+           + "function _shDate(d){return d;}\n"
            + (ROOT / "apps_script" / "modules" / "committed_renewal.js").read_text() + "\n" + body)
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
         f.write(src)
@@ -84,23 +86,50 @@ def _js(body: str):
 def test_the_column_shows_only_grants_ending_in_the_viewed_year():
     got = _js("""
       var GX={'G-1':{renewal:{state:'not_started',end_year:27}},'G-2':{renewal:{state:'started',end_year:27,renewal_id:'G-R',renewal_status:'Sent'}},
-              'G-3':{renewal:{state:'not_started',end_year:28}},'G-4':{stage_since:'2026-01-01'}};
+              'G-3':{renewal:{state:'not_started',end_year:28}},'G-4':{stage_since:'2026-01-01'},
+              'G-5':{renewal:{state:'not_started',end_year:27,end_date:'2099-03-31'}}};
       var col=_crCol({yrs:[26,27,28],labs:['FY26','FY27','FY28']},GX,{grants:GX},'…');
       var g=function(id){return col.g({k:'grant',id:id});};
-      console.log(JSON.stringify({h:col.h, g1:g('G-1'), g2:g('G-2'), g3:g('G-3'), g4:g('G-4'),
+      console.log(JSON.stringify({h:col.h, g1:g('G-1'), g2:g('G-2'), g3:g('G-3'), g4:g('G-4'), g5:g('G-5'), a5:col.a({gs:[{id:'G-5'}]}), two:col.a({gs:[{id:'G-2'},{id:'G-2'}]}),
         acct:col.a({gs:[{id:'G-1'},{id:'G-2'},{id:'G-3'}]}), one:col.a({gs:[{id:'G-2'}]}), none:col.a({gs:[{id:'G-3'}]}),
         person:col.g({k:'grant',id:'G-1',ind:true}), pacct:col.a({gs:[{id:'G-1',ind:true},{id:'G-2',ind:true}]}),
         loading:_crCol({yrs:[26,27,28],labs:['','','']},{},false,'…').a({gs:[]})}));
     """)
     assert got["h"] == "Renewal"
-    assert "Not started" in got["g1"] and "text-amber-700" in got["g1"]
-    assert "Started · Sent" in got["g2"] and "go('grant','G-R')" in got["g2"]
+    assert "Due from " in got["g5"] and "Due from " in got["a5"], "not yet inside the 180 days"
+    assert ">Renewal started (2)<" in got["two"]
+    assert "Renewal required" in got["g1"] and "text-amber-700" in got["g1"]
+    assert ">Renewal started ↗<" in got["g2"] and "at: Sent" in got["g2"] and 'href="#grant/G-R"' in got["g2"]
     assert got["g3"] == "" and got["g4"] == "", "ends next year / not committed: nothing"
-    assert "1 of 2 not started" in got["acct"]
-    assert "Due to renew" in got["person"] and "Not started" not in got["person"], "one label for individuals"
+    assert "1 of 2 renewal required" in got["acct"]
+    assert "Due to renew" in got["person"] and "Renewal required" not in got["person"], "one label for individuals"
     assert "1 of 2 due to renew" in got["pacct"]
-    assert "Started · Sent" in got["one"] and got["none"] == ""
+    assert ">Renewal started ↗<" in got["one"] and got["none"] == ""
     assert got["loading"] == "…"
+
+
+@node
+def test_the_renewal_field_is_marked_and_links_the_grant_that_renews_it():
+    got = _js("""
+      var b=function(x){return Object.assign({grant_id:'G-1',account_id:'ACC-EXAMPLE',entity:'AF India',end_date:'2027-03-31',renewal_id:'',renewal_name:'',renewal_status:''},x);};
+      var on=b({state:'started',renewal_id:'G-R',renewal_name:'Labs FY28',renewal_status:'Renewal due'});
+      var g=function(id,x){return Object.assign({grant_id:id,grant_name:id,entity:'AF India',status:'Sent',end_date:'2028-03-31',renews_grant_id:''},x);};
+      var all=[g('G-1',{status:'Signed',end_date:'2027-03-31'}),g('OK'),g('USA',{entity:'AF USA'}),g('EARLIER',{end_date:'2026-03-31'}),
+               g('TAKEN',{renews_grant_id:'G-9'}),g('DEAD',{status:'Rejected'})];
+      console.log(JSON.stringify({on:_crField(on,false,true), ro:_crField(on,false,false), no:_crField(b({state:'not_renewing'}),false,true),
+        unset:_crField(b({state:'not_started',soon:true}),false,true),
+        later:_crField(b({state:'not_started',end_date:'2099-03-31'}),false,true), opts:_crOptions(b({state:'not_started'}),all), optsOn:_crOptions(on,all)}));
+    """)
+    assert ">Renewal grant created<" in got["on"] and 'href="#grant/G-R"' in got["on"] and "Labs FY28 ↗" in got["on"]
+    assert "Renewal due" not in re.sub(r'title="[^"]*"', "", got["on"]), "the next grant's stage is in the hover only"
+    assert "_crOpen" in got["on"] and "_crOpen" not in got["ro"], "a viewer cannot change it"
+    assert ">No renewal needed<" in got["no"] and "href" not in got["no"]
+    assert ">Renewal required<" in got["unset"] and "bg-rose-100" in got["unset"]
+    assert "Due from " in got["later"] and "bg-zinc-100" in got["later"], "before the 180 days it says when it falls due"
+    assert 'value="req" selected' in got["opts"] and 'value="new"' in got["opts"] and 'value="id:OK"' in got["opts"] and 'value="no"' in got["opts"]
+    for bad in ("USA", "EARLIER", "TAKEN", "DEAD", "G-1"):
+        assert f'id:{bad}"' not in got["opts"], bad
+    assert 'value="keep" selected' in got["optsOn"] and 'value="new"' not in got["optsOn"]
 
 
 def test_an_af_usa_mirror_grant_has_its_own_state_and_raises_no_flag():

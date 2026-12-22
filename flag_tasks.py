@@ -303,7 +303,7 @@ def evidence(g: dict, code: str, since: str) -> str:
             elif _s(c.get("row_id")) == gid and (f in ("no_renewal", "end_date") or
                                                  (not f and new.partition("=")[0] in ("no_renewal", "end_date"))):
                 hits.append((_s(c.get("ts")), _s(c.get("user")),
-                             "Marked not renewing" if "no_renewal" in (f or new) else "End date changed"))
+                             "Marked No renewal needed" if "no_renewal" in (f or new) else "End date changed"))
     elif kind == "report":
         for r in webdb.rows("reporting_timelines", "grant_id=?", (gid,)):
             if _s(r.get("created_at")) >= since:

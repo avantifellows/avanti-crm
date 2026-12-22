@@ -10,6 +10,13 @@ THE MODEL. Two grant columns:
     (which creates the renewal already linked) or by hand with `setRenews`.
   * `no_renewal`       "1" when an ending grant will not be renewed (TEXT flag, "" = unset).
 
+A grant's RENEWAL is a field of its own, never its status (Akshay, 22 Dec 2026), with three values:
+  * Renewal required        neither of the two below. The only one Giving's Renewals sheet lists.
+  * Renewal grant created   a live grant renews it (`renews_grant_id` on that grant), shown as a link.
+  * No renewal needed       `no_renewal`.
+The status stays what the grant itself is: Signed, Ended. `setRenewalStatus` is the one write behind
+the field, on Giving's Renewals sheet and on the grant page.
+
 A grant NEEDS a renewal when it is committed (grant_funnel.bucket), it ends within
 RENEW_WINDOW_DAYS (or has already ended), no live grant renews it, and nobody marked it
 `no_renewal`. compliance.flags turns that into a "Renewal not started" issue on the grant. The
@@ -23,7 +30,7 @@ import corpus
 import grant_funnel
 import webdb
 
-RENEW_WINDOW_DAYS = 183          # six months' notice before a grant ends
+RENEW_WINDOW_DAYS = 180          # a renewal falls due this long before the grant ends (Akshay, 22 Dec 2026)
 # What Start renewal accepts and suggestRenewalLinks offers: a grant we won, i.e. committed
 # (grant_funnel.bucket, like every other "is it committed?" question) or already ended.
 ENDED = "Grant Complete / Ended"
@@ -67,7 +74,7 @@ def renewed_ids(grants: list) -> set:
     return set(renewals_by_id(grants))
 
 
-# A committed grant's renewal, whenever it ends. needs_renewal adds the six-month window on top;
+# A committed grant's renewal, whenever it ends. needs_renewal adds the 180-day window on top;
 # the Giving page's Committed sheet shows it for grants ending in the viewed year; the grant
 # page's renewal flags read it too. One definition, here.
 NOT_STARTED, STARTED, NOT_RENEWING = "not_started", "started", "not_renewing"
@@ -119,22 +126,29 @@ def renewal_state(g: dict, renewed, f: dict | None = None) -> str:
     return STARTED if (g.get("grant_id") or "") in renewed else NOT_STARTED
 
 
+def in_window(end: _dt.date, today: _dt.date) -> bool:
+    """Is a grant ending on `end` due for renewal: within RENEW_WINDOW_DAYS, or already ended?"""
+    return (end - today).days <= RENEW_WINDOW_DAYS
+
+
 def needs_renewal(g: dict, renewed: set, today: _dt.date | None = None, f: dict | None = None) -> bool:
     """renewal_state is NOT_STARTED and the grant ends within RENEW_WINDOW_DAYS or has ended."""
     today = today or _dt.date.today()
     end = _date(g.get("end_date"))
-    return bool(renewal_state(g, renewed, f) == NOT_STARTED and (end - today).days <= RENEW_WINDOW_DAYS)
+    return bool(renewal_state(g, renewed, f) == NOT_STARTED and in_window(end, today))
 
 
 def renewal_brief(g: dict, renewals: dict, f: dict | None = None) -> dict | None:
     """What the Committed sheet shows for one grant: its renewal state, the two-digit year it ends
-    in (year_of), and the renewing grant's id and stage when started. None when renewal_state is ""."""
+    in (year_of), its end date, and the renewing grant's id and stage when started. None when renewal_state is ""."""
     st = renewal_state(g, renewals, f)
     if not st:
         return None
     r = renewals.get(g.get("grant_id") or "") or {}
-    return {"state": st, "end_year": year_of(_date(g.get("end_date")), g.get("entity") or "AF India"),
-            "renewal_id": r.get("grant_id") or "", "renewal_status": r.get("status") or ""}
+    end = _date(g.get("end_date"))
+    return {"state": st, "end_date": end.isoformat(), "end_year": year_of(end, g.get("entity") or "AF India"),
+            "renewal_id": r.get("grant_id") or "", "renewal_status": r.get("status") or "",
+            "renewal_name": r.get("grant_name") or r.get("grant_code") or ""}
 
 
 def _amount(g: dict, yy: int) -> float:
@@ -242,6 +256,52 @@ def startRenewal(user, grant_id):
     nid = res["id"]
     _set(user, nid, "renews_grant_id", "", grant_id)
     return {"ok": True, "id": nid, "grant_code": vals["grant_code"]}
+
+
+def setRenewalStatus(user, grant_id, status, renewal_id=""):
+    """Set a won grant's Renewal field. status:
+      'created'     Renewal grant created. With `renewal_id`, links that grant as the renewal;
+                    without, creates it (startRenewal). Clears a No renewal needed mark.
+      'not_needed'  No renewal needed. Refused while a grant renews it: the two would contradict.
+      'required'    Renewal required: clears the mark and unlinks the renewal (that grant itself stays).
+    Returns the field as the page shows it: state, renewal_id, renewal_name and renewal_status."""
+    from apierrors import UserError                      # a refusal whose message the person reads
+    _editor(user)
+    g = _grant(grant_id)
+    if not won(g.get("status")):
+        raise UserError(f"Only a grant we won can be renewed (this one is {g.get('status') or 'blank'}).")
+    if status == "created" and not renewal_id and not _date(g.get("end_date")):
+        raise UserError("Set the grant's end date first: the renewal starts the day after it.")
+    linked = [x for x in webdb.rows("grants") if _live(x) and x.get("renews_grant_id") == grant_id]
+    if status == "not_needed":
+        if linked:
+            n = linked[0].get("grant_name") or linked[0].get("grant_id")
+            raise UserError(f"{n} is already linked as its renewal. Set Renewal to Renewal required first, which removes the link.")
+        setNoRenewal(user, grant_id, True)
+    elif status == "created":
+        if renewal_id:
+            r = _grant(renewal_id)
+            if r.get("renews_grant_id") not in ("", None, grant_id):
+                raise UserError(f"{r.get('grant_name') or renewal_id} already renews another grant.")
+            setRenews(user, renewal_id, grant_id)
+            for x in linked:                                 # one renewal per grant: the chosen one
+                if x.get("grant_id") != renewal_id:
+                    setRenews(user, x["grant_id"], "")
+        elif not linked:
+            startRenewal(user, grant_id)
+        setNoRenewal(user, grant_id, False)
+    elif status == "required":
+        for x in linked:
+            setRenews(user, x["grant_id"], "")
+        setNoRenewal(user, grant_id, False)
+    else:
+        raise ValueError(f"unknown renewal status {status!r}")
+    import renewal_tasks
+    renewal_tasks.settle(grant_id)                           # close, or reopen, the FR POC's renewal task
+    r = renewals_by_id(webdb.rows("grants")).get(grant_id) or {}
+    return {"ok": True, "state": NOT_RENEWING if status == "not_needed" else STARTED if r else NOT_STARTED,
+            "renewal_id": r.get("grant_id") or "", "renewal_name": r.get("grant_name") or r.get("grant_code") or "",
+            "renewal_status": r.get("status") or ""}
 
 
 # ── Linking renewals made before the link existed ──

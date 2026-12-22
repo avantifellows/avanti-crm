@@ -4,6 +4,7 @@ import datetime as dt
 
 import pytest
 
+import apierrors
 import cultivation
 import giving_history
 import grant_renewals
@@ -154,6 +155,35 @@ def test_not_renewing_clears_the_flag_and_can_be_undone(crm_full):
     assert not [g for g in gs if grant_renewals.needs_renewal(g, grant_renewals.renewed_ids(gs))]
     grant_renewals.setNoRenewal(USER, "GR-SIG", False)
     assert webdb.one("grants", "grant_id", "GR-SIG")["no_renewal"] == ""
+
+
+def test_the_renewal_field_is_one_write_that_never_contradicts_itself(crm_full):
+    """setRenewalStatus: Renewal required, Renewal grant created (made or linked), No renewal needed. The grant's status never moves."""
+    import webdb
+    _seed(webdb)
+    _signed(webdb, end="2027-03-31")
+    one = lambda gid: webdb.one("grants", "grant_id", gid)  # noqa: E731
+    put = lambda *a: grant_renewals.setRenewalStatus(USER, "GR-SIG", *a)  # noqa: E731
+    assert put("not_needed")["state"] == "not_renewing" and one("GR-SIG")["no_renewal"] == "1"
+    r = put("created", "GR-ACME")
+    assert (r["state"], r["renewal_id"], r["renewal_name"]) == ("started", "GR-ACME", "Science labs")
+    assert one("GR-ACME")["renews_grant_id"] == "GR-SIG" and one("GR-SIG")["no_renewal"] == "", "the old mark is cleared"
+    with pytest.raises(apierrors.UserError, match="already linked"):
+        put("not_needed")
+    assert put("required")["state"] == "not_started" and one("GR-ACME")["renews_grant_id"] == ""
+    made = put("created")                                    # no grant named: create it
+    assert made["renewal_id"] not in ("", "GR-ACME") and one(made["renewal_id"])["renews_grant_id"] == "GR-SIG"
+    assert put("created")["renewal_id"] == made["renewal_id"], "asking twice does not create a second"
+    put("created", "GR-ACME")
+    assert one(made["renewal_id"])["renews_grant_id"] == "", "one renewal per grant: the chosen one"
+    assert one("GR-SIG")["status"] == "Signed"
+    for bad in (("maybe",), ("created", "GR-SIG")):
+        with pytest.raises(ValueError):
+            put(*bad)
+    with pytest.raises(ValueError):
+        grant_renewals.setRenewalStatus(USER, "GR-ACME", "not_needed")      # an ask, not a grant we won
+    with pytest.raises(PermissionError):
+        grant_renewals.setRenewalStatus("viewer@example.org", "GR-SIG", "required")
 
 
 def test_set_renews_refuses_another_account_itself_and_a_loop(crm_full):

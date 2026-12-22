@@ -95,7 +95,7 @@ def _stories():
 #   money chain:   80g_receipts (after razorpay, so an RP receipt finds its Razorpay gift),
 #                  fundraiser_digest (after razorpay and stripe; the 13:00 UTC run sends the summaries)
 #   nightly chain: refresh, instructions, calendar, comms_classify -> (promote, media, ...) ->
-#                  engagement, student_stories, summaries
+#                  engagement, student_stories, renewal_tasks, summaries
 # calendar and comms_classify run before promote/media_library/signature so that night's new
 # contacts and tagged posts are seen by them (they ran at 05:30 IST, after, until Nov 2026).
 STEPS = {
@@ -111,6 +111,7 @@ STEPS = {
     "comms_classify": lambda: _server().classifyCommsPosts("system", 300),
     "engagement": lambda: _server().recomputeEngagement()["tiers"],
     "student_stories": _stories,   # after comms_classify, so a story post's donor tag is there
+    "renewal_tasks": lambda: __import__("renewal_tasks").run(),   # a task per grant whose renewal is due
     "summaries": lambda: __import__("summaries").run(nightly=True),
     # Mondays only (the nightly chain gates it): each person's overdue tasks + reports, by email.
     "overdue_digest": lambda: __import__("overdue_digest").run(),

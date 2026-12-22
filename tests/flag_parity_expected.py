@@ -67,9 +67,9 @@ EXPECTED = {'budget_unreadable/G-0': {'budget_flags': [], 'flags': [], 'health':
                                            'label': 'No budget doc',
                                            'rank': 2,
                                            'severity': 'amber'},
-                                          {'detail': 'Ends 2026-12-31 and no renewal is linked to it. Start '
-                                                     'the renewal on the grant page, link the renewal you '
-                                                     'already made, or mark it Not renewing.',
+                                          {'detail': 'Ends 2026-12-31 and no renewal is linked to it. Create the '
+                    'renewal grant on the grant page, link one you already made, or mark it '
+                    'No renewal needed.',
                                            'family': 'renewal',
                                            'label': 'Renewal not started',
                                            'rank': 2,
@@ -267,9 +267,9 @@ EXPECTED = {'budget_unreadable/G-0': {'budget_flags': [], 'flags': [], 'health':
                               'why': 'Line budget differs from MoU. From the channel: Two emails '
                                      'unanswered.'},
  'budget_unreadable/G-TD-2': {'budget_flags': [],
-                              'flags': [{'detail': 'Ends 2026-03-31 and no renewal is linked to it. Start '
-                                                   'the renewal on the grant page, link the renewal you '
-                                                   'already made, or mark it Not renewing.',
+                              'flags': [{'detail': 'Ends 2026-03-31 and no renewal is linked to it. Create the '
+                    'renewal grant on the grant page, link one you already made, or mark it '
+                    'No renewal needed.',
                                          'family': 'renewal',
                                          'label': 'Renewal not started',
                                          'rank': 2,
@@ -357,9 +357,9 @@ EXPECTED = {'budget_unreadable/G-0': {'budget_flags': [], 'flags': [], 'health':
                               'label': 'No budget doc',
                               'rank': 2,
                               'severity': 'amber'},
-                             {'detail': 'Ends 2026-12-31 and no renewal is linked to it. Start the renewal '
-                                        'on the grant page, link the renewal you already made, or mark it '
-                                        'Not renewing.',
+                             {'detail': 'Ends 2026-12-31 and no renewal is linked to it. Create the '
+                    'renewal grant on the grant page, link one you already made, or mark it '
+                    'No renewal needed.',
                               'family': 'renewal',
                               'label': 'Renewal not started',
                               'rank': 2,
@@ -593,9 +593,9 @@ EXPECTED = {'budget_unreadable/G-0': {'budget_flags': [], 'flags': [], 'health':
                  'why': 'Under-allocated: ₹1.0L of the grant is not yet allocated in the Budget app; line '
                         'budget differs from MoU. From the channel: Two emails unanswered.'},
  'full/G-TD-2': {'budget_flags': [],
-                 'flags': [{'detail': 'Ends 2026-03-31 and no renewal is linked to it. Start the renewal on '
-                                      'the grant page, link the renewal you already made, or mark it Not '
-                                      'renewing.',
+                 'flags': [{'detail': 'Ends 2026-03-31 and no renewal is linked to it. Create the '
+                    'renewal grant on the grant page, link one you already made, or mark it '
+                    'No renewal needed.',
                             'family': 'renewal',
                             'label': 'Renewal not started',
                             'rank': 2,

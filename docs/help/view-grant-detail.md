@@ -30,8 +30,8 @@ with a note, is in [Flags on the grant page](page:grant-flags).
   Click a task for its evidence, **Open** and **✓ Done**.
 - **Details** comes next, and shows the fields for the grant's stage (see *Details by stage*
   below). Its groups are **Pipeline**, **Term and people**, **Classification**, **Money terms**
-  and **Renewal** (which grant this one renews and which renews it, with **Start renewal** and
-  **Not renewing** on a grant we won). The FR POC belongs to the account, so changing it here
+  and **Renewal** (on a grant we won, whether a renewal is required, created or not needed; and which
+  grant this one renews). The FR POC belongs to the account, so changing it here
   changes it for all of that donor's grants; the Board POC is the account's and read-only here.
 - **Then Money** ([Committed and received](page:committed-and-received), with the payout schedule,
   the linked gifts and their receipts; then Budget and utilisation), **Delivery**
@@ -169,16 +169,23 @@ Giving page shows the earlier grants beside the renewal, with their money by yea
 
 - **Renews**: the earlier grant of the same account this one continues. Pick it from the list, or
   *— none*.
-- **Renewed by**: the grant that continues this one, once there is one.
-- On a grant we won (Signed, Approved, or already *Grant Complete / Ended*) with no renewal yet:
-  **Start renewal** creates next year's ask, already linked. It copies the account, name, type, entity, currency, FC/NFC, Ops POC, cost
+- **Renewal**, on a grant we won (Signed, Approved, or already *Grant Complete / Ended*), is a field
+  of its own, separate from Status: **Renewal required**, **Renewal grant created** (with a link to
+  it) or **No renewal needed**. The same field is on Giving's Renewals sheet, which lists only the
+  grants at *Renewal required*.
+- **When it falls due**: 180 days before the grant's end date. Until then the field reads *Due from*
+  and the date; you can still set it early. On the day, the account's FR POC gets a task (*Renew
+  ‹grant›*), unless the grant already has an open renewal task. Creating or linking the renewal
+  grant, or choosing *No renewal needed*, closes the task.
+- **Create the renewal grant** makes next year's ask, already linked, and shows a link to it. It copies the account, name, type, entity, currency, FC/NFC, Ops POC, cost
   centre and the money rules; its stage is *Renewal due*, its term starts the day after this one
   ends (or, if that day has passed, on 1 April of the next year for AF India, 1 January for AF USA)
   and runs a year, and its ask is last year's amount (change it on the new grant). It gets a
-  new code, and the new grant opens. Documents, reports and utilisation are not copied: they
+  new code. Documents, reports and utilisation are not copied: they
   belong to the old agreement.
-- **Not renewing**: this grant ends for good. The *Renewal not started* warning stops; **Undo**
-  brings it back.
+- **Link:** followed by a grant's name links a grant this account already has.
+- **No renewal needed**: this grant ends for good. The *Renewal not started* warning stops. Set it back to
+  **Renewal required** to undo it, or to remove a link.
 
 A renewal made before December 2026 has no link yet: set **Renews** on it once.
 

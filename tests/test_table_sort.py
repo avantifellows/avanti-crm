@@ -139,16 +139,16 @@ def test_days_since_sorts_as_numbers_and_blanks_go_last_both_ways():
     hist["accounts"]["ACC-Eta"] = {"given": {}, "grants": [], "next_step": None,
                                    "last_heard": "2026-12-15", "last_heard_days": 5}
     pre = "window._HIST=" + json.dumps(hist) + ";"
-    col = _col("pipeline", "Days since")
+    col = _col("pipeline", "Days since")             # Epsilon (a renewal ask) has no interaction: always last
     asc = _order(_render("pipeline", pre=pre + _state("pipeline", col, "asc")))
     desc = _order(_render("pipeline", pre=pre + _state("pipeline", col, "desc")))
-    assert asc == ["ACC-Eta", "ACC-Gamma"], "5 days before 40"
-    assert desc == ["ACC-Gamma", "ACC-Eta"]
+    assert asc == ["ACC-Eta", "ACC-Gamma", "ACC-Epsilon"], "5 days before 40"
+    assert desc == ["ACC-Gamma", "ACC-Eta", "ACC-Epsilon"]
     # With no interaction recorded an account stays last, whichever way the column is sorted.
     del hist["accounts"]["ACC-Eta"]["last_heard"], hist["accounts"]["ACC-Eta"]["last_heard_days"]
     pre = "window._HIST=" + json.dumps(hist) + ";"
     for d in ("asc", "desc"):
-        assert _order(_render("pipeline", pre=pre + _state("pipeline", col, d))) == ["ACC-Gamma", "ACC-Eta"], d
+        assert _order(_render("pipeline", pre=pre + _state("pipeline", col, d)))[0] == "ACC-Gamma", d
 
 
 def test_money_on_its_way_sorts_by_amount():

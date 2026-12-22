@@ -21,9 +21,9 @@ go back to.
   out** to and how many are still **leads**; the sheet lists them in those two groups.
 - **Cultivation**: a conversation has started. *In conversation* or *Concept note*, before a
   proposal is out. Counted in accounts.
-- **Pipeline (weighted)**: **new money** asked for, a proposal *Sent* or in *Final stages of
+- **Pipeline (weighted)**: open asks, new or renewing: *Renewal due*, *Sent* or *Final stages of
   approval*, each counted at its stage's probability of landing. The small **raw** figure is the
-  unweighted sum. Renewals are not here: they have their own stage.
+  unweighted sum. A grant that still needs its renewal grant is in *Renewals*, not here.
 - **Committed**: money approved or signed for the selected year (organisations + individuals),
   counted at 100%. This **includes organisation gifts that have no grant record** (a foundation
   or company that simply *gave*, e.g. a DAF gift), marked **Gave · no grant**. No double-count:
@@ -33,17 +33,25 @@ go back to.
 - **Lapsed**: what did not renew. A grant we won that **ended in the last three years with no
   renewal**, when the donor has nothing else live this year with AF India or AF USA (no grant in
   any stage, no open ask),
-  shown as **Did not renew**, or **Not renewing** when someone decided so. A donor who **missed a
+  shown as **Did not renew**, or **No renewal needed** when someone decided so. A donor who **missed a
   year or more** (last gave two or three years ago) is here too, or one marked Not renewing.
   After three years with no gift they drop off the page.
 - **Renewals due for FY28** (*CY27* on AF USA; always the year after the one you are viewing):
-  everything up for renewal. A grant that ends in FY27 is renewed for FY28.
-  Every grant we won that **ends in the year you are viewing** shows here unless someone marked it **Not renewing**: **Not started** (rose when it
-  ends within six months, amber before that; a person's reads **Due to renew**, the same as a donor with no grant) or **Started** with the renewal's stage. The asks
-  that renew a grant (status *Renewal due*, or linked to the grant they continue) stay here until
-  they are won, so Pipeline holds new money only. A donor who gave **last year but not yet this
-  year** is here too. The tile adds up **Up for renewal**: the renewal's ask once started, else
-  this year's amount of the ending grant; for a donor, the amount someone set on their account page, else their last gift.
+  the grants that still need a renewal. A grant that ends in FY27 is renewed for FY28.
+  Every grant we won that **ends in the year you are viewing** joins this list **180 days before its end
+  date**, and stays while its **Renewal** field says **Renewal required** (a person's reads **Due to
+  renew**). The account's FR POC gets a task the night it joins; the task closes when the grant leaves
+  the list. Click the field to change it. Either choice takes the grant off this list:
+  - **Renewal grant created**: create the renewal grant, or link one you already have.
+  - **No renewal needed**: the grant ends for good.
+
+  The list has two stage columns: **Grant stage** is the grant's own status, such as *Signed* or *Ended*,
+  and **Renewal stage** is this field. The renewal
+  grant itself is an ask like any other: it sits in the stage of its own status, in the year its
+  money is in. So next year's asks show when you pick next year in the year dropdown. A donor who gave
+  **last year but not yet this year** is here too. The tile adds up **Up for renewal**: this year's
+  amount of the ending grant; for a donor, the amount someone set on their account page, else their
+  last gift.
 
 The stages mirror the funnel: **Prospecting → Cultivation → Pipeline → Committed**, with
 **Renewals** bringing a donor back round and **Lapsed** catching the ones who did not come back.
@@ -167,7 +175,7 @@ Every stage starts with **Account** and **Stage**, and then shows what matters a
   money received from the account in the year; on a grant row, the gifts linked to that grant.
   Nothing shows when no gift is recorded or linked, rather than a misleading 0%. In next year's
   column, a grant that ends this year with nothing committed for next year shows where its renewal
-  stands instead: **Not started** (**Due to renew** for a person), **Started** with its stage, or **Not renewing**.
+  stands instead: **Renewal required** (**Due to renew** for a person), **Renewal started** (a link to the renewal grant), or **No renewal needed**. Before the 180 days it says when the renewal falls due.
 - **Next move**: the most urgent thing to do with this donor, in a line or two, with a coloured
   dot: **red** needs doing now, **amber** soon, **green** on track. See *The next move* below.
 - **Donor summary** (Prospecting, Cultivation, Pipeline): where the relationship stands, from
@@ -190,7 +198,7 @@ The CRM decides the move and how urgent it is from the data. The AI only puts it
 | Committed | A report due within 30 days | amber |
 | Committed | Nothing due: *On track*, with the next report's date | green |
 | Renewals | A grant ends within 90 days, or the year ends within 90 days (31 Mar for AF India, 31 Dec for AF USA), and no renewal has started | red |
-| Renewals | A grant ends this year or within six months, no renewal started | amber |
+| Renewals | A grant ends within 180 days, no renewal started | amber |
 | Renewals | The renewal is under way: keep it moving | green |
 | Renewals | Already renewed: the new grant is won | green |
 | Pipeline | The decision date has passed | red |
@@ -201,7 +209,7 @@ The CRM decides the move and how urgent it is from the data. The AI only puts it
 | Prospecting | Still a Qualified lead, but we have heard from them: move the stage on | amber |
 | Prospecting | A qualified lead untouched for more than 30 days | amber |
 | Prospecting | A newer qualified lead: make the first contact | green |
-| Lapsed | A grant ended with no renewal: reconnect, or mark it Not renewing | amber |
+| Lapsed | A grant ended with no renewal: reconnect, or mark it No renewal needed | amber |
 
 When more than one applies, the reddest wins: an overdue report comes before a renewal to start.
 "Nothing from them" counts only what came **from** the donor (an email or WhatsApp, a note
@@ -221,7 +229,7 @@ Click the **Next move** header to sort red first.
 row. Click the group's row to fold them away, and again to bring them back. Everyone whose account
 type is *Individual* is in it, whether they gave a gift or hold a grant, and the *N people* on a
 tile counts the same people. On **Prospecting** the group comes after *Reached out* and *Qualified
-leads*, which list organisations. On **Renewals**, *not started* counts organisations' grants.
+leads*, which list organisations.
 
 The sheet is wider than most screens. Scroll it sideways and the **Account** and **Stage** columns
 stay where they are, so you always know whose row you are reading and where it stands (with the

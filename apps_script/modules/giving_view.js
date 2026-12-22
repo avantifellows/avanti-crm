@@ -122,9 +122,8 @@ function _dashView(d){
   // A tile's "N orgs · N people" splits its lane as the sheet does: a person is a person with or
   // without a grant, and counts once.
   var nPipePeople=_nA(aAll.pipeline.filter(_shIsPerson));
-  var renGrants=bRen.concat(aAll.renewals),nRenPeople=_nA(renGrants.filter(_shIsPerson).concat(indRenAll));
+  var nRenPeople=_nA(bRen.filter(_shIsPerson).concat(indRenAll));
   var nCmtPeople=_nA(aAll.committed.filter(_shIsPerson).concat(indCmtAll)),nLapPeople=_nA(bLap.filter(_shIsPerson).concat(indLapAll));
-  var nNotStarted=_nA(bRen.filter(function(b){return _noInd(b)&&b.state==='not_started';}));
   var prosT=_cultSplit(aAll.prospecting);
 
   // ── Header: entity + year, then the stage tiles ──
@@ -147,13 +146,13 @@ function _dashView(d){
   h+='<div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2 mb-4">'+
     subBtn('prospecting','Prospecting', nAcc(prosT.worked+prosT.leads), prosT.worked+' reached out · '+prosT.leads+' lead'+(prosT.leads===1?'':'s'),'Qualified leads, and those we have reached out to: no conversation yet')+
     subBtn('cultivation','Cultivation', nAcc(_nA(aAll.cultivation)), 'in conversation or a concept note','In conversation, or working on a concept note')+
-    subBtn('pipeline','Pipeline', money(pipeWeighted,cur)+' weighted', 'raw '+money(pipeTotal,cur)+' · '+_nAccts(_grpByAcct(aAll.pipeline.filter(_noInd)))+' orgs'+(nPipePeople?' · '+nPeople(nPipePeople):''),'New money asked for: a proposal sent or in final approval. Renewals have their own stage.')+
+    subBtn('pipeline','Pipeline', money(pipeWeighted,cur)+' weighted', 'raw '+money(pipeTotal,cur)+' · '+_nAccts(_grpByAcct(aAll.pipeline.filter(_noInd)))+' orgs'+(nPipePeople?' · '+nPeople(nPipePeople):''),'Open asks, new or renewing: renewal due, proposal sent or final approval. A grant that still needs its renewal grant is in Renewals.')+
     subBtn('committed','Committed', money(cmtTotal,cur), (_nAccts(_grpByAcct(aAll.committed.filter(_noInd)))+instCmtAll.length)+' orgs · '+nPeople(nCmtPeople))+
     subBtn('lapsed','Lapsed', _nA(bLap.concat(instLapAll,indLapAll))+' donor'+(_nA(bLap.concat(instLapAll,indLapAll))===1?'':'s'), money(lapTotal,cur)+' last time · '+nPeople(nLapPeople),'Grants that ended in the last three years with no renewal and nothing else live with the donor, and donors who have missed a year or more')+
     subBtn('all','All stages', LANES.reduce(function(s,l){return s+aAll[l].length;},0)+' grants', 'every stage on one sheet')+
     // Last, after All stages, named for the year AFTER the viewed one (Akshay, 22 Dec 2026): a grant ending
     // in FY27 is renewed for FY28. It also holds donors who gave last year and are due in the viewed year.
-    subBtn('renewals','Renewals due for&nbsp;'+esc(_yLabel(ent,yy+1)), money(renTotal,cur), _nA(renGrants.filter(_noInd).concat(instRenAll))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(nRenPeople),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year','violet')+
+    subBtn('renewals','Renewals due for&nbsp;'+esc(_yLabel(ent,yy+1)), money(renTotal,cur), _nA(bRen.filter(_noInd).concat(instRenAll))+' orgs'+' · '+nPeople(nRenPeople),'Grants ending this year that still need a renewal grant or a No renewal needed mark, and donors who gave last year but not yet this year','violet')+
     '</div>';
 
   // ── Toolbar: search · four pills · More · Needs · Select · CSV ···· chips ──

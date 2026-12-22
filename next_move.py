@@ -21,8 +21,8 @@ the first in RULES order:
                on_track         green   nothing else: the next report, if any
   renewals     renew_now        red     a won grant ends inside RENEW_RED_DAYS, or its year (31 Mar
                                         AF India, 31 Dec AF USA) does, with no renewal started
-               renew_soon       amber   a won grant ends this year or inside RENEW_WINDOW_DAYS,
-                                        no renewal started
+               renew_soon       amber   a won grant ends inside RENEW_WINDOW_DAYS, no renewal
+                                        started
                renewal_started  green   its renewal is under way: keep it moving
                renewed          green   its renewal is already won
   pipeline     decision_passed  red     an open ask's decision date has passed
@@ -140,7 +140,7 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
             nxt = next((f" Next report: {r.get('report_type') or 'Report'}, {_fmt(d)}." for d, r in dated if d >= today), "")
             add("on_track", "green", "committed", "On track." + nxt)
 
-    # Renewals: won grants ending this year (or soon), no renewal started.
+    # Renewals: won grants inside the renewal window.
     for g in live:
         if (not grant_renewals.won(g.get("status"), f) or (g.get("no_renewal") or "") == "1"
                 or corpus.is_interest(g) or g.get("_mirror")):     # the AF USA mirror renews on the AF USA side
@@ -148,10 +148,9 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
         end = _date(g.get("end_date"))
         if not end or end < today:
             continue
-        ent = g.get("entity") or "AF India"
-        ye = year_end(ent, today)
+        ye = year_end(g.get("entity") or "AF India", today)
         left = (end - today).days
-        if end > ye and left > grant_renewals.RENEW_WINDOW_DAYS:
+        if not grant_renewals.in_window(end, today):
             continue
         ren = renewals.get(g.get("grant_id"))
         if ren and grant_renewals.won(ren.get("status"), f):
@@ -225,7 +224,7 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
         if ended:
             e, g = ended[-1]
             add("lapsed", "amber", "lapsed",
-                f"{_name(g)} ended {_fmt(e)} with no renewal: reconnect, or mark it Not renewing.")
+                f"{_name(g)} ended {_fmt(e)} with no renewal: reconnect, or mark it No renewal needed.")
 
     return sorted(out, key=lambda m: (-LEVEL[m["level"]], RULES.index(m["code"])))
 

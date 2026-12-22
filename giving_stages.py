@@ -10,13 +10,13 @@ everything that did not renew, so both can be worked.
 THE RULES (the code decides; the page only draws):
 
   Renewals, viewed year Y
-    * every grant we won (committed, or ended) whose term ENDS in Y, unless it is marked
-      Not renewing. Its renewal is Not started, or Started (a live grant renews it:
-      grant_renewals.renewals_by_id) and then shows that grant's stage and ask. A person's ended
+    * every grant we won (committed, or ended) whose term ENDS in Y, from 180 days before the end
+      date (RENEW_WINDOW_DAYS), while its Renewal field is still Renewal required (Akshay, 22 Dec
+      2026). That day its FR POC gets a task too (renewal_tasks.py). It leaves the list once a renewal grant is created or
+      linked, or it is marked No renewal needed: this lane is the to-do list. A person's ended
       grant is left out once they have given again (_gave_again): their gift is the renewal.
-    * the asks that ARE renewals (status Renewal due, or linked with renews_grant_id) stay in
-      this lane until they are won, so Pipeline holds new money only. That half is decided in
-      the browser (giving_sheet.js _shLane) because a stage edit moves a row at once.
+    * the renewal grant itself is an ask like any other: it sits in the lane of its own status,
+      in the year its money is in (giving_sheet.js _shLane).
     * a gift-only donor (an individual, or an organisation that gave with no grant) who gave
       in Y-1 and not yet in Y, unless the account is marked Not renewing. One who has given to both
       entities renews, or lapses, only with the one they gave to last (donor_renewal.primary). An anonymous pool (`pool`)
@@ -94,7 +94,6 @@ def _state(g: dict, renewals: dict) -> str:
 
 def _brief(g, ent, acct, renewals, y, today) -> dict:
     end = _date(g.get("end_date"))
-    nxt = renewals.get(g.get("grant_id") or "") or {}
     return {"grant_id": g.get("grant_id") or "", "grant_name": g.get("grant_name") or "",
             "grant_code": g.get("grant_code") or "", "status": g.get("status") or "",
             "account": g.get("account") or acct.get("account_name", ""),
@@ -104,10 +103,8 @@ def _brief(g, ent, acct, renewals, y, today) -> dict:
             "fc_nfc": grant_fcra.for_grant(g, acct),
             "end_date": end.isoformat(), "end_year": grant_renewals.year_of(end, ent),
             "days_left": (end - today).days,
-            "soon": (end - today).days <= grant_renewals.RENEW_WINDOW_DAYS,
+            "soon": grant_renewals.in_window(end, today),
             "state": _state(g, renewals),
-            "renewal_id": nxt.get("grant_id") or "", "renewal_status": nxt.get("status") or "",
-            "renewal_amount": giving_export.funds_total(nxt, y + 1) if nxt else 0.0,
             # the grant's own money in the year before, the viewed year and the one after
             "yr": [giving_export.funds_total(g, n) for n in (y - 1, y, y + 1)],
             "last_amount": giving_export.funds_total(g, grant_renewals.year_of(end, ent))}
@@ -167,7 +164,7 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None, do
             st, ey = _state(g, renewals), grant_renewals.year_of(end, ent)
             if st == grant_renewals.NOT_STARTED and gave_again(aid, g.get("grant_id") or "", end):
                 continue
-            if ey == y and st != grant_renewals.NOT_RENEWING:
+            if ey == y and st == grant_renewals.NOT_STARTED and grant_renewals.in_window(end, today):
                 E["renewals"].append(_brief(g, ent, acct, renewals, y, today))
             elif y - LAPSE_YEARS <= ey < y and st != grant_renewals.STARTED and aid not in active \
                     and not corpus.is_donor(aid):

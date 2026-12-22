@@ -86,13 +86,11 @@ DATA = {"pipeline": {"AF India": {
     # year and did not renew.
     "renewals": [{"grant_id": "Z1", "grant_name": "Zeta Centre", "grant_code": "ZET-CEN", "account": "Zeta",
                   "account_id": "ACC-Zeta", "entity": "AF India", "end_date": "2027-03-31", "end_year": 27,
-                  "days_left": 100, "soon": True, "state": "not_started", "renewal_id": "", "renewal_status": "",
-                  "renewal_amount": 0, "yr": [60, 70, 0], "last_amount": 70, "grant_type": "CSR", "fc_nfc": "FC",
+                  "days_left": 100, "soon": True, "state": "not_started", "yr": [60, 70, 0], "last_amount": 70, "grant_type": "CSR", "fc_nfc": "FC",
                   "fr_poc": "TM-1", "status": "Signed"}],
     "lapsed": [{"grant_id": "K1", "grant_name": "Kappa Labs", "grant_code": "KAP-LAB", "account": "Kappa",
                 "account_id": "ACC-Kappa", "entity": "AF India", "end_date": "2026-03-31", "end_year": 26,
-                "days_left": -265, "soon": True, "state": "not_started", "renewal_id": "", "renewal_status": "",
-                "renewal_amount": 0, "yr": [80, 0, 0], "last_amount": 80, "grant_type": "Foundation", "fc_nfc": "FC",
+                "days_left": -265, "soon": True, "state": "not_started", "yr": [80, 0, 0], "last_amount": 80, "grant_type": "Foundation", "fc_nfc": "FC",
                 "fr_poc": "TM-1", "status": "Grant Complete / Ended"}],
     "individuals": [
         {"account_id": "ACC-P1", "account_name": "Pat", "fr_poc": "TM-1", "cur_fy": 10, "prev_fy": 5,
@@ -232,13 +230,14 @@ def test_each_lane_has_its_own_columns():
     assert lab("prospecting") == ["Account", "Stage", "Next move", "Priority", "Donor summary", "Days since", "Next step", "Next step owner", "FR POC",
                                   "Board POC", "Introduced by", "In stage since", "Funder interests", "Priority reason",
                                   "Type", "Giving till date"]
-    assert lab("renewals") == ["Account", "Stage", "Next move", "Next step", "Next step owner", "FR POC", "Ends", "Up for renewal"] + yrs \
+    assert lab("renewals") == ["Account", "Grant stage", "Renewal stage", "Next move", "Next step", "Next step owner", "FR POC", "Ends", "Up for renewal"] + yrs \
         + ["Type", "FC", "Last interaction", "Giving till date"]
     assert lab("lapsed") == ["Account", "Stage", "Next move", "Last gave", "Last amount", "FR POC", "Last interaction",
                              "Giving till date", "Type", "FC", "Next step", "Next step owner"]
     for tab in LANES:
         assert "Last interaction" not in lab(tab) or tab in ("committed", "renewals", "lapsed", "all"), tab
-        assert all(h not in lab(tab) for h in ("POC", "FR owner", "Next action owner", "Docs", "Overdue", "Other", "Renewal"))
+        assert all(h not in lab(tab) for h in ("POC", "FR owner", "Next action owner", "Docs", "Overdue", "Other"))
+        assert "Renewal stage" not in lab(tab) or tab == "renewals", tab
 
 
 def test_given_by_year_reads_gifts_by_year_else_the_won_grants_that_year():
@@ -302,20 +301,37 @@ def test_a_chase_shows_the_accounts_grants_in_other_stages():
     assert 'class="opacity-70"' in old, "an ended grant stays grey"
 
 
-def test_renewals_hold_ending_grants_renewal_asks_and_donors_due():
-    """Renewals: a grant ending this year with no renewal (rose: inside six months), the asks that
-    renew a grant (Renewal due), and a donor who gave last year but not yet this year."""
+def test_renewals_hold_the_grants_still_to_renew_and_donors_due():
+    """Renewals: a grant ending this year at Renewal required (rose: inside six months), and a donor
+    who gave last year but not yet this year. The asks that renew a grant are in Pipeline."""
     html = _render("renewals", pre=EXPAND + WITH_HIST)
     zeta = _acct(html, "Zeta")
-    assert "Not started" in zeta and "bg-rose-100" in zeta and "₹70" in zeta, "ends this year: this year's money is at stake"
+    assert "Renewal required" in zeta and "bg-rose-100" in zeta and "₹70" in zeta, "ends this year: this year's money is at stake"
     assert "go('grant','Z1')" in zeta, "one grant: the row opens it"
-    assert ">Epsilon<" in html and ">Renewal due<" in _acct(html, "Epsilon")
     ravi = _acct(html, "Ravi")
     assert "Due to renew" in ravi and "₹40" in ravi and "₹55" in ravi, "what they gave, and what is expected"
-    for gone in ("Gamma", "Eta", "Gita", "Lata", "Kappa"):
+    for gone in ("Epsilon", "Gamma", "Eta", "Gita", "Lata", "Kappa"):
         assert f">{gone}</a>" not in html, gone
-    assert _tile(html, "Renewals")[0] == "₹525", "Up for renewal: Zeta 70 + Epsilon's ask 400 + the 55 expected of Ravi"
-    assert "(1 not started)" in html
+    assert _tile(html, "Renewals")[0] == "₹125", "Up for renewal: Zeta 70 + the 55 expected of Ravi"
+
+
+def test_a_renewal_shows_the_grants_own_status_and_its_renewal_apart():
+    """Akshay, 22 Dec 2026: Renewal is a field of its own, not the grant's status."""
+    data = json.loads(json.dumps(DATA))
+    E = data["pipeline"]["AF India"]
+    ren = lambda **k: dict(E0, account="Iota", account_id="ACC-Iota", grant_code="", **k)  # noqa: E731
+    E0 = E["renewals"][0]
+    E["renewals"] = [ren(grant_id="I1", grant_name="Iota one", status="Signed"),
+                     ren(grant_id="I2", grant_name="Iota two", status="Grant Complete / Ended")]
+    html = _render_src("renewals", data, pre="window._shExp={'ACC-Iota':1};" + WITH_HIST)
+    heads = _sheet(html)[0]
+    cell = lambda row, h: re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)[heads.index(h)]  # noqa: E731
+    one, two, acct = _kid(html, "Iota one"), _kid(html, "Iota two"), _acct(html, "Iota")
+    assert ">Signed<" in cell(one, "Grant stage") and "Ended" in cell(two, "Grant stage")
+    for row in (one, two):
+        assert ">Renewal required<" in cell(row, "Renewal stage") and "_crOpen" in cell(row, "Renewal stage")
+    assert "go('grant','I1')" in one, "the row opens the grant it names"
+    assert ">Signed<" in cell(acct, "Grant stage") and "2 renewal required" in cell(acct, "Renewal stage")
 
 
 def test_a_person_whose_grant_ends_reads_due_to_renew_like_a_donor_with_no_grant():
@@ -347,7 +363,7 @@ def test_an_account_with_one_grant_edits_it_on_its_own_row():
     for f in ("status", "decision_date", "fc_nfc", "fy27_amount"):
         assert f'data-id="G10" data-f="{f}"' in eta, f
     assert "go('grant','G10')" in eta, "nothing to expand: the row opens the grant"
-    ep = _acct(_render("renewals"), "Epsilon")
+    ep = _acct(_render("pipeline"), "Epsilon")
     for f in ("status", "fc_nfc", "fy27_amount"):
         assert f'data-id="G6" data-f="{f}"' in ep, f
     gamma = _acct(_render("pipeline"), "Gamma")
@@ -440,11 +456,12 @@ def test_the_status_line_drops_zero_counts_and_the_old_caption():
     assert "need attention" not in html
 
 
-def test_pipeline_holds_new_money_only():
+def test_pipeline_holds_every_ask_new_or_renewing():
     pipe = _render("pipeline")
     assert ">Gamma<" in pipe and ">Eta<" in pipe, "new asks"
+    assert ">Renewal due<" in _acct(pipe, "Epsilon"), "a renewal ask sits in the lane of its own status"
     assert ">Neha<" not in pipe, "a person with no grant has no ask"
-    for other in ("Epsilon", "Zeta", "Ravi", "Delta", "Theta"):
+    for other in ("Zeta", "Ravi", "Delta", "Theta"):
         assert f">{other}<" not in pipe, other
     assert ">Theta<" in _render("cultivation") and ">Delta<" not in _render("cultivation")
 
@@ -458,8 +475,8 @@ def test_lane_rule_drops_ended_grants_with_no_money_this_year():
         f.write(js)
     r = subprocess.run(["node", f.name], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == ["", "committed", "", "pipeline", "renewals", ""], \
-        "a renewal ask on the AF USA mirror is off Renewals"
+    assert json.loads(r.stdout) == ["", "committed", "", "pipeline", "pipeline", ""], \
+        "a renewal ask on the AF USA mirror is in no lane"
 
 
 @pytest.mark.parametrize("tab,tile", [("committed", "Committed"), ("pipeline", "Pipeline")])
@@ -520,8 +537,8 @@ def _with_people_holding_grants() -> dict:
 
 @pytest.mark.parametrize("tab,people,orgs", [
     ("committed", ["P-CMT"], ["Acme", "Beta", "Example Fund"]),
-    ("pipeline", ["P-PIPE"], ["Gamma", "Eta"]),
-    ("renewals", ["P-REN", "P-END"], ["Epsilon", "Zeta"]),
+    ("pipeline", ["P-PIPE", "P-REN"], ["Gamma", "Eta", "Epsilon"]),
+    ("renewals", ["P-END"], ["Zeta"]),
     ("cultivation", ["P-CULT"], ["Theta"]),
     ("prospecting", ["P-LEAD", "P-OUT"], ["Delta"]),
     ("lapsed", ["P-LAP"], ["Kappa"])])
@@ -584,8 +601,8 @@ def test_tiles_count_a_person_with_a_grant_as_a_person():
     data = _with_people_holding_grants()
     html = _render_src("all", data)
     assert "3 orgs · 3 people" in _tile(html, "Committed")[1], "Acme, Beta, Example Fund; Pat, Gita, Asha"
-    assert "2 orgs · 1 person" in _tile(html, "Pipeline")[1]
-    assert _tile(html, "Renewals")[1] == "2 orgs (1 not started) · 3 people", "Epsilon, Zeta; Ravi and two Ashas"
+    assert "3 orgs · 2 people" in _tile(html, "Pipeline")[1]
+    assert _tile(html, "Renewals")[1] == "1 orgs · 2 people", "Zeta; Ravi and Asha"
     assert "2 people" in _tile(html, "Lapsed")[1], "Lata and Asha"
     for t in _tables(html):
         lane = re.search(r'data-lane="(\w+)"', t).group(1)

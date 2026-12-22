@@ -54,9 +54,9 @@ def _renewal(g, ctx):
     today = _dt.date.fromisoformat(ctx["today"][:10])
     if grant_renewals.needs_renewal(g, ctx["renewed"], today, ctx.get("funnel")):
         return fired("Renewal not started",
-                     f"Ends {str(g.get('end_date'))[:10]} and no renewal is linked to it. Start the "
-                     "renewal on the grant page, link the renewal you already made, or mark it "
-                     "Not renewing.")
+                     f"Ends {str(g.get('end_date'))[:10]} and no renewal is linked to it. Create the "
+                     "renewal grant on the grant page, link one you already made, or mark it "
+                     "No renewal needed.")
     return clear()
 
 
@@ -151,7 +151,7 @@ RULES = [
     Rule("CONCERN", "concern", "ai_read", COMMITTED, "amber", True, _concern, 30,
          "The AI read of the donor's channel and email raises a red or amber concern."),
     Rule("REN-NOTSTARTED", "renewal", "renewal", COMMITTED, "amber", True, _renewal, 50,
-         "The grant ends within six months (or has ended) and no renewal is started or ruled out."),
+         "The grant ends within 180 days (or has ended) and no renewal is started or ruled out."),
     Rule("CONTACT-30", D.FAMILY["CONTACT-30"], "meetings", COMMITTED, D.SEVERITY["CONTACT-30"], True,
          _contact, 83, "No email, WhatsApp, note or meeting with the donor for over a month."),
     Rule("FIELDS-STAGE", D.FAMILY["FIELDS-STAGE"], "details", OPEN_STAGES, D.SEVERITY["FIELDS-STAGE"], True,

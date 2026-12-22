@@ -1399,17 +1399,17 @@ gave way to the Lapsed stage in Dec 2026, below.) `grant_budget_flags.TOLERANCE`
 
 ### Giving stages (`giving_stages.py`, 21 Dec 2026)
 Six lanes on Giving instead of three: **Prospecting** (Qualified lead, Outreach made) →
-**Cultivation** (In conversation, Concept note) → **Pipeline** (new money: Sent, Final stages) →
+**Cultivation** (In conversation, Concept note) → **Pipeline** (asks: Renewal due, Sent, Final stages) →
 **Renewals** → **Committed** → **Lapsed**. `getPipeline` ends with `giving_stages.attach(out, …)`,
 which adds per entity:
 
 - `renewals`: every won grant (`grant_renewals.won`: committed, or Ended) whose `end_date` falls in
-  the viewed year (`grant_renewals.year_of`), unless `no_renewal`. State `not_started` / `started`
-  (a live grant renews it: `renewals_by_id`), the renewal's id, stage and next-year amount, the
+  the viewed year (`grant_renewals.year_of`) and whose Renewal field is still Renewal required (state
+  `not_started`: no `no_renewal`, and no live grant renews it, `renewals_by_id`). It carries the
   grant's three years, `days_left` and `soon` (inside `RENEW_WINDOW_DAYS`, which now only sets the
   colour).
 - `lapsed`: won grants that ended in the three years before the viewed year, not started (or
-  marked Not renewing), whose account has nothing live in the year in EITHER entity: no grant row
+  marked No renewal needed), whose account has nothing live in the year in EITHER entity: no grant row
   of the view in a funnel bucket, no open or won grant running into the year. (A funder that
   moved from AF India to giving through AF USA has not lapsed.) A gift-only donor carries
   `elsewhere` = "1" when they gave to the other entity more recently (`donor_renewal.primary`): that
@@ -1426,8 +1426,8 @@ which adds per entity:
 - `setDonorNoRenewal(user, account_id, on)` marks a gift-only donor Not renewing
   (`accounts.no_renewal`, TEXT flag, changelog).
 
-In the browser `_shLane` puts an open ask that renews a grant (Renewal due, or `renews_grant_id`,
-now in `GIVING_GRANT_FIELDS`) in Renewals and a Qualified lead / Outreach made in Prospecting.
+In the browser `_shLane` puts an open ask, renewing or new, in the lane of its own status, and a Qualified
+lead / Outreach made in Prospecting.
 The Renewals tile is drawn last, after All stages, in violet (`subBtn`'s `tone`, `_TILE`; Akshay, 22 Dec
 2026): apart from the funnel's teal, and not the red or amber that mean late or at risk here. It reads
 "Renewals due for " + `_yLabel` of the year AFTER the viewed one (FY28 on FY27, CY27 on 2026): a grant
@@ -1693,7 +1693,7 @@ Grant redesign PR 6: the grant's money in one box, page box key `money`, first i
 
 ### Renewals (`grant_renewals.py`, `apps_script/modules/grant_renewals.js`, December 2026)
 Two grant columns: `renews_grant_id` (the grant this one continues, same account) and `no_renewal`
-(TEXT flag). `needs_renewal`: committed (Approved / Signed), ends within `RENEW_WINDOW_DAYS` (183)
+(TEXT flag). `needs_renewal`: committed (Approved / Signed), ends within `RENEW_WINDOW_DAYS` (180)
 or already ended, not renewed by a live grant, not `no_renewal`. `compliance.health_context()`
 carries `renewed` and `compliance.flags` adds an amber *Renewal not started* flag (family
 `renewal`, an *other* issue; it does not make health red). `missing()` gives the Pipeline's ghost
@@ -1703,6 +1703,23 @@ creates the renewal through `server.saveRecord` (status Renewal due, term from t
 year's amount, `grant_guards.suggest_code`) and then links it. `suggestRenewalLinks` (read-only)
 ranks an unlinked Renewal due grant's candidates by shared words in name and cost centre, for a
 person to confirm. The grant page's **Renewal** box is `_grantRenewalCard(p)`.
+
+**Renewal is a field, not a status** (22 Dec 2026): Renewal required, Renewal grant created (a link) or No
+renewal needed. `setRenewalStatus(grant_id, status, renewal_id)` is the one write: `created` (links
+`renewal_id`, or creates the renewal), `not_needed` (refused while a grant renews it) or `required`
+(clears the mark and the link). Nothing new is stored: the link is `renews_grant_id` on the renewing
+grant. `committed_renewal.js` draws it (`_crField`, `_crOptions`, `_crSave`) on Giving's Renewals sheet and
+on the grant page. `giving_stages.grant_stages` lists only Renewal required, and `_shLane` puts the
+renewal grant in the lane of its own status.
+
+**Due 180 days before the end date, with a task** (`renewal_tasks.py`, 22 Dec 2026). `in_window` is the one
+test: the Renewals list, the flag, the next move and the field (*Due from ‹date›* before it;
+`_CR_DAYS` in `committed_renewal.js`) all use it. The nightly step `housekeeping step renewal_tasks` makes one
+task per grant on the Renewals lists (this year's and next year's), owned by the account's FR POC
+(`task_owner`), linked to the flag REN-NOTSTARTED. It skips a grant that has had one, one whose open task
+already says "renew", and one with the flag switched off. `settle` closes the task from the Renewal
+field and reopens it when the field goes back; it never reopens a task a person closed.
+`python -m renewal_tasks --dry-run` lists what the step would do. Tests: `tests/test_renewal_tasks.py`.
 
 ### Gifts in another currency (`fx.py`, December 2026)
 `getDashboard`'s individuals and institutions rollups convert each donation into the entity's

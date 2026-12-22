@@ -248,8 +248,8 @@ with status, account, entity, code, money and end date, and an **Open account �
 chips → **Issues and tasks** → **Details** (Status · Term and people · Classification · Renewal,
 two groups to a row on a wide screen; this was the right rail) → Funds · Budget by year · Line items
 · Projection → Documents · Reporting · Meetings · Comms plan · Notes · AI read → **MoU summary** last.
-There is no stat strip and no rail. An action sits in the section it acts on (Start renewal and Not
-renewing in Renewal), not in a bar at the top.
+There is no stat strip and no rail. An action sits in the section it acts on (the Renewal field
+in Renewal), not in a bar at the top.
 
 **The account page is one column too (18 Dec 2026)** (`renderDonor` / `_drawDonor`,
 `apps_script/modules/account_page.js`): header (name, stage and engagement chips, a meta line

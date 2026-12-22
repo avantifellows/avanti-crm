@@ -26,7 +26,7 @@ def _run(grants, rows=None, back=0):
     return out["AF India"]
 
 
-def test_renewals_hold_every_won_grant_ending_this_year_unless_marked_not_renewing():
+def test_renewals_hold_the_won_grants_ending_this_year_still_at_renewal_required():
     grants = [_g("A1", "Acme", "Signed", "2027-03-31", fy27_amount="100"),
               _g("B1", "Beta", "Approved", "2027-03-31", fy27_amount="200"),
               _g("B2", "Beta", "Renewal due", "2028-03-31", fy28_amount="250", renews_grant_id="B1"),
@@ -34,11 +34,10 @@ def test_renewals_hold_every_won_grant_ending_this_year_unless_marked_not_renewi
               _g("A2", "Acme", "Signed", "2028-03-31")]                 # ends next year: not yet
     E = _run(grants)
     by = {r["grant_id"]: r for r in E["renewals"]}
-    assert set(by) == {"A1", "B1"}
+    assert set(by) == {"A1"}, "off the list once a renewal grant is created (B1) or no renewal is needed (G1)"
     assert by["A1"]["state"] == "not_started" and by["A1"]["soon"] and by["A1"]["days_left"] == 100
     assert by["A1"]["yr"] == [0.0, 100.0, 0.0] and by["A1"]["account_id"] == "ACC-ACME"
-    assert by["B1"]["state"] == "started" and by["B1"]["renewal_id"] == "B2"
-    assert by["B1"]["renewal_status"] == "Renewal due" and by["B1"]["renewal_amount"] == 250.0
+    assert by["A1"]["status"] == "Signed", "its own status, not its renewal's"
 
 
 def test_lapsed_is_a_won_grant_that_ended_in_the_last_three_years_with_nothing_live():

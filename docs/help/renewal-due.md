@@ -30,10 +30,9 @@ ask Claude to create or update them.
 
 ## Where you see it
 
-- **Giving → Renewals**: viewing this year, each grant that ends this year shows its renewal
-  (*Not started*, or *Started* with this ask's stage and amount). Viewing next year (the year
-  dropdown's first option), the Renewal due grants with next year's money are rows of their own in
-  **Renewals**.
+- **Giving → Pipeline**, in the year its money is in: for next year's asks, pick next year in the year
+  dropdown (its first option). The grant being renewed shows *Renewal grant created* on its own page and
+  *Renewal started* on the **Committed** sheet, each with a link to this ask. It leaves the **Renewals** list.
 - **The donor page:** the grant shows with a Renewal due pill and **70%** in the Prob column.
 - **Cost Centres, Agreements (with pipeline), the comms grid (pipeline scope) and the daily brief**
   all count it as pipeline, the same as Sent.
