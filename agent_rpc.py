@@ -81,6 +81,7 @@ from fastapi.responses import JSONResponse
 
 import agent_permissions
 import grant_move
+import grant_rename
 import webdb
 from apierrors import UserError
 
@@ -415,7 +416,6 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
                          f"(allowed: {', '.join(sorted(allowed))})")
     tbl, key = server._TBL[table], server.SCHEMA[table]["key"]
     clean = _clean_all(server, table, patch, row_id=str(row_id))
-    carried = []
     with webdb._conn() as c:
         if confirm:
             c.execute("BEGIN IMMEDIATE")       # re-read and write under one lock: the fingerprint holds
@@ -428,9 +428,7 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
         fp = _fp({"cur": cur, "new": clean})   # binds the values previewed: confirm can't swap them
         name = row.get("account_name") or row.get("full_name") or row.get("grant_name") or \
             row.get("title") or row.get("name") or row_id
-        renamed = next((d for d in diff if (table, d["field"]) == ("Grants", "grant_name")), None)
-        if renamed:
-            carried = _grant_tasks(c, row, renamed["old"])
+        renamed = grant_rename.plan(row, clean) if table == "Grants" else None   # its tasks, or a refusal
         # A grant's account carries what hangs off it, or refuses (grant_move.py, as on the website).
         to = next((d["new"] for d in diff if (table, d["field"]) == ("Grants", "account")), "")
         move = grant_move.plan(row, grant_move._account_named(to), clean.get("grant_name", "")) if to else None
@@ -440,7 +438,7 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
         phrase = _money_phrase(table, f"{name} ({row_id})", dict(row, **{k: v for k, v in clean.items()
                                                                           if k == "currency"}), diff)
         if not confirm:
-            extra = {"tasks_carried": len(carried)} if renamed else {}
+            extra = grant_rename.told(renamed)
             if move:
                 extra["move"] = {k: v for k, v in grant_move.describe(move).items() if k in ("moves", "stays", "after")}
             if phrase:
@@ -457,8 +455,8 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
         if diff:
             sets = ", ".join(f'"{d["field"]}" = ?' for d in diff)
             c.execute(f'UPDATE "{tbl}" SET {sets} WHERE "{key}" = ?', [d["new"] for d in diff] + [row_id])
-        for tid in carried:   # tasks name their grant: carry them to the new name in the same write
-            c.execute('UPDATE tasks SET "grant" = ? WHERE task_id = ?', (renamed["new"], tid))
+        if renamed:   # tasks name their grant: carry them to the new name in the same write
+            grant_rename.apply(c, renamed)
         if move:
             grant_move.apply(c, move, user)
     edits = [d for d in diff if not (move and d["field"] == "account")]   # grant_move.log writes that one
@@ -466,9 +464,8 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
         webdb.log_change(tbl, str(row_id), "edit", user, edits)
     if move:
         grant_move.log(move, user)
-    for tid in carried:
-        webdb.log_change("tasks", tid, "rename-cascade", user,
-                         [{"field": "grant", "old": renamed["old"], "new": renamed["new"]}])
+    if renamed:
+        grant_rename.log(renamed, user)
     if table == "Grants" and any(d["field"] == "grant_code" for d in diff):
         server._gg.apply_code(server._rows("grants"), str(row_id), clean["grant_code"], user)   # parks dead dups
     out = {"ok": True, "record": name, "written": diff}
@@ -478,23 +475,10 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
         webdb.log_change("accounts", str(row_id), "rename-cascade", user,
                          [{"field": "refs", "old": acc_rename["old"], "new": f"{acc_rename['new']} ({n} rows)"}])
         out["links_carried"] = n
-    if renamed:
-        out["tasks_carried"] = len(carried)
+    out.update(grant_rename.told(renamed))
     if move:
         out["moved_with_it"] = grant_move.carried(move)
     return out
-
-
-def _grant_tasks(c, grant: dict, old_name: str) -> list:
-    """Task ids that name this grant: same grant name on the grant's account, plus account-less
-    tasks with that name when no other grant shares it (else they are not provably this one's)."""
-    if not old_name:
-        return []
-    shared = c.execute('SELECT 1 FROM grants WHERE grant_name = ? AND grant_id <> ?',
-                       (old_name, grant.get("grant_id"))).fetchone()
-    q = 'SELECT task_id FROM tasks WHERE "grant" = ? AND (account = ?' + \
-        ("" if shared else " OR IFNULL(account, '') = ''") + ")"
-    return [r[0] for r in c.execute(q, (old_name, grant.get("account") or "")).fetchall()]
 
 
 def _note_target(tid: str) -> tuple:

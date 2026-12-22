@@ -295,6 +295,11 @@ A renewal made before December 2026 has no link yet: set **Renews** on it once.
 
 ## Watch out
 
+- **Renaming a grant takes its tasks along.** Tasks find their grant by its name. A renewal starts with
+  the name of the grant it renews, so until you rename one of them, both show the same tasks. When you
+  do, the tasks stay with the grant that keeps the name, and a message says how many. To move one, edit
+  the task and pick the other grant. A name that another grant on the account already uses is refused
+  if either has tasks, because they would mix.
 - A grant links to its account **by name**. Renaming the account carries its grants along; putting a
   grant under a different account is **Move to another account** (above).
 - Tagging a cost centre that isn't a real budget line shows up as **Unmatched** in Cost Centres

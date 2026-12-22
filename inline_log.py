@@ -11,6 +11,7 @@ column, blank until 22 Dec 2026, now holds the previous value.
 """
 from __future__ import annotations
 
+import grant_rename
 import webdb
 
 
@@ -18,12 +19,18 @@ def _s(v) -> str:
     return "" if v is None else str(v)
 
 
-def write(table: str, key: str, row_id, field: str, value, user: str) -> None:
-    """Set one field on one row, logged as an inline edit. The caller has validated it."""
-    before = webdb.one(table, key, row_id) or {}
-    webdb.update_fields(table, key, row_id, {field: value})
+def write(table: str, key: str, row_id, field: str, value, user: str) -> dict:
+    """Set one field on one row, logged as an inline edit. The caller has validated it. Returns what
+    else the save did, for the caller to pass on: a grant's name takes its tasks along
+    (grant_rename.py)."""
+    before, more = webdb.one(table, key, row_id) or {}, {}
+    if (table, field) == ("grants", "grant_name"):
+        more = grant_rename.save(row_id, {field: value}, user)
+    else:
+        webdb.update_fields(table, key, row_id, {field: value})
     webdb.log_change(table, str(row_id), "inline-edit", user,
                      [{"field": "", "old": _s(before.get(field)), "new": f"{field}={value}"}])
+    return more
 
 
 def bulk_status(grant_id: str, fields: dict, user: str) -> None:

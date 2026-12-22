@@ -450,7 +450,7 @@ function _inlineTextEdit(span,kind,id,field,dlId){
   var done=false;
   inp.onblur=function(){if(done)return;done=true;var nv=inp.value,old=span.innerHTML;if(nv===cur){inp.replaceWith(span);return;}   // nothing changed: nothing to save
     var undo=function(){span.innerHTML=old;if(mon)span.setAttribute('data-raw',cur);};   // a refused save must not stay on screen
-    runF('setInlineField',[kind,id,field,nv],function(res){if(!res||!res.ok){_toast('Save failed',true);undo();}else{_lvPatchCache(kind,id,field,mon&&res.value!=null?res.value:nv);_toast(field+' updated');}},undo);
+    runF('setInlineField',[kind,id,field,nv],function(res){if(!res||!res.ok){_toast('Save failed',true);undo();}else{_lvPatchCache(kind,id,field,mon&&res.value!=null?res.value:nv);_toast(res.note||field+' updated');}},undo);
     if(mon)span.setAttribute('data-raw',nv);span.innerHTML=nv?esc(mon?fmtMoney(gnum(nv),span.getAttribute('data-money')):nv):'<span class="text-zinc-400">—</span>';inp.replaceWith(span);};
   span.replaceWith(inp);inp.focus();inp.select();
 }

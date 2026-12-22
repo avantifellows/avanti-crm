@@ -1912,7 +1912,8 @@ showed it, and `getGrantPage`'s `switch_offs` was sent and not drawn.
 - **`inline_log.write`** does `setInlineField`'s write and logs the previous value in `old`, which
   used to be blank; `field` stays blank and `new` stays `field=value`, because `summaries.py`,
   `flag_tasks._sets` and `donor_file_classify` read that shape. `inline_log.bulk_status` does the
-  same for `bulkSetGrantStatus` and logs the MoU link it sets.
+  same for `bulkSetGrantStatus` and logs the MoU link it sets. A grant's name goes through
+  `grant_rename.save`, which takes its tasks along.
 - **Not in the log**: calendar-pulled meetings, comms-sheet imports, defaults by kind of grant,
   a report series deleted whole (its rows never named the grant), and what startup migrations change.
 
@@ -2037,8 +2038,17 @@ from the grant page. Learn page: `docs/help/grant-tasks.md`.
   → `setAccountTaskStatus`, both with Undo; `followup` → `resolveQuestion`, `concern` →
   `resolveConcern`, no Undo), and rows of other stores get **Open** through `o.go`.
 - **Keyed by grant name.** Flag tasks find their grant by name and account, as the Tasks form stores
-  every manual task, so they follow a grant rename exactly as manual tasks do (`agent_rpc` carries
-  tasks across a rename made from chat).
+  every manual task, so they follow a grant rename exactly as manual tasks do.
+- **Renaming a grant** (`grant_rename.py`). One rule for every write of `grants.grant_name`:
+  `setInlineField` (through `inline_log.write`), `saveRecord` on an edit, and `agentPatch`. Until
+  22 Dec 2026 only the connector carried the tasks, so a rename on the page left them on the old name
+  and `flag_tasks.tasks_of` no longer found them. The grant and its tasks are written in one
+  transaction; each task is logged as `rename-cascade` with the name it had. A task that holds the
+  grant's id needs nothing. **Two live grants of one name on one account** (routine: `startRenewal`
+  copies the name) show the same tasks, and nothing on a task says whose it is. So renaming one leaves
+  the tasks with the grant that keeps the name (`tasks_left` and a `note` say so on the page and in Claude, `saveRecord`
+  does not report it; the connector used to take them all), and renaming a grant to a name another live grant there has is refused when either
+  has tasks. A blank name is refused. `tests/test_grant_rename.py` runs each rule through all three ways.
 
 ### Grant page redesign: the cleanup PR (December 2026)
 The last PR of `docs/PLAN-grant-page-redesign.md` (section 6, "What gets removed"), plus the account
@@ -4444,7 +4454,7 @@ X-Acting-User: owner@example.org             (the connector's OAuth subject)
   also `account_id`, `grant` → `grant_id`, `comms_poc`) take an id or exact name of a LIVE row
   (`_match`). `account_name` refuses commas and a name another account holds, then cascades through
   `webdb.rename_account` (grants, tasks, contacts, comms rows); `grant_name` carries the grant's tasks
-  (`_grant_tasks`). Money is open to `agent_write` too (12 Nov 2026): `fy*_amount` / `fy*_carry`
+  (`grant_rename.py`). Money is open to `agent_write` too (12 Nov 2026): `fy*_amount` / `fy*_carry`
   (`clean_amount`), `entity`, `currency`, `grant_code` (`require_code` + `assert_unique` on preview,
   `apply_code`'s archived-dup parking after the confirm), `cost_centre` (`assert_no_flex_conflict`),
   a grant's `account` (live account), account `type` / `fc_nfc`. **Money needs a specific

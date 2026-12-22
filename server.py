@@ -52,7 +52,7 @@ import gazetteer                     # GeoNames city gazetteer: structured locat
 import partner_links, ea_links       # contacts.partner_id: two-way contact link; ea_to_contact_id: whose EA (both via saveRecord)
 import private_contacts, google_contacts, google_tasks_sync  # per-user PRIVATE address book (owner-gated) + its Google sync; CRM tasks → Google Tasks
 import contact_phones, email_sync    # admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
-import donor_hints, inline_log, grant_log, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, cultivation, giving_history, grant_renewals, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, deploy_pause, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events, flag_suppressions, grant_view, flag_tasks, giving_stages  # giving_stages: the Renewals and Lapsed lanes of Giving, each grant's weighted ask; flag_tasks: tasks linked to flags, closed with a note (grant page PR 5); grant_view: getGrantPage, everything the grant page draws in one call; flag_suppressions: Don't flag / Not needed with a note, and admin defaults by kind of grant; account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; deploy_pause: the CRM pauses while a deploy runs; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
+import donor_hints, inline_log, grant_rename, grant_log, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, cultivation, giving_history, grant_renewals, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, deploy_pause, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events, flag_suppressions, grant_view, flag_tasks, giving_stages  # giving_stages: the Renewals and Lapsed lanes of Giving, each grant's weighted ask; flag_tasks: tasks linked to flags, closed with a note (grant page PR 5); grant_view: getGrantPage, everything the grant page draws in one call; flag_suppressions: Don't flag / Not needed with a note, and admin defaults by kind of grant; account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; deploy_pause: the CRM pauses while a deploy runs; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
 import location_resolve, contact_segments, corpus  # free-text location -> geoname_id; the Contacts list's six-way Segment; corpus gifts
 import grant_budget_flags             # per-grant 'No budget' / 'Amount Mismatch' against the budget app
 import db_backup                      # debounced + rotated on-disk restore points before merges
@@ -4386,8 +4386,8 @@ def saveRecord(user, payload):
             # {} — that "changes" every field, writes a phantom changelog entry, and
             # update_fields matches 0 rows while the caller sees success (silent loss).
             return {"error": "This record no longer exists (it may have been merged or deleted). Reload and try again."}
-        if tbl == "grants" and "grant_code" in fields:
-            # A partial dict would BLANK the code (footgun #2), so keep the stored one.
+        if tbl == "grants" and "grant_code" in fields:   # (a blank code keeps the stored one: footgun #2)
+            grant_rename.check(old, fields["grant_name"])
             fields["grant_code"] = (_gg.apply_code(_rows("grants"), rowid, fields["grant_code"], user)
                                     if _gg.norm(fields["grant_code"]) else _gg.norm(old.get("grant_code")))
         if tbl == "grants":
@@ -4404,7 +4404,7 @@ def saveRecord(user, payload):
         # when deciding whether anything real changed, or every no-op save writes a changelog row.
         real = [c for c in changes if c["field"] != "updated_at"]
         if real:
-            webdb.update_fields(tbl, key, rowid, fields)
+            grant_rename.save(rowid, fields, user) if tbl == "grants" else webdb.update_fields(tbl, key, rowid, fields)
             webdb.log_change(tbl, rowid, "edit", user, real)
             # Renaming an account cascades to everything that references it by
             # name (grants/contacts/tasks) so links never go stale.
@@ -7607,8 +7607,7 @@ def setInlineField(user, kind, idv, field, value):
         value = _gg.clean_amount(field, value)
         if field in ("cost_centre", "grant_flexibility", "entity", "currency"):
             _gg.assert_grant_rules(dict(webdb.one("grants", "grant_id", idv) or {}, **{field: value}))
-    inline_log.write(tbl, key, idv, field, value, user)   # logs the old value too
-    return {"ok": True, "value": value}
+    return {"ok": True, "value": value, **inline_log.write(tbl, key, idv, field, value, user)}   # logs the old value too
 
 
 def bulkSetInlineField(user, kind, ids, field, value):
