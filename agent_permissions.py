@@ -126,6 +126,9 @@ NEVER = frozenset({
     # A person's word that a flag does not apply, with their note (flag_suppressions.py): a chat must
     # not quietly switch the CRM's warnings off. Widen to a group only if the owner asks.
     "dontFlag", "setNotNeeded", "liftSuppression", "setFlagDefault", "dismissConcern",
+    # The grant page's own dialogs. A chat makes the same changes with agentPatch (account, grant_code),
+    # through the same code (grant_move.py), behind its money confirmation.
+    "getGrantMove", "moveGrant", "getGrantCodeChange", "changeGrantCode",
 })
 GROUP_OF = {m: g for g, (_, _, _, ms) in GROUPS.items() for m in ms}
 
@@ -189,7 +192,8 @@ def getAgentPermissions(user):
                         "allowed": True},
                        {"label": "Never", "blurb": "Team and permissions (this grid too), deploys, linking a "
                         "bank through Stripe, phone numbers, PANs, a private address book, FR's check of a grant's "
-                        "line budgets against its MoU",
+                        "line budgets against its MoU, the grant page's move and change-code dialogs (Claude previews and "
+                        "confirms those changes its own way)",
                         "methods": sorted(NEVER & set(server.RPC)), "allowed": False}]}
 
 

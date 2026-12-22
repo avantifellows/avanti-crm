@@ -281,9 +281,15 @@ into a `<details>` with their notes. The counts are the server's, equal to Givin
 
 - **Inline edit on the view, not a form.** Both pages edit their fields in place
   (`setInlineField`, whitelisted in `_INLINE_EDIT`; the account's type, giving vehicle and
-  cultivation fields through their own RPCs). Each header still has a bordered **Edit account** /
-  **Edit grant** button that opens the full form for the name and the rarer fields (the account's
-  **All fields…** link in Details opens the same form).
+  cultivation fields through their own RPCs). The grant page has **no Edit button**: every form field
+  has a place on it (`tests/test_field_stages.py` fails when one does not). The account's header still
+  has a bordered **Edit account** button for the name and the rarer fields (the **All fields…** link in
+  Details opens the same form).
+- **A change with side effects asks first, and the server writes the words.** Moving a grant to
+  another account and changing a won grant's code open a dialog (`grant_move.js`): a preview RPC
+  returns what moves, stays and changes, the dialog prints it, and the write takes the preview's
+  fingerprint, so what was confirmed is what is written. A refusal lists every reason at once, with no
+  button to go on. Errors show inside the dialog, not as a toast behind its cover.
 - **A fact lives in one place.** The engagement score is in Details, not repeated in a section.
 
 ### The client-side engine (no refetch on redraw)

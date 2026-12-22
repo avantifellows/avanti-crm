@@ -39,6 +39,7 @@ from datetime import date
 import flag_engine
 import flag_suppressions
 import flag_tasks
+import grant_move
 import task_states
 import webdb
 from apierrors import UserError
@@ -245,7 +246,8 @@ def _rows(log: _Log) -> tuple[dict, dict]:
             params += sorted(some)
     with webdb._conn() as c:
         got = [dict(r) for r in c.execute(
-            f"SELECT * FROM changelog WHERE {' OR '.join(where)} ORDER BY ts, rowid", params).fetchall()]
+            f"SELECT * FROM changelog WHERE IFNULL(action,'') <> ? AND ({' OR '.join(where)}) ORDER BY ts, rowid",
+            [grant_move.CASCADE, *params]).fetchall()]       # a move is one event, the grant's own
     return recs, got
 
 
@@ -253,14 +255,15 @@ def _deleted_tasks(g: dict) -> set:
     """Tasks that were on this grant and are gone: the log's own add rows name the grant and account."""
     gid, name, acct = _s(g.get("grant_id")), _s(g.get("grant_name")), _s(g.get("account"))
     names = [n for n in (gid, name) if n]
+    accts = [acct, *grant_move.past_accounts(gid)]
     ids = {_s(r["row_id"]) for r in webdb.rows(
         "changelog", f"table_name='tasks' AND field='grant' AND new IN ({','.join('?' * len(names))})", tuple(names))}
     out = set()
     for tid in ids:
         if webdb.one("tasks", "task_id", tid):
             continue        # still there: tasks_of says whether it is this grant's
-        if webdb.rows("changelog", "table_name='tasks' AND row_id=? AND ((field='account' AND new=?) "
-                      "OR (field='grant' AND new=?))", (tid, acct, gid)):
+        if webdb.rows("changelog", "table_name='tasks' AND row_id=? AND ((field='account' "
+                      f"AND new IN ({','.join('?' * len(accts))})) OR (field='grant' AND new=?))", (tid, *accts, gid)):
             out.add(tid)
     return out
 
@@ -317,6 +320,11 @@ def _grant_rows(log: _Log, rows: list[dict]) -> None:
                     log.add(kind="note", text="Note", note=_new(c), **meta)
             elif a == "merge":
                 log.add(kind="grant", text="Merged into another grant", **meta)
+            elif a == grant_move.MOVE:       # two rows: the account, and what went with the grant
+                if f == "account":
+                    went = next((_new(x) for x in grp if _s(x.get("field")) == "carried"), "")
+                    log.add(kind="grant", text=f"Moved from {old or 'no account'} to {new}",
+                            note=f"With it: {went}" if went else "", **meta)
             elif f == "renews_grant_id":
                 log.add(kind="renewal", text=f"Set as the renewal of {log.grant_name(new)}" if new
                         else "No longer the renewal of " + (log.grant_name(old) if old else "another grant"), **meta)

@@ -1,6 +1,6 @@
 """Details by stage (field_stages.py) and Documents with Not needed (grant_documents.py), grant page
 redesign PR 7. The rule that matters most: hiding a field is display only. A hidden field keeps its
-value through an inline edit and through a full-record saveRecord edit from the Edit form.
+value through an inline edit and through a full-record saveRecord edit.
 
 Fake data only: Example Foundation, EXF-ORG, Test Donor.
 """
@@ -53,6 +53,39 @@ def test_board_4_choices():
     assert m("mou_status", "committed") == "move" and FS.BY_KEY["mou_status"]["box"] == "documents"
     # A blank status hides nothing.
     assert all(m(f["key"], "") == "show" for f in FS.FIELDS)
+
+
+def test_no_field_of_the_grants_own_is_read_only_but_the_code():
+    """The page has no Edit form, so a `view` field could not be corrected anywhere. Before 22 Dec 2026
+    an ended grant's term, cost centres and entity were view, and only the form reached them."""
+    for f in FS.FIELDS:
+        views = [s for s in FS.STAGES if f["modes"][s] == FS.VIEW]
+        assert not views or f.get("scope") == "account" or f["key"] == "grant_code", (f["key"], views)
+
+
+# The create form's fields that Details does not draw, and where the page edits them.
+_ELSEWHERE = {
+    "account": "_gMoveOpen(", "grant_name": "'grant_name'", "status": "statusMenu(", "notes": "'notes'",
+}
+
+
+def test_every_form_field_edits_somewhere_on_the_page():
+    """What the Edit grant form could change, the page can (Akshay, 22 Dec 2026). A field added to the
+    form's SCHEMA must get a place on the page, or this fails."""
+    import server
+    from flag_rules_docs import DOCUMENTS
+    drawn = {c for f in FS.FIELDS for c in f["cols"]} | {c for _, c in DOCUMENTS}
+    page = "".join((MODS / f).read_text() for f in ("grant_page.js", "grant_move.js", "grant_money.js", "grant_budget.js"))
+    allowed = server._INLINE_EDIT["grant"][2]
+    for f in server.SCHEMA["Grants"]["fields"]:
+        n = f["name"]
+        if f.get("auto"):
+            continue
+        if n in _ELSEWHERE:
+            assert _ELSEWHERE[n] in page, n
+        else:
+            assert n in drawn or server._gg.is_money_field(n) or f"'{n}'" in page, f"{n} edits nowhere on the grant page"
+            assert n in allowed, f"{n} has no single-field save"
 
 
 def test_board_poc_shows_at_every_stage_and_is_read_only():
@@ -112,8 +145,8 @@ def _hidden_cols(g):
 
 @pytest.mark.parametrize("status", ["Signed", "Rejected"])
 def test_a_hidden_field_keeps_its_value_through_every_edit(crm_full, status):
-    """Hiding is display only. Committed hides the pipeline dates (not on the Edit form);
-    Lost hides FC/NFC, Ops POC and the money terms (on the Edit form). Both kinds survive."""
+    """Hiding is display only. Committed hides the pipeline dates (not on the form); Lost hides
+    FC/NFC, Ops POC and the money terms (on the form). Both kinds survive."""
     import server
     import webdb
     _seed(webdb, status)
@@ -126,7 +159,7 @@ def test_a_hidden_field_keeps_its_value_through_every_edit(crm_full, status):
     g = webdb.one("grants", "grant_id", "GR-EXF")
     assert {c: g[c] for c in hidden} == hidden and g["grant_type"] == "CSR"
 
-    # 2. The Edit form sends every form field (saveRecord on edit is full-record): hidden ones come
+    # 2. A form save sends every form field (saveRecord on edit is full-record): hidden ones come
     # back with their stored values; columns not on the form are never written.
     cfg = server.getFormConfig(USER, "Grants", "GR-EXF")
     values = {f["name"]: f["value"] for f in cfg["fields"] if not f.get("auto")}
@@ -140,7 +173,7 @@ def test_a_hidden_field_keeps_its_value_through_every_edit(crm_full, status):
 
 
 def test_grant_details_js_never_sends_a_partial_record():
-    """The box edits through the inline single-field writers and the full Edit form, never a
+    """The box edits through the inline single-field writers, never a
     saveRecord of its own (a partial values dict would blank every field it leaves out)."""
     from pathlib import Path
     import re
@@ -234,7 +267,7 @@ from pathlib import Path  # noqa: E402
 MODS = Path(__file__).resolve().parent.parent / "apps_script" / "modules"
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 _JS = r"""
-var window=globalThis;window.ME={lists:{},all_people:[],can_admin:false};var CAN=true;function _canEdit(){return CAN;}
+var window=globalThis;window.ME={lists:{},all_people:[],can_admin:false};var CAN=true;function _canEdit(){return CAN;}function _arch(v){return !!v;}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
 function aesc(s){return esc(s).replace(/'/g,"\\'");}
 function _who(e){return {'fr@example.org':'Asha Example','board@example.org':'Test Board'}[e]||'';}
@@ -248,7 +281,7 @@ function _ccDisplay(i,v){return '<i data-f="cost_centre">'+esc(v||'')+'</i>';}fu
 
 
 def _node(expr: str, p: dict):
-    src = _JS + "".join((MODS / f).read_text() + "\n" for f in ("ui_table.js", "grant_details.js", "grant_documents.js"))
+    src = _JS + "".join((MODS / f).read_text() + "\n" for f in ("ui_table.js", "grant_move.js", "grant_details.js", "grant_documents.js"))
     js = src + f"\nvar P={json.dumps(p)};process.stdout.write(JSON.stringify({expr}));"
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
@@ -283,6 +316,21 @@ def test_details_draws_each_stage_and_lists_the_rest_under_show_all(status, show
     for lab in hidden:
         assert f'data-l="{lab}"' not in main and f'data-l="{lab}"' in rest, (status, lab)
     assert 'data-l="Status"' not in h, "status shows once, in the header"
+
+
+@needs_node
+@pytest.mark.parametrize("status", ["Concept note", "Sent", "Signed", "Grant Complete / Ended", "Rejected", ""])
+def test_every_grant_field_in_details_has_an_editor_at_every_stage(status):
+    p = _page(status=status, grant_flexibility="Restricted")
+    h = "".join(_node(f"{x}", p) for x in ("_gDetailsHtml(P,_gOpts(P.grant))", "_gMovedRow(P,_gOpts(P.grant),'meetings')",
+                                          "_gDocumentsHtml(P,_gOpts(P.grant))"))
+    for f in FS.FIELDS:
+        if f.get("scope") == "account" or f["key"] in ("renewal", "budget_app"):
+            continue
+        if f["key"] == "grant_code" and "data-change-code" in h:
+            continue
+        for c in f["cols"]:
+            assert f'data-f="{c}"' in h, (status, c)
 
 
 @needs_node

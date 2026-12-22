@@ -12,11 +12,13 @@ Settings → Lists lands in the right column. The out bucket splits by status: E
 
 MODES, per field and stage:
   show   shown and edited in place in Details
-  view   shown, not edited in place (still editable from the Edit form)
+  view   shown, not edited in place. Only the grant code once won (Change code asks first,
+         grant_move.py) and the account's people on a grant that is over (set them on the account)
   move   shown in another box instead (`box`); Details draws it until that box claims it
   hide   not shown, except under "Show all fields"
-HIDING IS DISPLAY ONLY. Nothing is cleared: a hidden field keeps its value, the Edit form still
-holds every field, and saveRecord on edit is full-record, so the page never sends a partial one.
+HIDING IS DISPLAY ONLY. Nothing is cleared: a hidden field keeps its value and edits under "Show all
+fields". The page has no Edit form (22 Dec 2026), so a grant's own field that is `view` somewhere
+could not be corrected there at all: every one but the code is `show`, `move` or `hide`.
 
 Status is not here: it shows once, in the page header. Board POC is the account's, read-only on
 the grant at every stage. AF USA grants are not in the Budget app, so cost centres and the money
@@ -57,36 +59,36 @@ FIELDS = [
     {"key": "decision_date", "label": "Decision date", "cols": ["decision_date"], "group": "Pipeline",
      "modes": _modes(HIDE, SHOW, HIDE, HIDE, HIDE)},
     {"key": "term", "label": "Term", "cols": ["start_date", "end_date"], "group": "Term and people",
-     "modes": _modes(HIDE, SHOW, SHOW, VIEW, HIDE)},
+     "modes": _modes(HIDE, SHOW, SHOW, SHOW, HIDE)},
     {"key": "fr_poc", "label": "FR POC", "cols": ["fr_poc"], "group": "Term and people", "scope": "account",
      "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
     {"key": "board_poc", "label": "Board POC", "cols": ["board_poc"], "group": "Term and people",
      "scope": "account", "readonly": True, "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
     {"key": "ops_poc", "label": "Ops POC", "cols": ["ops_poc"], "group": "Term and people",
-     "modes": _modes(HIDE, HIDE, SHOW, VIEW, HIDE)},
+     "modes": _modes(HIDE, HIDE, SHOW, SHOW, HIDE)},
     {"key": "comms_cadence", "label": "Meeting cadence", "cols": ["comms_cadence"], "group": "Term and people",
      "box": "meetings", "modes": _modes(HIDE, HIDE, MOVE, HIDE, HIDE)},
     {"key": "grant_code", "label": "Grant code", "cols": ["grant_code"], "group": "Classification",
      "modes": _modes(SHOW, SHOW, VIEW, VIEW, VIEW),
-     "why": "The Budget app joins on it: once won, change it from the Edit form."},
+     "why": "The Budget app joins on it: once won, Change code asks first."},
     {"key": "grant_type", "label": "Donor type", "cols": ["grant_type"], "group": "Classification",
-     "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
+     "modes": _modes(SHOW, SHOW, SHOW, SHOW, SHOW)},
     {"key": "fc_nfc", "label": "FC / NFC", "cols": ["fc_nfc"], "group": "Classification",
-     "modes": _modes(HIDE, SHOW, SHOW, VIEW, HIDE)},
+     "modes": _modes(HIDE, SHOW, SHOW, SHOW, HIDE)},
     {"key": "currency", "label": "Currency", "cols": ["currency"], "group": "Classification",
-     "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
+     "modes": _modes(SHOW, SHOW, SHOW, SHOW, SHOW)},
     {"key": "entity", "label": "Entity", "cols": ["entity"], "group": "Classification",
-     "modes": _modes(SHOW, SHOW, SHOW, VIEW, VIEW)},
+     "modes": _modes(SHOW, SHOW, SHOW, SHOW, SHOW)},
     {"key": "cost_centre", "label": "Cost centres", "cols": ["cost_centre"], "group": "Money terms",
-     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "grant_flexibility", "label": "Flexibility", "cols": ["grant_flexibility", "flexibility_description"],
-     "group": "Money terms", "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "group": "Money terms", "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "line_item_adherence", "label": "Line-item adherence", "cols": ["line_item_adherence"],
-     "group": "Money terms", "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "group": "Money terms", "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "utilisation", "label": "Utilisation rule", "cols": ["utilisation"], "group": "Money terms",
-     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "surplus_use", "label": "Reserves and surplus", "cols": ["surplus_use"], "group": "Money terms",
-     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, VIEW, HIDE)},
+     "box": "budget", "modes": _modes(HIDE, HIDE, MOVE, SHOW, HIDE)},
     {"key": "budget_app", "label": "Budget", "cols": [], "group": "Money terms", "box": "budget",
      "modes": _modes(HIDE, HIDE, MOVE, HIDE, HIDE)},
     {"key": "renewal", "label": "Renewal", "cols": ["renews_grant_id", "no_renewal"], "group": "Renewal",
