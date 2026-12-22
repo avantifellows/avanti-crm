@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**22 Dec 2026 · Yearly amounts are easier to find and update at once.** On the grant page, **Edit amounts by year** is now a button right under the **Committed and received** figures. When you change a year's amount, the figures, the total in the page header and the **Budget and utilisation** box all update straight away; before, they kept the old amount until you reloaded. See [Committed and received](page:committed-and-received).
+
 **22 Dec 2026 · Restricted grants say what the money can be used for.** The free-text line under **Flexibility** on the grant page used to show only for flexible grants. It now shows for restricted ones too, even when blank, and is called **What it can be used for**. For a restricted grant, write what the donor tied the money to, taken from the agreement. See [Flexible or restricted](page:grant-flexibility).
 
 **22 Dec 2026 · Renewals is the last tile on Giving, in violet.** It now comes after **All stages** and says which year it is for: **Renewals due for FY28** on AF India, **CY27** on AF USA, always the year after the one you pick. It holds grants ending in the year, the asks that renew them, and donors who gave last year but not yet this one. What it counts, its total and its sheet are the same. See [Giving](page:view-giving).

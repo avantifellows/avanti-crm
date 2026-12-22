@@ -10,6 +10,8 @@ import subprocess
 
 import pytest
 
+from conftest import preview_js
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODS = ROOT / "apps_script" / "modules"
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -61,6 +63,7 @@ def test_box_shows_the_four_figures_and_one_table():
     assert h.index("on signing") < h.index("DON-EX1") < h.index("after the Q2 report")
     assert "Link a receipt" in h and "Link a gift" in h and "+ Add payout" in h
     assert "Edit amounts by year" in h and 'data-f="fy27_amount"' in h
+    assert '<button id="gmYearsBtn"' in h and h.index("gmYearsBtn") < h.index('id="gmTbl"'), "a button, above the payouts"
     assert "unlinked-gifts" in h
 
 
@@ -69,6 +72,7 @@ def test_viewer_sees_no_editing():
     h = _render(_money(), {"grant_id": "GR-EXF", "currency": "INR"}, can=False)
     assert "+ Add payout" not in h and "Link a receipt" not in h and "Link a gift" not in h and "<input" not in h
     assert "No receipt" in h
+    assert "Edit amounts by year" not in h and "Show amounts by year" in h
 
 
 @needs_node
@@ -76,3 +80,86 @@ def test_empty_grant():
     h = _render({"grant_id": "GR-EXF", "summary": {"currency": "INR"}, "rows": [], "by_year": []},
                 {"grant_id": "GR-EXF", "currency": "INR"})
     assert "No payouts scheduled and no gifts linked yet" in h and "+ Add payout" in h
+
+
+# ── A yearly amount saved in place (Akshay, 22 Dec 2026: "the amount should refresh when i change
+# the values"). The page is a handful of fake elements; the server is `answers`. ──
+_PAGE = r"""
+var ELS={},CELLS=[],CALLS=[],PENDING=[];
+function el(id,attrs){return ELS[id]={id:id,innerHTML:'',attrs:attrs||{},getAttribute:function(k){return this.attrs[k];},
+  setAttribute:function(k,v){this.attrs[k]=v;},contains:function(x){return x&&x.inside===id;},querySelectorAll:function(){return this.typed||[];}};}
+var document={activeElement:null,head:null,getElementById:function(i){return ELS[i]||null;},
+  querySelectorAll:function(){return CELLS;},querySelector:function(q){return q==='#gsec-budget .gbox-body'?ELS.budget:null;}};
+function run(m,a,cb){CALLS.push(m);PENDING.push({m:m,cb:cb});}
+function answer(m,v){for(var i=0;i<PENDING.length;i++)if(PENDING[i].m===m){PENDING.splice(i,1)[0].cb(v);return;}throw new Error('no call to '+m);}
+function money(n,c){return c+' '+n;}
+function _gBudgetBody(p,g){return 'budget '+g.fy27_amount+' utilised '+(p.utilised||{}).utilised_pct;}
+function mon(n){return {grant_id:'GR-EXF',entity:'AF India',summary:{currency:'INR',committed:n,pending:n,payouts:1,scheduled:100000},by_year:[{year:27,funds:n}],rows:[{kind:'gift',date:'2026-05-01',amount:1,currency:'INR'}]};}
+function page(){window._dGrantRaw={grant_id:'GR-EXF',entity:'AF India',currency:'INR',fy27_amount:'5000000'};window._GP={};
+  el('gMoney',{'data-grant':'GR-EXF'});['gmFigs','gmByYear','gmRows','gmYears','gmOf','gHeadTotal','budget'].forEach(function(i){el(i);});
+  ELS.gmYears.innerHTML='EDITOR';ELS.gmRows.innerHTML='ROWS';
+  CELLS=['fy27_amount','fy27_amount','fy28_amount'].map(function(f,i){var c=el('c'+i,{'data-cell':'grant|GR-EXF|'+f,'data-money':'INR'});c.innerHTML='old';return c;});}
+page();
+"""
+
+
+def _page(script: str) -> dict:
+    js = (_STUBS + (MODS / "fmt.js").read_text() + "\n" + (MODS / "ui_table.js").read_text() + "\n" +
+          (MODS / "grant_money.js").read_text() + "\n" + (MODS / "grant_page.js").read_text() + "\n" + _PAGE + "var out={};" + script + ";process.stdout.write(JSON.stringify(out));")
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+@needs_node
+def test_a_saved_year_updates_every_place_that_shows_it():
+    o = _page("""_gmAmountSaved('GR-EXF','fy27_amount','2500000');out.head=ELS.gHeadTotal.innerHTML;
+      answer('getGrantMoney',mon(2500000));answer('getGrantUtilised',{utilised_pct:40});
+      out.figs=ELS.gmFigs.innerHTML;out.by=ELS.gmByYear.innerHTML;out.rows=ELS.gmRows.innerHTML;out.budget=ELS.budget.innerHTML;
+      out.cells=CELLS.map(function(c){return c.innerHTML;});out.raw=CELLS[1].attrs['data-raw'];out.editor=ELS.gmYears.innerHTML;
+      out.grant=window._dGrantRaw.fy27_amount""")
+    assert "INR 2500000 in FY27" in o["head"]
+    assert "₹25.0L" in o["figs"] and "₹25.0L" in o["by"] and "of ₹25.0L" in o["rows"]
+    assert o["cells"] == ["₹25.0L", "₹25.0L", "old"], "both cells of that year, and only that year"
+    assert o["raw"] == 2500000 and o["grant"] == "2500000", "a later redraw must not bring the old amount back"
+    assert o["budget"] == "budget 2500000 utilised 40"
+    assert o["editor"] == "EDITOR", "the editor stays: the next year's cell may be open in it"
+
+
+@needs_node
+def test_typing_in_the_payouts_survives_a_refresh_and_a_late_answer_is_dropped():
+    o = _page("""ELS.gmRows.typed=[{value:'half typed'}];_gmAmountSaved('GR-EXF','fy27_amount','2500000');
+      answer('getGrantMoney',mon(2500000));out.rows=ELS.gmRows.innerHTML;out.of=ELS.gmOf.innerHTML;
+      _gmLoad('GR-EXF');_gmLoad('GR-EXF');answer('getGrantMoney',mon(100000));out.first=ELS.gmFigs.innerHTML;
+      answer('getGrantMoney',mon(4000000));out.second=ELS.gmFigs.innerHTML""")
+    assert o["rows"] == "ROWS" and o["of"] == "of ₹25.0L"
+    assert "₹25.0L" in o["first"], "the older request's answer is ignored"
+    assert "₹40.0L" in o["second"]
+
+
+@needs_node
+def test_other_fields_grants_and_pages_are_left_alone():
+    o = _page("""_gmAmountSaved('GR-EXF','grant_name','x');_gmAmountSaved('GR-OTHER','fy27_amount','1');
+      delete ELS.gMoney;_gmAmountSaved('GR-EXF','fy27_amount','1');out.calls=CALLS;out.g=window._dGrantRaw.fy27_amount""")
+    assert o["calls"] == [] and o["g"] == "5000000"
+
+
+@needs_node
+def test_inline_edit_puts_back_a_refused_value_and_skips_no_change():
+    js = _STUBS + r"""
+    var INP,LOG=[],TOAST=[];
+    var document={createElement:function(){return INP={style:{},setAttribute:function(){},focus:function(){},select:function(){},replaceWith:function(){}};}};
+    function _toast(m,e){TOAST.push(!!e);}function _lvPatchCache(k,i,f,v){LOG.push(['patched',v]);}
+    var fmtMoney=function(n){return '$'+n;};
+    function span(){return {innerHTML:'$50',a:{'data-money':'USD','data-raw':'50'},hasAttribute:function(k){return k in this.a;},getAttribute:function(k){return this.a[k];},
+      setAttribute:function(k,v){this.a[k]=v;},replaceWith:function(){}};}
+    var MODE,THEN;function runF(m,a,ok,bad){LOG.push(['save',a[3]]);THEN=function(){if(MODE==='refuse')bad();else ok({ok:true,value:'25'});};}
+    """ + preview_js("function _inlineTextEdit(") + r"""
+    function go(v,mode){MODE=mode;LOG=[];THEN=function(){};var s=span();_inlineTextEdit(s,'grant','GR-EXF','fy26_amount');INP.value=v;INP.onblur();THEN();return {html:s.innerHTML,raw:s.a['data-raw'],log:LOG};}
+    process.stdout.write(JSON.stringify({bad:go('abc','refuse'),same:go('50'),good:go('$25')}));"""
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    assert o["bad"]["html"] == "$50" and o["bad"]["raw"] == "50"
+    assert o["same"]["log"] == [], "no change, no save"
+    assert o["good"]["log"] == [["save", "$25"], ["patched", "25"]], "the stored value, not what was typed"

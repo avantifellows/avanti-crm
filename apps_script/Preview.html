@@ -380,8 +380,7 @@ function _inlineSelKV(kind,id,field,val,opts,noBlank){
 // rebuilds the table from window['_lv_'+K]) doesn't revert the just-saved value.
 var _INLINE_KEYFIELD={account:'account_id',contact:'contact_id',event:'event_id',grant:'grant_id',donorfile:'file_id',task:'task_id',reporting:'task_id'};
 function _lvPatchCache(kind,id,field,val){
-  if(kind==='grant'&&/^(utilised_|fy\d+_(amount|carry)$)/.test(field)&&document.getElementById('gUtilPct'))   // the grant page's Utilised %
-    run('getGrantUtilised',[id],function(u){var e=document.getElementById('gUtilPct');if(e)e.innerHTML=_gUtilPct(u,(window._dGrantRaw||{}).entity);});
+  if(kind==='grant')_gmAmountSaved(id,field,val);   // the grant page's money figures: modules/grant_money.js
   var idf=_INLINE_KEYFIELD[kind]; if(!idf)return;
   Object.keys(window).forEach(function(k){ if(k.indexOf('_lv_')!==0)return; var arr=window[k]; if(!Array.isArray(arr))return;
     // Drop the cached haystack too, or search keeps matching the pre-edit values.
@@ -449,8 +448,9 @@ function _inlineTextEdit(span,kind,id,field,dlId){
   inp.onclick=function(e){e.stopPropagation();};
   inp.onkeydown=function(e){if(e.key==='Enter')inp.blur();else if(e.key==='Escape'){inp.value=cur;inp.blur();}};
   var done=false;
-  inp.onblur=function(){if(done)return;done=true;var nv=inp.value;
-    run('setInlineField',[kind,id,field,nv],function(res){if(!res||!res.ok)_toast('Save failed',true);else{_lvPatchCache(kind,id,field,nv);_toast(field+' updated');}});
+  inp.onblur=function(){if(done)return;done=true;var nv=inp.value,old=span.innerHTML;if(nv===cur){inp.replaceWith(span);return;}   // nothing changed: nothing to save
+    var undo=function(){span.innerHTML=old;if(mon)span.setAttribute('data-raw',cur);};   // a refused save must not stay on screen
+    runF('setInlineField',[kind,id,field,nv],function(res){if(!res||!res.ok){_toast('Save failed',true);undo();}else{_lvPatchCache(kind,id,field,mon&&res.value!=null?res.value:nv);_toast(field+' updated');}},undo);
     if(mon)span.setAttribute('data-raw',nv);span.innerHTML=nv?esc(mon?fmtMoney(gnum(nv),span.getAttribute('data-money')):nv):'<span class="text-zinc-400">—</span>';inp.replaceWith(span);};
   span.replaceWith(inp);inp.focus();inp.select();
 }

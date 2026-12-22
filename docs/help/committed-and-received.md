@@ -2,7 +2,7 @@
 
 The first box in the grant page's **Money** group, **Committed and received**, shows in one place
 what a grant promised, what has arrived, what is still to come and when the funder agreed to pay
-it. It replaces two older boxes: **Budget by year** (now *Edit amounts by year…* at the foot of
+it. It replaces two older boxes: **Budget by year** (now the *Edit amounts by year* button in
 this one) and the separate **Disbursement schedule** (its rows are now in this box's table).
 
 ## The four figures
@@ -63,10 +63,14 @@ Which folders count as the archive:
 A gift that already has a receipt shows **Receipt ↗**, which opens it. Linking or uploading never
 creates or changes a gift: gifts are recorded on [Bank Recon](page:view-bank-recon).
 
-## Edit amounts by year…
+## Edit amounts by year
 
-The folded section at the foot of the box holds each year's **Budgeted** amount and **Carry
-forward**, edited in place as before. The figures above update when the page reloads.
+The strip under the four figures shows each year's money. Press **Edit amounts by year** beside it to
+open each year's **Budgeted** amount and **Carry forward**, click an amount, type the new one, and
+press Enter or click away. It saves at once, and the figures above, the total in the page header and
+the **Budget and utilisation** box all update without a reload. Press **Done** to close it. If the CRM
+refuses a value (letters, say), it tells you why and the old amount comes back. A flag that
+depends on the amount is checked again the next time the page opens.
 
 ## Related
 

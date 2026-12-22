@@ -1667,7 +1667,11 @@ Grant redesign PR 6: the grant's money in one box, page box key `money`, first i
   `current_year_funds` (`server._funds_available`, the figure Giving shows). `rows` interleaves the
   payouts (`grant_disbursements.schedule`, so status and coverage are that module's) with the
   linked gifts, by date, undated last. `linkable`: the account's same-entity gifts tied to no
-  grant, for **Link a gift ▾** (which calls `donation_grants.setDonationGrant`). Tests
+  grant, for **Link a gift ▾** (which calls `donation_grants.setDonationGrant`).
+  **Edit amounts by year** (a button under the figures) opens `_gmYearsHtml`; a saved
+  `fyNN_amount` / `fyNN_carry` goes `_lvPatchCache` → `_gmAmountSaved`, which redraws the figures, the
+  header total (`_gHeadTotal`), the same field's other cell and the Budget box, and never the open
+  editor. Any grant-page display of a yearly amount belongs in that function. Tests
   (`tests/test_grant_money.py`) pin `current_year_funds` to the getPipeline row, received and
   scheduled to `grant_disbursements.schedule`, and a linked gift leaving the account's `past_giving`.
 - **`receipt_link`**: `RECEIPT_SOURCES` (per entity, the one named list of which archive folders

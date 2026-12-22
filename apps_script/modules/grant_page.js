@@ -26,15 +26,6 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
   // Option lists from Admin → Lists, with fallbacks: modules/grant_details.js (_gOpts).
   var opt=_gOpts(g),GS=opt.GS;
   var acct=p.account_id?('<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'donor\',\''+esc(p.account_id)+'\')">'+esc(p.account_name||g.account||'')+'</a>'):esc(g.account||'—');
-  var fysAll=[21,22,23,24,25,26,27,28,29,30,31,32];
-  // AF USA books grants on the CALENDAR year (fyNN_amount column = CY20NN, current = fy26);
-  // AF India on the FISCAL year (current = fy27). Mirror getPipeline's relabel so the grant page
-  // shows CY for USA (display-only — the stored fyNN_amount columns don't change).
-  var _usaCal=(g.entity==='AF USA');
-  var _yl=function(y){return _yLabel(g.entity,y);};     // per-year column label (shared rule)
-  var _curY=_usaCal?26:27;                              // entity-correct current year column
-  var fys=fysAll.map(function(y){return {y:y,v:gnum(g['fy'+y+'_amount'])};}).filter(function(x){return x.v>0;});
-  var total=fys.reduce(function(s,x){return s+x.v;},0);
   var endd=String(g.end_date||'').slice(0,10);   // the header's "ends" date
   // header — name inline-editable, status/account/people in the meta line
   // The way to the account is a breadcrumb above the name and a button beside it (Akshay, 18 Dec
@@ -45,7 +36,7 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
     '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="min-w-0">'+
       '<div class="flex items-center gap-3 flex-wrap"><h1 class="text-2xl md:text-3xl font-semibold">'+_inlineText('grant',id,'grant_name',g.grant_name,'(unnamed grant)')+'</h1>'+_archBadge(g.archived)+'</div>'+
       '<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">'+statusMenu(g,GS)+' <span>·</span> <span>'+acct+'</span>'+(g.entity?' <span>·</span> <span>'+esc(g.entity)+'</span>':'')+(g.grant_code?' <span>·</span> <span>'+esc(g.grant_code)+'</span>':'')+
-        (total?' <span>·</span> <span class="num">'+esc(money(total,cur))+(fys.length>1?' over '+_yl(fys[0].y)+'–'+_yl(fys[fys.length-1].y):' in '+_yl(fys[0].y))+'</span>':'')+
+        '<span id="gHeadTotal">'+_gHeadTotal(g)+'</span>'+   // below
         (endd?' <span>·</span> <span>ends '+esc(endd)+'</span>':'')+'</div>'+
       // Key facts: who looks after it. Board POC is the account's, read-only here (Akshay, Dec 2026).
       '<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-500" data-keyfacts>'+
@@ -74,7 +65,7 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
     // Committed, received, pending and scheduled, then payouts and gifts in one table; it took in
     // the Budget by year and Disbursement schedule boxes (PR 6).
     money:[_gMoneyHtml(p.money,g),{sub:'received = gifts linked to this grant'}],
-    budget:[_grantBudgetHtml(p.budget,{g:g,id:id,cur:cur,curY:_curY,yl:_yl,utilised:p.utilised})],   // modules/grant_budget.js
+    budget:[_gBudgetBody(p,g)],   // modules/grant_budget.js
     // Documents: Needed / Not needed with the note on the row (modules/grant_documents.js).
     documents:[_gDocumentsHtml(p,opt)],
     reporting:[_reportingCard('grant',id,p.reporting||[],g.reporting_frequency||'')],
@@ -97,6 +88,21 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
   _pgInit();
 });}
 
+
+// The grant's total in the page header: "$50K in CY26", "₹1.2Cr over FY26–FY27". Budgeted
+// amounts only. Drawn again when one changes (_gmAmountSaved).
+function _gHeadTotal(g){
+  var ys=[21,22,23,24,25,26,27,28,29,30,31,32].filter(function(y){return gnum(g['fy'+y+'_amount'])>0;});if(!ys.length)return '';
+  var yl=function(y){return esc(_yLabel(g.entity,y));};
+  return ' <span>·</span> <span class="num">'+esc(money(ys.reduce(function(s,y){return s+gnum(g['fy'+y+'_amount']);},0),g.currency||''))+
+    (ys.length>1?' over '+yl(ys[0])+'–'+yl(ys[ys.length-1]):' in '+yl(ys[0]))+'</span>';}
+
+// The Budget box's content; drawn again when a yearly amount changes (_gmBudgetRedraw).
+// AF USA books grants on the CALENDAR year (fyNN_amount column = CY20NN, current = fy26); AF India on
+// the FISCAL year (current = fy27). Display only: the stored columns do not change.
+function _gBudgetBody(p,g){
+  return _grantBudgetHtml(p.budget,{g:g,id:g.grant_id||'',cur:g.currency||'',curY:g.entity==='AF USA'?26:27,
+    yl:function(y){return _yLabel(g.entity,y);},utilised:p.utilised});}
 
 // The Tasks box (PR 5): task_list.js, told which flags fire, how to switch one off and how to add
 // a task here. A sync error (grant_view.grant_tasks) shows above the list.

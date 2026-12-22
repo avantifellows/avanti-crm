@@ -4,7 +4,7 @@
 //
 // Akshay, Dec 2026: one view of committed, received (the 80G receipts included), pending and
 // scheduled, and the payout schedule against the receipts in one table. It replaces two boxes:
-// Budget by year (now "Edit amounts by year…" at the foot of this one) and the standalone
+// Budget by year (now the "Edit amounts by year" button under the figures) and the standalone
 // Disbursement schedule (its rows and their editing are in the table here, through the same RPCs).
 //
 //   four figures   Committed · Received to date · Pending · Scheduled, from getGrantPage.money
@@ -14,7 +14,11 @@
 //                  (a gift on this account not yet tied to a grant). A gift row has "Link a
 //                  receipt ▾": pick a scanned receipt from the archive, or upload one.
 //   + Add payout   the add row under the table.
-// After any change only this box redraws (getGrantMoney); the page keeps its place.
+//   by year        each year's money, with the "Edit amounts by year" button (Akshay, 22 Dec 2026: the
+//                  old link at the foot was too small to find). It opens the editor right under it.
+// After any change only this box redraws (getGrantMoney); the page keeps its place. A yearly amount
+// also redraws the header's total and the Budget box (_gmAmountSaved), and never the editor itself:
+// the next year's cell may already be open.
 // Display code writes no money: every change goes through the RPC that owns it.
 
 var _GM_PILL={received:['Received','bg-emerald-50 text-emerald-800 border-emerald-200'],
@@ -34,15 +38,38 @@ function _gmPill(st,title){if(!st)return '<span class="text-xs text-zinc-400" ti
 function _gmCss(){
   if(typeof document==='undefined'||!document.head||document.getElementById('gmCss'))return;
   var st=document.createElement('style');st.id='gmCss';
-  st.textContent='@media (min-width:700px){#gmTbl td,#gmTbl th{padding-left:.45rem;padding-right:.45rem}}';
+  st.textContent='@media (min-width:700px){#gmTbl td,#gmTbl th{padding-left:.45rem;padding-right:.45rem}}'+
+    // The years editor: every amount looks like the box it is, under a heading on its own side.
+    '#gmYears th.text-right{text-align:right}#gmYears ._itv,#gmYears input{box-sizing:border-box;font-size:1rem;width:9rem;max-width:100%;padding:.4rem .6rem;text-align:right;border-radius:.5rem;background:#fff}'+
+    '#gmYears ._itv{border-color:#d4d4d8}#gmYears ._itv:hover{border-color:#0d9488}';
   document.head.appendChild(st);}
 
 // The box body. m = getGrantPage.money (or getGrantMoney); g = the grant row (for the years editor).
 function _gMoneyHtml(m,g){
   _gmCss();m=m||{};g=g||{};var gid=m.grant_id||g.grant_id||'';
-  return '<div id="gMoney" data-grant="'+aesc(gid)+'">'+_gmInner(m,g)+'</div>';}
+  var x=_gmParts(m,g),can=_canEdit();
+  return '<div id="gMoney" data-grant="'+aesc(gid)+'"><div id="gmFigs">'+x.figs+'</div>'+
+    '<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-4 px-4 py-3 rounded-lg bg-zinc-50 border border-zinc-200"><div id="gmByYear" class="text-sm text-zinc-700 num">'+x.byYear+'</div>'+
+    '<button id="gmYearsBtn" aria-expanded="false" aria-controls="gmYears" onclick="_gmYearsToggle()" class="px-3 py-2 rounded-lg border border-teal-600 bg-white text-teal-700 text-sm font-medium hover:bg-teal-50 whitespace-nowrap">'+_gmYearsLabel(false,can)+'</button></div>'+
+    '<div id="gmYears" class="hidden mb-5">'+_gmYearsHtml(m,g)+'</div><div id="gmRows">'+x.rows+'</div></div>';}
 
-function _gmInner(m,g){
+function _gmYearsLabel(open,can){return open?'Done':can?'Edit amounts by year':'Show amounts by year';}
+function _gmYearsToggle(){
+  var d=document.getElementById('gmYears'),b=document.getElementById('gmYearsBtn');if(!d||!b)return;
+  var open=d.classList.contains('hidden');d.classList.toggle('hidden',!open);
+  b.setAttribute('aria-expanded',String(open));b.textContent=_gmYearsLabel(open,_canEdit());}
+
+// The editor: each year's budgeted amount and carry forward, saved one cell at a time.
+function _gmYearsHtml(m,g){
+  var cur=(m.summary||{}).currency||g.currency||'INR',gid=m.grant_id||g.grant_id||'';
+  var shown=_GM_YEARS.filter(function(y){return y>=26||gnum(g['fy'+y+'_amount']);});
+  return '<div class="text-sm text-zinc-600 mb-2">Budgeted and carry forward for each year, in '+esc(cur)+'.'+(_canEdit()?' Click an amount to change it: the figures above update as soon as it saves.':'')+'</div><div class="max-w-xl">'+
+    table([{label:'Year',kind:'lead',cell:function(y){return esc(_yLabel(m.entity||g.entity,y));}},
+      {label:'Budgeted',kind:'num',cell:function(y){return _inlineText('grant',gid,'fy'+y+'_amount',gnum(g['fy'+y+'_amount'])||'','set','',cur);}},
+      {label:'Carry forward',kind:'num',cell:function(y){return y>=26?_inlineText('grant',gid,'fy'+y+'_carry',gnum(g['fy'+y+'_carry'])||'','set','',cur):'<span class="text-zinc-300">—</span>';}}],shown)+'</div>';}
+
+// The parts that redraw after a change: {figs, byYear, rows}.
+function _gmParts(m,g){
   var s=m.summary||{},cur=s.currency||g.currency||'INR',gid=m.grant_id||g.grant_id||'',can=_canEdit();
   var rows=m.rows||[];
   // One unit for the whole box (fmt.js), so ₹4.27Cr does not sit over ₹40.0L.
@@ -60,7 +87,7 @@ function _gmInner(m,g){
   function fig(lbl,val,cls,sub,tip){return '<div class="flex-1 min-w-[8rem]"'+(tip?' title="'+aesc(tip)+'"':'')+'><div class="text-xs text-zinc-500">'+lbl+'</div><div class="num text-2xl font-semibold '+cls+'">'+val+'</div><div class="text-xs text-zinc-500">'+(sub||'&nbsp;')+'</div></div>';}
     // A wrapping row, not a grid: box.js folds every grid in a box to one column under 900px,
   // and four short figures read better two to a row on a phone.
-  var h='<div class="flex flex-wrap gap-x-4 gap-y-3 mb-4">'+
+  var figs='<div class="flex flex-wrap gap-x-4 gap-y-3 mb-4">'+
     fig('Committed',M(s.committed),'text-zinc-900',esc(comSub),'Every year\u2019s budgeted amount. A carry forward counts only when no earlier year holds an amount: otherwise it is that year\u2019s money already.')+
     fig('Received to date',s.gifts?M(s.received,cur,s.approx):'<span class="text-zinc-400">—</span>','text-emerald-800',recSub,'Gifts linked to this grant and in the bank, 80G-receipted ones included'+(s.approx?'. Gifts in another currency are converted at a fixed rate, so the total is approximate.':'.'))+
     fig('Pending',M(s.pending),'text-zinc-900',penSub,'Committed minus received')+
@@ -99,7 +126,7 @@ function _gmInner(m,g){
     if(r.kind!=='payout')return '';
     return '<button onclick="_gmRemove(\''+aesc(gid)+'\',\''+aesc(r.disb_id)+'\')" class="text-zinc-400 hover:text-rose-600 px-1" title="Remove this payout">×</button>';};
   var cols=[C.date,C.pay,C.rec,C.what,C.st].concat(can?[C.x]:[]);
-  var total='<tr class="font-semibold">'+uiTd(C.date,'Total')+uiTd(C.pay,s.payouts?M(s.scheduled)+' <span class="text-xs text-zinc-500 font-normal">of '+M(s.committed)+'</span>':'<span class="text-zinc-400 font-normal">—</span>')+
+  var total='<tr class="font-semibold">'+uiTd(C.date,'Total')+uiTd(C.pay,s.payouts?M(s.scheduled)+' <span id="gmOf" class="text-xs text-zinc-500 font-normal">of '+M(s.committed)+'</span>':'<span class="text-zinc-400 font-normal">—</span>')+
     uiTd(C.rec,s.gifts?M(s.received,cur,s.approx):'<span class="text-zinc-400 font-normal">—</span>')+uiTd(C.what,'')+uiTd(C.st,'')+(can?uiTd(C.x,''):'')+'</tr>';
   var enter=' onkeydown="if(event.key===\'Enter\')_gmAdd(\''+aesc(gid)+'\')"';
   var add=can?'<tr class="align-top" id="gmAdd">'+
@@ -108,32 +135,56 @@ function _gmInner(m,g){
     uiTd(C.rec,'')+
     uiTd(C.what,'<input type="text" data-f="note" placeholder="condition, e.g. on signing" class="'+inp+' border-zinc-200 w-full"'+enter+'>')+
     uiTd({kind:'acts'},'<button onclick="_gmAdd(\''+aesc(gid)+'\')" class="px-2 py-1 rounded-lg border border-teal-600 text-teal-700 text-sm hover:bg-teal-50 whitespace-nowrap">+ Add payout</button>',' colspan="2"')+'</tr>':'';
-  h+=table(cols,rows,{id:'gmTbl',phoneAll:true,foot:(rows.length?total:'')+add,
+  var h=table(cols,rows,{id:'gmTbl',phoneAll:true,foot:(rows.length?total:'')+add,
     empty:'No payouts scheduled and no gifts linked yet.'+(can?' Add each payout from the agreement below.':''),
     rowAttr:function(r){var who=r.updated_by?(_who(String(r.updated_by).split('@')[0])||r.updated_by)+(r.updated_at?' · '+String(r.updated_at).slice(0,10):''):'';
       return ' class="align-top'+(r.kind==='gift'?' bg-zinc-50/50':'')+'"'+(who?' title="'+aesc('Last change: '+who)+'"':'');}});
-  // Amounts by year: what was the Budget by year box.
-  var shown=_GM_YEARS.filter(function(y){return y>=26||gnum(g['fy'+y+'_amount']);});
-  h+='<div class="mt-3 text-xs text-zinc-500 flex flex-wrap gap-x-4 gap-y-1 items-baseline">'+
-    (yrs.length?'<span>'+yrs.map(function(y){return esc(yl(y.year))+' '+M(y.funds)+(y.carry?' <span class="text-zinc-400">(incl. '+M(y.carry)+' carry)</span>':'');}).join(' · ')+'</span>':'')+
-    '<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'unlinked-gifts\')">Gifts not linked to a grant →</a></div>'+
-    '<details class="mt-2"><summary class="cursor-pointer text-xs text-teal-700">Edit amounts by year…</summary>'+
-    '<div class="text-xs text-zinc-500 mt-2">Budgeted and carry forward per year'+(cur?' · '+esc(cur):'')+'. The figures above update when the page reloads.</div>'+
-    table([{label:'Year',kind:'lead',cell:function(y){return esc(yl(y));}},
-      {label:'Budgeted',kind:'num',cell:function(y){return _inlineText('grant',gid,'fy'+y+'_amount',gnum(g['fy'+y+'_amount'])||'','set','',cur);}},
-      {label:'Carry forward',kind:'num',cell:function(y){return y>=26?_inlineText('grant',gid,'fy'+y+'_carry',gnum(g['fy'+y+'_carry'])||'','set','',cur):'<span class="text-zinc-300">—</span>';}}],shown)+
-    '</details>';
-  return h;}
+  h+='<div class="mt-3 text-xs"><a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'unlinked-gifts\')">Gifts not linked to a grant →</a></div>';
+  var byYear=yrs.length?yrs.map(function(y){return '<span class="whitespace-nowrap"><span class="text-zinc-500">'+esc(yl(y.year))+'</span> <b class="font-semibold">'+M(y.funds)+'</b>'+(y.carry?' <span class="text-xs text-zinc-500">(incl. '+M(y.carry)+' carry)</span>':'')+'</span>';}).join('<span class="text-zinc-300"> · </span>'):'<span class="text-zinc-500">No yearly amounts entered yet</span>';
+  return {figs:figs,byYear:byYear,rows:h,of:'of '+M(s.committed)};}
 
 // 500000 → "5,00,000" (INR) / "500,000" (USD) while editing; the server strips the commas.
 function _gmGroup(v,cur){var n=+v;if(!isFinite(n))return String(v);
   return n.toLocaleString(String(cur).toUpperCase()==='INR'?'en-IN':'en-US',{maximumFractionDigits:2});}
 
-// Redraw the box from the server after a change; the rest of the page stays as it is.
-function _gmLoad(gid){run('getGrantMoney',[gid],function(m){
-  var el=document.getElementById('gMoney');if(!el||el.getAttribute('data-grant')!==gid)return;
+// Redraw the box from the server after a change; the years editor and the rest of the page stay as
+// they are. keepRows (a yearly amount changed): leave the table alone while someone is typing in it.
+var _GM_SEQ=0;
+function _gmLoad(gid,keepRows){var n=++_GM_SEQ;run('getGrantMoney',[gid],function(m){
+  var el=document.getElementById('gMoney');if(n!==_GM_SEQ||!el||el.getAttribute('data-grant')!==gid)return;   // a later change's answer wins
   if(window._GP)window._GP.money=m;   // "Link a gift" reads the fresh list
-  el.innerHTML=_gmInner(m||{},window._dGrantRaw||{});});}
+  var x=_gmParts(m||{},window._dGrantRaw||{}),put=function(id,h){var e=document.getElementById(id);if(e)e.innerHTML=h;};
+  put('gmFigs',x.figs);put('gmByYear',x.byYear);
+  if(keepRows&&_gmTyping())put('gmOf',x.of);else put('gmRows',x.rows);});}
+
+// Someone is in the payout table, or has started a payout in its add row.
+function _gmTyping(){
+  var r=document.getElementById('gmRows'),a=document.activeElement;if(!r)return false;
+  if(a&&a.tagName==='INPUT'&&r.contains(a))return true;
+  return Array.prototype.some.call(r.querySelectorAll('#gmAdd [data-f]'),function(i){return !!i.value;});}
+
+// A grant's money field was saved in place (Preview.html _lvPatchCache): bring everything on the
+// grant page that shows it up to date. Before 22 Dec 2026 only the edited cell changed, so the
+// figures above it kept the old amount until a reload. Does nothing on any other page.
+function _gmAmountSaved(id,field,val){
+  var g=window._dGrantRaw,box=document.getElementById('gMoney');
+  if(!/^(utilised_|fy\d+_(amount|carry)$)/.test(field)||!g||g.grant_id!==id||!box||box.getAttribute('data-grant')!==id)return;
+  g[field]=val;
+  if(/^fy/.test(field)){
+    // The same amount can be on the page twice: the years editor and the Budget box.
+    document.querySelectorAll('[data-cell]').forEach(function(c){
+      if(c.getAttribute('data-cell')!=='grant|'+id+'|'+field)return;
+      var n=gnum(val);c.setAttribute('data-raw',n||'');c.innerHTML=n?esc(fmtMoney(n,c.getAttribute('data-money'))):'<span class="text-zinc-400">set</span>';});
+    var t=document.getElementById('gHeadTotal');if(t)t.innerHTML=_gHeadTotal(g);
+    _gmLoad(id,true);}
+  run('getGrantUtilised',[id],function(u){if(window._GP&&window._dGrantRaw===g){window._GP.utilised=u;_gmBudgetRedraw(g);}});}
+
+// The Budget box works its funds and percentages out from the amounts: draw it again, once nobody
+// is typing in it.
+function _gmBudgetRedraw(g){
+  var b=document.querySelector('#gsec-budget .gbox-body'),a=document.activeElement;if(!b||window._dGrantRaw!==g)return;
+  if(a&&a.tagName==='INPUT'&&b.contains(a)){setTimeout(function(){_gmBudgetRedraw(g);},600);return;}
+  b.innerHTML=_gBudgetBody(window._GP||{},g);}
 
 function _gmKey(e,el){if(e.key==='Enter')el.blur();else if(e.key==='Escape'){el.value=el.getAttribute('data-old')||'';el.blur();}}
 
