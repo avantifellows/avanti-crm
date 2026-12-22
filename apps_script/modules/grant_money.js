@@ -41,6 +41,7 @@ function _gmCss(){
   st.textContent='@media (min-width:700px){#gmTbl td,#gmTbl th{padding-left:.45rem;padding-right:.45rem}}'+
     // The years editor: every amount looks like the box it is, under a heading on its own side.
     '#gmYears th.text-right{text-align:right}#gmYears ._itv,#gmYears input{box-sizing:border-box;font-size:1rem;width:9rem;max-width:100%;padding:.4rem .6rem;text-align:right;border-radius:.5rem;background:#fff}'+
+    '@media (max-width:699px){#gmYears table.uit td.num{flex:1 1 7.25rem;text-align:left}#gmYears ._itv,#gmYears input{width:7.25rem}}'+   // both amounts on one line of the phone card
     '#gmYears ._itv{border-color:#d4d4d8}#gmYears ._itv:hover{border-color:#0d9488}';
   document.head.appendChild(st);}
 
