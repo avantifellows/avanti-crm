@@ -9,10 +9,11 @@ and *what's already committed?*
 ## The tiles
 
 Click a tile to list what is behind it. The page **opens on Committed**, the money already
-agreed with what needs attention on each, and you switch stages from there. There are six stages,
-in the order a donor moves through them, plus **All stages**, which puts every stage on one sheet
+agreed with what needs attention on each, and you switch stages from there. The stages run in
+the order a donor moves through them, then **All stages**, which puts every stage on one sheet
 (Committed first, then Renewals, Pipeline, Cultivation, Prospecting and Lapsed), each with its own
-totals.
+totals. **Renewals** comes last, in violet, because it sits apart from that run: it is the donors to
+go back to.
 
 - **Prospecting**: funders we want but have not talked to yet. A *Qualified lead* (nobody has
   reached out) or *Outreach made* (we wrote, no conversation yet), including blank-amount asks
@@ -23,13 +24,6 @@ totals.
 - **Pipeline (weighted)**: **new money** asked for, a proposal *Sent* or in *Final stages of
   approval*, each counted at its stage's probability of landing. The small **raw** figure is the
   unweighted sum. Renewals are not here: they have their own stage.
-- **Renewals**: everything up for renewal. Every grant we won that **ends in the year you are
-  viewing** shows here unless someone marked it **Not renewing**: **Not started** (rose when it
-  ends within six months, amber before that) or **Started** with the renewal's stage. The asks
-  that renew a grant (status *Renewal due*, or linked to the grant they continue) stay here until
-  they are won, so Pipeline holds new money only. A donor who gave **last year but not yet this
-  year** is here too. The tile adds up **Up for renewal**: the renewal's ask once started, else
-  this year's amount of the ending grant; for a donor, the amount someone set on their account page, else their last gift.
 - **Committed**: money approved or signed for the selected year (organisations + individuals),
   counted at 100%. This **includes organisation gifts that have no grant record** (a foundation
   or company that simply *gave*, e.g. a DAF gift), marked **Gave · no grant**. No double-count:
@@ -42,6 +36,14 @@ totals.
   shown as **Did not renew**, or **Not renewing** when someone decided so. A donor who **missed a
   year or more** (last gave two or three years ago) is here too, or one marked Not renewing.
   After three years with no gift they drop off the page.
+- **Renewals due for FY28** (*CY27* on AF USA; always the year after the one you are viewing):
+  everything up for renewal. A grant that ends in FY27 is renewed for FY28.
+  Every grant we won that **ends in the year you are viewing** shows here unless someone marked it **Not renewing**: **Not started** (rose when it
+  ends within six months, amber before that) or **Started** with the renewal's stage. The asks
+  that renew a grant (status *Renewal due*, or linked to the grant they continue) stay here until
+  they are won, so Pipeline holds new money only. A donor who gave **last year but not yet this
+  year** is here too. The tile adds up **Up for renewal**: the renewal's ask once started, else
+  this year's amount of the ending grant; for a donor, the amount someone set on their account page, else their last gift.
 
 The stages mirror the funnel: **Prospecting → Cultivation → Pipeline → Committed**, with
 **Renewals** bringing a donor back round and **Lapsed** catching the ones who did not come back.

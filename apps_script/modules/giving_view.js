@@ -138,16 +138,22 @@ function _dashView(d){
     '<div class="flex gap-1 bg-white border border-zinc-200 rounded-lg p-0.5">'+
       Object.keys(pipe).map(function(e){var on=e===ent;return '<button onclick="_dshSetEnt(\''+e+'\')" class="px-3 py-1.5 text-sm font-medium rounded-md '+(on?'bg-teal-700 text-white':'text-zinc-600 hover:bg-zinc-100')+'">'+esc(e)+'</button>';}).join('')+
     '</div></div></div>';
-  function subBtn(k,label,big,sub,tip){var on=CUR_DTAB===k;return '<button onclick="_dshSetTab(\''+k+'\')"'+(tip?' title="'+esc(tip)+'"':'')+' class="px-3 py-2.5 text-left rounded-lg min-w-0 '+(on?'bg-teal-700 text-white':'bg-white border border-zinc-200 hover:bg-zinc-50')+'"><div class="text-xs uppercase tracking-wider font-semibold '+(on?'opacity-80':'text-zinc-500')+'">'+label+'</div><div class="num text-lg font-semibold mt-0.5 truncate">'+esc(big)+'</div>'+(sub?'<div class="text-xs mt-0.5 '+(on?'opacity-75':'text-zinc-500')+'">'+esc(sub)+'</div>':'')+'</button>';}
+  // The Renewals tile sits last in its own colour (Akshay, 22 Dec 2026), so it reads as apart from the
+  // funnel's teal. Not red or amber: those mean late or at risk on this page.
+  var _TILE={teal:{on:'bg-teal-700 text-white',off:'bg-white border border-zinc-200 hover:bg-zinc-50',sub:'text-zinc-500'},
+             violet:{on:'bg-violet-700 text-white',off:'bg-violet-50 border border-violet-200 hover:bg-violet-100',sub:'text-violet-800'}};
+  function subBtn(k,label,big,sub,tip,tone){var on=CUR_DTAB===k,T=_TILE[tone||'teal'];return '<button onclick="_dshSetTab(\''+k+'\')"'+(tip?' title="'+esc(tip)+'"':'')+' class="px-3 py-2.5 text-left rounded-lg min-w-0 '+(on?T.on:T.off)+'"><div class="text-xs uppercase tracking-wider font-semibold '+(on?'opacity-80':T.sub)+'">'+label+'</div><div class="num text-lg font-semibold mt-0.5 truncate">'+esc(big)+'</div>'+(sub?'<div class="text-xs mt-0.5 '+(on?'opacity-75':T.sub)+'">'+esc(sub)+'</div>':'')+'</button>';}
   var nPeople=function(n){return n+' '+(n===1?'person':'people');},nAcc=function(n){return n+' account'+(n===1?'':'s');};
   h+='<div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2 mb-4">'+
     subBtn('prospecting','Prospecting', nAcc(prosT.worked+prosT.leads), prosT.worked+' reached out · '+prosT.leads+' lead'+(prosT.leads===1?'':'s'),'Qualified leads, and those we have reached out to: no conversation yet')+
     subBtn('cultivation','Cultivation', nAcc(_nA(aAll.cultivation)), 'in conversation or a concept note','In conversation, or working on a concept note')+
     subBtn('pipeline','Pipeline', money(pipeWeighted,cur)+' weighted', 'raw '+money(pipeTotal,cur)+' · '+_nAccts(_grpByAcct(aAll.pipeline.filter(_noInd)))+' orgs'+(nPipePeople?' · '+nPeople(nPipePeople):''),'New money asked for: a proposal sent or in final approval. Renewals have their own stage.')+
-    subBtn('renewals','Renewals', money(renTotal,cur), _nA(renGrants.filter(_noInd).concat(instRenAll))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(nRenPeople),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year')+
     subBtn('committed','Committed', money(cmtTotal,cur), (_nAccts(_grpByAcct(aAll.committed.filter(_noInd)))+instCmtAll.length)+' orgs · '+nPeople(nCmtPeople))+
     subBtn('lapsed','Lapsed', _nA(bLap.concat(instLapAll,indLapAll))+' donor'+(_nA(bLap.concat(instLapAll,indLapAll))===1?'':'s'), money(lapTotal,cur)+' last time · '+nPeople(nLapPeople),'Grants that ended in the last three years with no renewal and nothing else live with the donor, and donors who have missed a year or more')+
     subBtn('all','All stages', LANES.reduce(function(s,l){return s+aAll[l].length;},0)+' grants', 'every stage on one sheet')+
+    // Last, after All stages, named for the year AFTER the viewed one (Akshay, 22 Dec 2026): a grant ending
+    // in FY27 is renewed for FY28. It also holds donors who gave last year and are due in the viewed year.
+    subBtn('renewals','Renewals due for&nbsp;'+esc(_yLabel(ent,yy+1)), money(renTotal,cur), _nA(renGrants.filter(_noInd).concat(instRenAll))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(nRenPeople),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year','violet')+
     '</div>';
 
   // ── Toolbar: search · four pills · More · Needs · Select · CSV ···· chips ──
