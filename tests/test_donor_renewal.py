@@ -112,6 +112,13 @@ def test_box_is_for_the_primary_entity_and_absent_when_a_grant_covers_the_renewa
     assert dr.for_page(org, [{"status": "Grant Complete / Ended", "end_date": "2026-03-31"}], gifts, T)["box"]["rows"] == []
 
 
+@pytest.mark.parametrize("kind", ["Foundation", "Corporate", "Other"])
+def test_an_organisation_never_has_a_renewal_box(kind):
+    # Akshay, 22 Dec 2026: an organisation's renewals are on its grants. Its stage is still worked out.
+    out = dr.for_page({"account_id": "A", "type": kind}, [], [_g("2026-02-01")], T)
+    assert out["box"]["rows"] == [] and out["stage"] == "Renewals"
+
+
 @pytest.fixture()
 def db(tmp_path, monkeypatch):
     import datastore

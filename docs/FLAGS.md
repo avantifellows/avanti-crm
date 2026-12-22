@@ -260,7 +260,7 @@ These paint amber or red on a page but never enter the flag list, so they never 
 | BUD-OVERSPEND | Grant page, Budget and utilisation | "Projected to overspend by ₹X" (red box) | `grant_budget.js:50`: year-end above 100% of funds | 19 (R) |
 | BUD-LINE-OVER (proposed) | Grant page, Budget and utilisation | Red % on a line item | `grant_budget.js:57`: a line's year-end above 100% of its line budget | 33 grants (R) |
 | W-GRANT-INCOMPLETE | Account page, Issues list | "Missing on the grant: …" (amber dot) | `server.py:4542`, from `_grant_completeness` at `server.py:2954`: any of amount, currency, term, cost centre, the four document links, MoU summary blank | 326 of 358 live grants; 54 of 82 Committed |
-| W-NO-GRANT-RECORD | Account page, Asks and grants | "This account has received gifts but has no grant record" (amber banner) | `server.py:4558`: a non-individual account with gifts and no live grant | not counted |
+| W-NO-GRANT-RECORD | Account page, Grants | "This account has received gifts but has no grant record" (amber banner) | `server.py:4558`: a non-individual account with gifts and no live grant | not counted |
 | W-TASK-OVERDUE | Account and grant pages, Tasks | An overdue open task's date in red | getTodos, `issues.js:79` | 190 overdue open tasks across 57 accounts |
 | W-DAYS-SINCE-90 | Giving sheet | "Days since" last interaction, amber past 90 | `giving_sheet.js:274`; last interaction = later of the last email from them and the last meeting held, `giving_history.py:157` | 0 Committed grants past 90 (8 show "never") |
 | W-IN-STAGE-90 | Giving sheet | "In stage since", amber past 90 days | `giving_sheet.js:280`; days since the status last changed, `giving_history.py:145` | 53 Cultivation, 6 Pipeline |

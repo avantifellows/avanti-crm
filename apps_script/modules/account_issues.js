@@ -77,7 +77,7 @@ function _acctIssuesHtml(iss,meta){
   if(foot.length)h+='<div class="mt-3 text-sm text-zinc-500 space-y-1">'+foot.map(function(f){return '<div>'+f+'</div>';}).join('')+'</div>';
   return h;}
 
-// The Flags cell of a grant in Asks and grants: its open count in its worst colour, else —.
+// The Flags cell of a grant in the Grants box: its open count in its worst colour, else —.
 function _acctGrantFlags(iss,gid){
   var g=((iss&&iss.groups)||[]).filter(function(x){return x.grant_id===gid;})[0];
   if(!g)return '<span class="text-zinc-300">—</span>';

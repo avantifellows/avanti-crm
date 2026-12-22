@@ -1,6 +1,6 @@
 """What an account has given — ONE rule for every page that shows it.
 
-The account page's Asks & Giving table, the donor's public Giving page (/donor/<token>), the
+The account page's Giving box, the donor's public Giving page (/donor/<token>), the
 Giving list and the per-account rollups each used to filter `donations` on their own. They
 drifted: a Stripe bank transfer still clearing counted in the account page's lifetime and the
 Giving list but not on the donor's page, and a workplace match showed on the donor's page as a

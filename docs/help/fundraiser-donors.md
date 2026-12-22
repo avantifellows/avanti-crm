@@ -19,7 +19,7 @@ to that page, and the account pages read those ties.
   - **Organised**: pages run by one of this account's contacts, with what each has raised (₹ and $
     kept apart), how many donors gave, and the page's last day.
   - **Matched**: pages this account matches, with what the match comes to on the gifts so far.
-- **"via <page>" on the gift row**, on the account's **Asks & Giving** tab, so a gift made on a
+- **"via <page>" on the gift row**, in the account's **Giving** box, so a gift made on a
   fundraiser page is marked where you see it.
 - **Donor names on the Fundraisers page are links.** Open a fundraiser and click a name under
   **Gifts on this page** to go to that donor's account.

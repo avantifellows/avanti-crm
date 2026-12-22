@@ -26,7 +26,7 @@
     return '<span onclick="'+open(v.fundraiser_id)+'" class="cursor-pointer text-xs px-2 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-100 hover:border-fuchsia-300 whitespace-nowrap" title="Their first gift'+(v.date?' ('+esc(v.date)+')':'')+' was on this fundraiser page. Open the fundraiser">🎈 Came in via '+esc(v.title)+'</span>';
   };
 
-  // Gift rows (Asks & Giving and the other giving tables): "via <page>" after the tag.
+  // Gift rows (the Giving box and the other giving tables): "via <page>" after the tag.
   window._frGiftChip=function(r){
     var m=((F(window._dP).by_donation)||{})[r&&r.donation_id];if(!m)return '';
     return ' <span onclick="event.stopPropagation();'+open(m.fundraiser_id)+'" class="cursor-pointer inline-flex text-xs px-2 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-800 hover:underline" title="Given on this fundraiser page. Open the fundraiser">via '+esc(m.title)+'</span>';
@@ -38,7 +38,7 @@
     if(f.came_via)h+='<div class="card ring-soft p-4 mb-4 bg-fuchsia-50/40 border border-fuchsia-100 text-sm">🎈 Came in through <a onclick="'+open(f.came_via.fundraiser_id)+'" class="text-teal-700 hover:underline cursor-pointer font-medium">'+esc(f.came_via.title)+'</a>: their first gift'+(f.came_via.date?' ('+esc(f.came_via.date)+')':'')+' was on that page.</div>';
     var g=f.gave||[];
     if(g.length){
-      h+=card('Gave through <span class="text-zinc-400 font-normal">· '+g.length+'</span>','Gifts this account made on a fundraiser page. Already in its giving on Asks &amp; Giving.',
+      h+=card('Gave through <span class="text-zinc-400 font-normal">· '+g.length+'</span>','Gifts this account made on a fundraiser page. Already counted in its Giving box.',
         '<div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Date</th><th>Fundraiser</th><th class="text-right">Amount</th><th>Counts</th></tr></thead><tbody>'+
         g.map(function(x){return '<tr class="click" title="Open the fundraiser" onclick="'+open(x.fundraiser_id)+'"><td class="num text-zinc-500 whitespace-nowrap">'+esc(x.date)+'</td>'+
           '<td class="font-medium">'+esc(x.title)+(x.monthly?' <span class="text-[11px] text-zinc-400">monthly</span>':'')+'</td>'+

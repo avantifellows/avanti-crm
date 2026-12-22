@@ -134,25 +134,26 @@ first and makes it when you confirm. Every change is in the account's history.
 
 ## Renewal, for a donor with no grant
 
-When someone gives without a grant, the **Giving** box opens with their **Renewal**, if they
+When a person gives without a grant, the **Giving** box opens with their **Renewal**, if they
 gave in the last three years. Someone who has given to both AF India and AF USA renews with the one
 they gave to most recently:
 
 - **Last gave**: the amount and date of their last gift.
 - **Expected**: what we expect them to give next, and for which year. It is their last
-  gift again, or for someone who gives regularly, last year's total. Click it to expect something else, and clear it to go back. An amount you set is for that
+  gift again, or for someone who gives regularly, last year's total. Click the amount (**Edit**) to expect something else and press Enter; clear it to go back. An amount you set is for that
   year only.
 - Where they stand: **Gave this year**, **Due to renew**, **Lapsed**, or **Gives regularly** (gifts in
   three different months of the last four: nobody needs to chase a renewal).
 - **Not renewing** takes them off Renewals and stops the reminders. **Undo** puts them back.
 
 There is no Renewal line while they have a live grant: the
-[grant page](page:view-grant-detail) says where that renewal stands.
+[grant page](page:view-grant-detail) says where that renewal stands. An organisation never has one,
+even if it gave without a grant: its renewals are on its grants.
 
-## Asks and grants
+## Grants
 
-Every grant on the account, with **+ Add ask**: name it and pick AF India or AF USA. An ask to a
-person is a grant too. Each grant row shows its code and entity, its status, term, total, what it
+Every grant on the account, with **+ Add grant**: name it and pick AF India or AF USA. A new ask, to a
+person or an organisation, is a grant too. Each grant row shows its code and entity, its status, term, total, what it
 has available in FY27 (budgeted plus carry forward), **Received** and **Pending** (the same figures
 as the grant's [Committed and received](page:committed-and-received) box; ≈ marks a converted
 amount, — means none), and its **Flags**: a red or teal dot with how many are open, which jumps up
@@ -205,12 +206,12 @@ with their AF USA and AF India gifts and receipt downloads.
   sits on top of it. See [AI summaries](page:ai-summaries).
 - **Activity**: the email and Discord feed the nightly job builds.
 
-On an individual donor's page, **Giving** comes before **Asks**, and sections that are empty for
+On an individual donor's page, **Giving** comes before **Grants**, and sections that are empty for
 one person (People, Reporting, Comms) are left out.
 
 ## Watch out
 
-- The stage chip says **auto** because it's derived. To change it, change the ask.
+- The stage chip says **auto** because it's derived. To change it, change the grant's status.
 - If giving looks low, a bank deposit may be untagged: check
   [Bank Recon](page:view-bank-recon).
 

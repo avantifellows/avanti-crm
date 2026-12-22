@@ -2,8 +2,8 @@
 
 Since PR 8 of the grant page redesign (21 Dec 2026) it is drawn like the grant page: every box
 open (box.js), the "On this page" rail beside them. Needs attention comes first, grouped by grant
-(account_issues.js, from grant_view.getAccountIssues), then Tasks, Details, People, Asks and
-grants, Giving and the rest. An individual's page puts Giving before Asks and drops the boxes that
+(account_issues.js, from grant_view.getAccountIssues), then Tasks, Details, People, Grants,
+Giving and the rest. An individual's page puts Giving before Grants and drops the boxes that
 are empty for one person. Every grant opens its grant page; every issue opens its grant AT the box
 where it is fixed.
 
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -212,7 +213,8 @@ def test_board_poc_sits_beside_fr_poc():
 def test_actions_sit_in_their_boxes():
     v = _render(ORG)["view"]
     grants = _box(v, "grants")
-    assert "_grantQuickCreate(" in grants and "+ Add ask" in grants
+    assert "_grantQuickCreate(" in grants and "+ Add grant" in grants
+    assert ">Grants<" in v and not re.search(r"\basks?\b", grants, re.I), "Asks became Grants (Akshay, 22 Dec 2026)"
     people = v[v.index('id="gsec-people"'):v.index('id="gsec-grants"')]
     assert "_addContactFor(" in people and "_openAssignContact(" in people
     assert "[_acctPeopleCard]" in people, "tags with notes, the thank-you list and How to reach them"

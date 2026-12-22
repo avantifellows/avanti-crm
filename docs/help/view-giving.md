@@ -570,7 +570,7 @@ Someone who gave a **corpus** (an endowment) is never on Renewals or Lapsed, and
 is in its own **Corpus interest** panel under Committed, outside the totals: see
 [Corpus gifts](page:corpus-gifts).
 
-**Pipeline** holds new asks only. To ask a person for the first time, use **+ Add ask** on their
+**Pipeline** holds new asks only. To ask a person for the first time, use **+ Add grant** on their
 account: it is a grant like any other.
 
 ## When to use it

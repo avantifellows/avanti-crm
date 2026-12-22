@@ -20,15 +20,15 @@ them. This is the map.
   (`ensure_individual_accounts`).
 - Profile: `getDonorFull` → `renderDonor`. It also computes **`needs_grant_record`** (a
   non-Individual account that received a gift but has no live grant — surfaced as an amber flag in
-  the Asks and grants section) and **`archived_grants`** (archived grants, hidden behind a "Show archived grants"
+  the Grants section) and **`archived_grants`** (archived grants, hidden behind a "Show archived grants"
   toggle so a dead dup / squatted code is findable).
 - **The account page** (`apps_script/modules/account_page.js`, one column since 18 Dec 2026):
   `renderDonor` fetches `getDonorFull` once, `_drawDonor` draws from the cache. Since PR 8 of the
   grant page redesign (21 Dec 2026) every section is a `box()` with the `page_rail.js` rail, as on
   the grant page: Needs attention (`p.issues`, below) · Tasks (the task card `id="dTasks"`) ·
-  Details (the old right rail) · People · Asks and grants (every grant links to its grant page;
+  Details (the old right rail) · People · Grants (every grant links to its grant page;
   a Flags column from `_acctGrantFlags`) · Giving · Fundraisers · Reporting · Meetings and events ·
-  Comms · Notes · Summary · Activity. An individual's page puts Giving before Asks. The header
+  Comms · Notes · Summary · Activity. An individual's page puts Giving before Grants. The header
   carries the Board POC beside the FR POC. Nothing new is stored: every field saves through the RPC
   it used before. Old tab and section names in `window._dTab` map to box keys (`_A_TAB`).
   Learn: `view-account-detail`. Tests: `tests/test_account_page_render.py` (rendered under node).
@@ -459,7 +459,7 @@ A grant's money for the year is two stored halves and one displayed total:
 account — an account can hold several grants and a balance belongs to the one still spending
 it. Surfaces: Giving's year column is "FY27 funds available" with the split under the figure;
 the grant page leads with a three-row Funds-available card, both halves inline-editable; the
-donor page's Asks table has `Budgeted | Carry forward | Funds available`.
+donor page's Grants table has `Budgeted | Carry forward | Funds available`.
 
 **Both halves are read for the year being VIEWED** — `_gfield(ent)` / `_cfield(ent)` off one
 `_gyear(ent)`, so a budget and its carry can never drift onto different years. That is why the
@@ -1217,7 +1217,7 @@ in place — no `renderDash()` — so the Organisations table's expanded rows su
 
 The **grant code** (`SAM-ONL`) renders under the grant name via the shared `_gcodeTag()` —
 on the single-grant Organisations row, on every row of the expanded **All grants** drawer, and on
-the account page's **Asks and grants** table.
+the account page's **Grants** table.
 It is the key the budget MIS joins on, so it is worth reading off the row instead of opening the
 grant. A grouped (multi-grant) row shows "N grants" and leaves the codes to the drawer.
 
@@ -1261,7 +1261,7 @@ row, which is right for one grant page and quadratic for a 211-row Giving view.
 Surfaces: on the Giving list and its **▸ All grants** drawer these flags arrive inside the single
 **Flags** column via `compliance.flags()` (see Grant health); elsewhere they render through
 `_gbChips()` so a grant cannot read as flagged on one screen and clean on another — the account
-page's **Asks & Giving** table and the **Budgets** cards
+page's **Grants** table and the **Budgets** cards
 (keyed by `grant_code` — a budget_line has no `grant_id`). Severity: No budget and an *over*-commit
 are errors; *under*-budget is a warning. Measured on prod data, AF India: **12 No budget, 24 Amount
 Mismatch** (14 over, 10 under); AF USA none, being exempt.
@@ -2112,7 +2112,7 @@ Accounts / Contacts / Prospects by **Champion** for outreach.
 ## Donors with no grant: renewal, not an ask (`donor_renewal.py`, Dec 2026)
 Until Dec 2026 every individual donor carried an "ask" (the `target_gifts` table): a machine copy of
 their last gift dated a year on, with its own statuses and task lane. Nearly all were untouched
-copies, so the feature was retired. **An ask to a person is a grant**, like any other: **+ Add ask**
+copies, so the feature was retired. **An ask to a person is a grant**, like any other: **+ Add grant**
 and **Mark for outreach** both make one, and it shows in Prospecting, Cultivation or Pipeline by its
 status. A past donor with no live grant is worked out from their gifts:
 

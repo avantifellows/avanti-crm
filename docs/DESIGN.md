@@ -258,10 +258,10 @@ links**, *Given · live grants and FY27 available · open ask · next task*, tha
 tiles; Drive / Merge / Unarchive beside the name) → **Needs attention** (grouped by grant, below) →
 **Tasks** (the task card `id="dTasks"`) → **Details** (Status · Ownership · Profile · Cultivation;
 this was the rail) → **People** (the contacts table with the Role dropdown, + Contact and Assign
-existing, then the *Who to talk to* card) → **Asks and grants** (+ Add ask; a `ui_table.js` table
+existing, then the *Who to talk to* card) → **Grants** (+ Add grant; a `ui_table.js` table
 whose rows link to their grant, with a Flags column and an **Open grant →** button) → **Giving**
 (for a donor with no live grant, their Renewal box first; Giving page ↗, donations, workplace matches) → Fundraisers · Reporting · Meetings and events ·
-Comms · Notes → **Summary** and **Activity**. An individual's page puts Giving before Asks and drops
+Comms · Notes → **Summary** and **Activity**. An individual's page puts Giving before Grants and drops
 People, Reporting and Comms when empty.
 
 Both pages are built from the same parts (grant page redesign PR 4, account page PR 8, Dec 2026):

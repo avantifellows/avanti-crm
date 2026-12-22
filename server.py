@@ -1678,7 +1678,7 @@ _CRM_OVERVIEW = (
     "Avanti Fellows fundraising CRM — modules:\n"
     "- Accounts (donors) — orgs & individuals; a derived lifecycle Contact → Cultivation → "
     "Pipeline → Committed (Donor) → Lapsed, driven by accounts.stage + grants.\n"
-    "- Contacts — people at donors; Grants / Asks & Giving — the ask pipeline + committed money.\n"
+    "- Contacts — people at donors; Grants — the ask pipeline + committed money.\n"
     "- Reporting — grant report deadlines (some sheet-derived).\n"
     "- Donor knowledge base (KB) — per-donor Summary + sources, with a grounded donor chat.\n"
     "- Comms engagement — AI-detected comms OPPORTUNITIES (visits, fireside chats, events, "

@@ -68,7 +68,7 @@ it produces, and its **weight** in the forecast (the probability the money lands
 
 ### Individuals and awards
 An ask to a **person** is a grant, with the same stages and weights as any other. Add one with
-**+ Add ask** on their account and pick the entity: someone who gives to AF India can have an AF USA
+**+ Add grant** on their account and pick the entity: someone who gives to AF India can have an AF USA
 ask at the same time. It shows on Giving from the day you add it, before they have given anything.
 
 A **past donor** needs no ask. The CRM works out when they are due to renew, and for how much, from

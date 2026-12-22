@@ -26,7 +26,7 @@ you need someone now or they won't be picked up automatically.
 
 ## Add a grant (an ask)
 
-1. From an account's **Asks & Giving** tab, add a grant — name it, pick the entity.
+1. From an account's **Grants** box, press **+ Add grant** — name it, pick the entity.
 2. **Save** → you go straight to the [grant page](page:view-grant-detail) to fill amounts, status,
    cost centres, and links inline.
 

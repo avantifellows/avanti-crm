@@ -263,12 +263,13 @@ def covers(acct: dict, grants: list, f: dict, today: _dt.date) -> bool:
 
 def for_page(acct: dict, grants: list, donations: list, today: _dt.date | None = None) -> dict:
     """{stage, box}: the account's giving stage for the stage chip, and its Renewal box: a row for
-    their primary entity if they gave in the last three years. No row when a grant covers their renewal."""
+    their primary entity if they gave in the last three years. No row when a grant covers their renewal,
+    and never one for an organisation, whose renewals are on its grants (Akshay, 22 Dec 2026)."""
     today = today or _dt.date.today()
     gave = index(donations, {acct.get("account_id")}).get(acct.get("account_id"), {})
     no = acct.get("no_renewal") or ""
     out = {"stage": stage(acct, gave, today), "box": {"no_renewal": no, "rows": []}}
-    if not covers(acct, grants, grant_funnel.funnel(), today):
+    if (acct.get("type") or "") != "Individual" or not covers(acct, grants, grant_funnel.funnel(), today):
         return out
     if row := _renewing(gave, today):
         ent, s = row

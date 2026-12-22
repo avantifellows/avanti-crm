@@ -2169,7 +2169,7 @@ var _DSH_TAB_LABEL={prospecting:'prospecting',cultivation:'cultivation',pipeline
 // The budget-app warnings on a grant — "No budget" / "Budget mismatch · ₹X over" /
 // "Under-allocated · ₹X" (server:
 // grant_budget_flags). ONE renderer for all four places they appear: the Giving list, its
-// ▸ drawer, the account page's Asks & Giving table and the Budgets view, so a grant cannot
+// ▸ drawer, the account page's Grants table and the Budgets view, so a grant cannot
 // read as flagged on one screen and clean on another.
 // Severity: No budget and an OVER-commitment are errors — committed money with no plan, or
 // more committed than the donor promised. An UNDER-budget is a warning: the money is real,
@@ -3114,12 +3114,12 @@ var _TC_EMPTY='<div class="text-sm text-zinc-400">No open tasks. Add reporting d
 // After the save, _routeKeep (modules/keep_place.js) redraws the page where it was; route() jumped to the top.
 function _addTaskFor(acctName){ window._formPrefill={account:acctName||''}; openForm('Tasks',null,function(){_routeKeep();}); }
 // Quick grant create — name + entity only (account prefilled), then open the grant page to
-// fill the rest inline. The one "+ Add ask" flow, for people and organisations alike: `ent` picks the
+// fill the rest inline. The one "+ Add grant" flow, for people and organisations alike: `ent` picks the
 // entity to start from (the one they last gave to). Status defaults to the first ladder
 // rung so you don't pick a stage on create.
 function _grantQuickCreate(acctName,ent){
   var ov=document.createElement('div');ov.id='gqOverlay';ov.className='fixed inset-0 bg-black/40 flex items-start justify-center p-4 z-[80]';
-  ov.innerHTML='<div class="bg-white rounded-xl shadow-xl w-full max-w-md my-16 p-6"><div class="flex items-center justify-between mb-3"><h3 class="text-lg font-semibold">New ask</h3><button onclick="document.getElementById(\'gqOverlay\').remove()" class="text-zinc-400 hover:text-zinc-700 text-xl">×</button></div>'+
+  ov.innerHTML='<div class="bg-white rounded-xl shadow-xl w-full max-w-md my-16 p-6"><div class="flex items-center justify-between mb-3"><h3 class="text-lg font-semibold">New grant</h3><button onclick="document.getElementById(\'gqOverlay\').remove()" class="text-zinc-400 hover:text-zinc-700 text-xl">×</button></div>'+
     '<div class="text-xs text-zinc-500 mb-3">For '+esc(acctName||'')+' · fill amounts, POC and the rest on the grant page.</div>'+
     '<label class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">Grant name</label>'+
     '<input id="gqName" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm mb-3" placeholder="e.g. CoE FY27">'+

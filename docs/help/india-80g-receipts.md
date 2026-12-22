@@ -25,7 +25,7 @@ Only the receipt number, dates, donor name, amount, payment mode and purpose are
 
 ## Where you can open a receipt
 
-- **On the account page.** In Asks & Giving, every AF India gift with a filed receipt has an **80G ↗** link in the Donations table. It opens the PDF in a new tab through the CRM, so you don't need access to the Finance drive. See [The account page](page:view-account-detail).
+- **On the account page.** In the Giving box, every AF India gift with a filed receipt has an **80G ↗** link in the Donations table. It opens the PDF in a new tab through the CRM, so you don't need access to the Finance drive. See [The account page](page:view-account-detail).
 - **On the donor's Giving page.** Click **🔗 Giving page** on the account. The donor sees their AF India gifts, a total in rupees and a **Download** link for each 80G receipt, under AF India branding. Share that link with the donor if they ask for their receipts. See [The donor giving page](page:donor-giving-page).
 
 Either way the PDF streams from the Finance drive; it is never made public, and a Giving page link can only download that donor's own receipts.
