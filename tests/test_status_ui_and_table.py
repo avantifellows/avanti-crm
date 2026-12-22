@@ -137,6 +137,14 @@ def test_a_column_can_carry_a_second_heading_line_and_a_sort_value():
     assert '<td data-label="A" class="num text-right" data-sort="-8">8% under</td><td data-label="B">8% under</td>' in got
 
 
+@needs_node
+def test_a_total_row_is_a_footer_drawn_by_the_same_columns():
+    cols = "[{label:'T',kind:'lead',key:'t'},{label:'N',kind:'num',cell:function(r){return r.n*2;}}]"
+    got = _run(TABLE, "table(" + cols + ",[{t:'a',n:1}],{total:{t:'Total',n:4}})")
+    assert '</tbody><tfoot><tr><td data-label="T" class="lead">Total</td><td data-label="N" class="num text-right">8</td></tr></tfoot></table>' in got
+    assert "<tfoot>" not in _run(TABLE, "table(" + cols + ",[],{empty:'None',total:{t:'Total',n:0}})"), "no total of nothing"
+
+
 def test_tables_stack_under_700px():
     block = TABLE[TABLE.index("var UIT_CSS="):TABLE.index("if(typeof document")]
     assert "@media (max-width:700px)" in block and "table.uit thead{display:none;}" in block

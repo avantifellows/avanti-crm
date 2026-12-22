@@ -1643,7 +1643,7 @@ modules every later PR of the redesign reuses, and one Python twin:
 - **Phone tables**: `apps_script/modules/ui_table.js`. `table(cols, rows, opts)` and `uiTd(col, html)`
   emit `table.modern.uit` with `data-label` on each cell and the classes `lead`, `mark`, `acts`, `num`.
   The `@media (max-width: 700px)` block for `table.uit` in Preview.html stacks a row into a card.
-  A column may carry `sub` (a second heading line) and `sort` (a number, for text such as "8% under").
+  A column may carry `sub` (a second heading line) and `sort` (a number, for text such as "8% under"). `opts.total` is a row object drawn as a `<tfoot>`, which sorting leaves in place.
   Used by the grant page's Disbursement schedule, Line items (with `pageUnit`) and Documents.
 
 ### Disbursement schedule (`grant_disbursements.py`, `apps_script/modules/grant_disbursements.js`, December 2026)
@@ -4012,6 +4012,8 @@ used (Akshay, 18 Dec 2026). The **Line items** columns (Akshay, 22 Dec 2026): Co
 (`funds`), Actuals (till the pull's `actuals_through`, with `months_closed` of 12 and the FY under it),
 Projections, their sum, the sum less Committed Budget (signed, over is positive), and % Overspend /
 Underspend in words (`_gbVarCell`). Red and the words both follow `_gbOver`, the rounded %.
+The **Total** row is the pull's grant totals, not the rows added up: `v_grant_line` repeats the grant-level
+spend when a grant has two grant-level rows. A note shows when the two differ by more than rounding.
 
 **Where it comes from.** Actuals are not on the budget app's token API, and the Avanti Budget connector
 that has them needs a Google sign-in through Claude. So a Claude scheduled task on the maintainer's Mac

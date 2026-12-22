@@ -66,7 +66,10 @@ function _grantBudgetHtml(b,o){
   var lines=(b.lines||[]).filter(function(l){return l.funds||l.actuals||l.projection;});
   if(lines.length){
     // One unit for the whole table (pageUnit), so a ₹1.2Cr line does not sit over a ₹45.0L one. ui_table.js stacks it on a phone.
-    var u={unit:pageUnit(lines.map(function(l){return Math.max(l.funds,l.actuals+l.projection);}))},M=function(v){return esc(fmtMoney(v,'INR',u));};
+    // The Total is the grant's own figures from the pull, never the rows added up: the Budget app can list the
+    // spend tied to no line on two rows, each with the whole amount (3 grants, Dec 2026).
+    var tot={line:'Total',funds:b.funds||0,actuals:b.actuals||0,projection:b.projection||0};
+    var u={unit:pageUnit(lines.concat(tot).map(function(l){return Math.max(l.funds,l.actuals+l.projection);}))},M=function(v){return esc(fmtMoney(v,'INR',u));};
     var sum=function(l){return l.actuals+l.projection;},gapOf=function(l){return sum(l)-l.funds;};   // over budget is positive
     h+='<div class="mt-5 text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Line items</div>'+table([
       {label:'Line item',kind:'lead',cell:function(l){return esc(l.line||'(grant level)');}},
@@ -76,7 +79,10 @@ function _grantBudgetHtml(b,o){
       {label:'Actuals + Projections',kind:'num',cell:function(l){return M(sum(l));}},
       {label:'Actuals + Projections - Committed Budget',kind:'num',sort:gapOf,cell:function(l){
         var d=gapOf(l),t=d?(d>0?'+':'')+M(d):'₹0';return _gbOver(sum(l),l.funds)?'<span class="text-red-700 font-semibold">'+t+'</span>':t;}},
-      {label:'% Overspend / Underspend',kind:'num',sort:function(l){var p=_gbPct(sum(l),l.funds);return p==null?'':p-100;},cell:function(l){return _gbVarCell(sum(l),l.funds);}}],lines,{cls:'gb-lines'});
+      {label:'% Overspend / Underspend',kind:'num',sort:function(l){var p=_gbPct(sum(l),l.funds);return p==null?'':p-100;},cell:function(l){return _gbVarCell(sum(l),l.funds);}}],lines,{cls:'gb-lines',total:tot});
+    var add=function(k){return lines.reduce(function(s,l){return s+(l[k]||0);},0);},off=function(x,y){return Math.abs(x-y)>lines.length;};   // each row is rounded to a rupee
+    var af=add('funds'),as=add('actuals')+add('projection');
+    if(off(af,tot.funds)||off(as,sum(tot)))h+='<div class="mt-2 text-xs text-zinc-500">The rows add up to '+esc(money(af,'INR'))+' committed and '+esc(money(as,'INR'))+' actuals + projections, not the Total. The Total is the grant\u2019s own figure; the Budget app can list spend that is tied to no line more than once.</div>';
   }
   h+=_gbCheckHtml(b.check,id,g);
   var heads=b.heads||[];

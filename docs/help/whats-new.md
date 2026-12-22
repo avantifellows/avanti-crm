@@ -4,7 +4,7 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
-**22 Dec 2026 · Line items show actuals, projections and the gap to budget.** On the grant page, the **Line items** table in **Budget and utilisation** now has **Committed Budget**, **Actuals** (the heading names the last closed month and how much of the year it covers), **Projections**, the two added together, the difference from the Committed Budget, and **% Overspend / Underspend**, which says *12% over* or *8% under*. See [the grant page](page:view-grant-detail).
+**22 Dec 2026 · Line items show actuals, projections and the gap to budget.** On the grant page, the **Line items** table in **Budget and utilisation** now has **Committed Budget**, **Actuals** (the heading names the last closed month and how much of the year it covers), **Projections**, the two added together, the difference from the Committed Budget, and **% Overspend / Underspend**, which says *12% over* or *8% under*. A **Total** row closes the table. See [the grant page](page:view-grant-detail).
 
 **22 Dec 2026 · Giving's columns fit what they hold.** On every stage, for AF India and AF USA, **Next move** is now the widest column and wraps over two or three lines. **Status** on Committed is under half its old width: the colour on top, its flags under it, and all of them on hover as before. Long account names, people's names and next steps wrap between words instead of being cut off, a next step always shows its due date, and money and date columns are narrow. What each column holds, the order, sorting and the CSV are the same. See [Giving](page:view-giving).
 
