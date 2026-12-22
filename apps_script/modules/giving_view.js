@@ -47,7 +47,7 @@ function _dashView(d){
   // Final stages of approval (+ any status Lists maps to pipeline); Committed = Approved + Signed
   // grants + individual donations. Every grant is its own row on the sheet; Rejected drops off. gAny keeps individual-account grants too, because the CSV carries both.
   var gAny=(entData.grants||[]);
-  var _noInd=function(g){return g.type!=='Individual';};
+  var _noInd=function(g){return !_shIsPerson(g);};
   var gAll=gAny.filter(_noInd);
   // Six lanes (giving_sheet.js _shLane): each grant row in one. The server adds the grants that
   // end this year (Renewals) and those that did not renew (Lapsed): giving_stages.py.
@@ -59,7 +59,12 @@ function _dashView(d){
   var aAll={};LANES.forEach(function(l){aAll[l]=aL[l];});
   // Needs / search / filter narrowing, written ONCE for the tables and the export alike.
   var _gq=function(g){return ((g.account||'')+' '+(g.grant_name||'')+' '+(g.status||'')+' '+(g.grant_code||'')+' '+(g.fr_poc||'')+' '+_who(g.fr_poc)+' '+(g.cost_centre||'')).toLowerCase().indexOf(CUR_DSH_Q)>=0;};
+  // The location filter is the individuals': it narrows a person's grant like their gifts, and never
+  // an organisation's.
+  var _locOn=window.CUR_DSH_LOC||'',_locOf={};
+  (entData.individuals||[]).forEach(function(i){_locOf[i.account_id]=i.loc_key||'';});
   var _dshNarrow=function(list){
+    if(_locOn)list=list.filter(function(g){return !_shIsPerson(g)||_locOf[g.account_id]===_locOn;});
     if(CUR_NEEDS)list=list.filter(function(g){return (counts[g.account_id]||0)>0;});
     if(CUR_DSH_Q)list=list.filter(_gq);
     if(_dshActive().length)list=list.filter(_dshMatch);
@@ -95,7 +100,6 @@ function _dashView(d){
   var instRenAll=_pl(insts,'renewals'),instLapAll=_pl(insts,'lapsed');
   // An ask to a person is a grant like any other, so Pipeline has no rows of its own for people. A
   // past donor is in Renewals or Lapsed, and drops off once three years have passed with no gift.
-  var nPipePeople=_nAccts(_grpByAcct(aAll.pipeline.filter(function(g){return g.type==='Individual';})));
   var indCmt=_indFilt(indCmtAll), indRen=_indFilt(indRenAll), indLap=_indFilt(indLapAll);
   // Institutional gifts with no grant that landed this year count in Committed (no double
   // count: these accounts hold no grant in this entity).
@@ -115,7 +119,12 @@ function _dashView(d){
   var _w=function(list){return list.reduce(function(s,g){return s+(g.w||0);},0);};
   var pipeWeighted=(gAny.some(function(g){return g.w!=null;})?_w(aAll.pipeline):(entData.weighted||0));
   var _nA=function(list){var o={};list.forEach(function(r){o[r.account_id||r.aid||r.account||r.acct]=1;});return Object.keys(o).length;};
-  var nNotStarted=_nA(bRen.filter(function(b){return b.state==='not_started';}));
+  // A tile's "N orgs · N people" splits its lane as the sheet does: a person is a person with or
+  // without a grant, and counts once.
+  var nPipePeople=_nA(aAll.pipeline.filter(_shIsPerson));
+  var renGrants=bRen.concat(aAll.renewals),nRenPeople=_nA(renGrants.filter(_shIsPerson).concat(indRenAll));
+  var nCmtPeople=_nA(aAll.committed.filter(_shIsPerson).concat(indCmtAll)),nLapPeople=_nA(bLap.filter(_shIsPerson).concat(indLapAll));
+  var nNotStarted=_nA(bRen.filter(function(b){return _noInd(b)&&b.state==='not_started';}));
   var prosT=_cultSplit(aAll.prospecting);
 
   // ── Header: entity + year, then the stage tiles ──
@@ -135,9 +144,9 @@ function _dashView(d){
     subBtn('prospecting','Prospecting', nAcc(prosT.worked+prosT.leads), prosT.worked+' reached out · '+prosT.leads+' lead'+(prosT.leads===1?'':'s'),'Qualified leads, and those we have reached out to: no conversation yet')+
     subBtn('cultivation','Cultivation', nAcc(_nA(aAll.cultivation)), 'in conversation or a concept note','In conversation, or working on a concept note')+
     subBtn('pipeline','Pipeline', money(pipeWeighted,cur)+' weighted', 'raw '+money(pipeTotal,cur)+' · '+_nAccts(_grpByAcct(aAll.pipeline.filter(_noInd)))+' orgs'+(nPipePeople?' · '+nPeople(nPipePeople):''),'New money asked for: a proposal sent or in final approval. Renewals have their own stage.')+
-    subBtn('renewals','Renewals', money(renTotal,cur), _nA(bRen.concat(aAll.renewals.filter(_noInd),instRenAll))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(indRenAll.length),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year')+
-    subBtn('committed','Committed', money(cmtTotal,cur), (_nAccts(_grpByAcct(aAll.committed.filter(_noInd)))+instCmtAll.length)+' orgs · '+nPeople(indCmtAll.length))+
-    subBtn('lapsed','Lapsed', _nA(bLap.concat(instLapAll,indLapAll))+' donor'+(_nA(bLap.concat(instLapAll,indLapAll))===1?'':'s'), money(lapTotal,cur)+' last time · '+nPeople(indLapAll.length),'Grants that ended in the last three years with no renewal and nothing else live with the donor, and donors who have missed a year or more')+
+    subBtn('renewals','Renewals', money(renTotal,cur), _nA(renGrants.filter(_noInd).concat(instRenAll))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(nRenPeople),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year')+
+    subBtn('committed','Committed', money(cmtTotal,cur), (_nAccts(_grpByAcct(aAll.committed.filter(_noInd)))+instCmtAll.length)+' orgs · '+nPeople(nCmtPeople))+
+    subBtn('lapsed','Lapsed', _nA(bLap.concat(instLapAll,indLapAll))+' donor'+(_nA(bLap.concat(instLapAll,indLapAll))===1?'':'s'), money(lapTotal,cur)+' last time · '+nPeople(nLapPeople),'Grants that ended in the last three years with no renewal and nothing else live with the donor, and donors who have missed a year or more')+
     subBtn('all','All stages', LANES.reduce(function(s,l){return s+aAll[l].length;},0)+' grants', 'every stage on one sheet')+
     '</div>';
 

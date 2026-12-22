@@ -77,7 +77,7 @@ DATA = {"pipeline": {"AF India": {
         G(id="G5", status="Qualified lead", acct="Delta", amt=0),
         G(id="G6", status="Renewal due", acct="Epsilon", amt=400),
         G(id="G7", status="Signed", acct="Acme", amt=50),
-        G(id="G8", status="Signed", acct="Pat", amt=90),          # an individual's own grant
+        dict(G(id="G8", status="Signed", acct="Pat", amt=90), type="Individual"),   # an individual's own grant
         G(id="G10", status="Sent", acct="Eta", amt=150),
         G(id="G11", status="In conversation", acct="Theta", amt=0),
     ],
@@ -492,6 +492,91 @@ def test_individuals_sit_in_one_open_group_at_the_end_with_their_sums():
     shut = _render("committed", pre="window._shIndShut={committed:1};")
     s = re.findall(r"<table.*?</table>", shut, re.S)[0]
     assert ">Individuals<" in s and ">Gita</a>" not in s, "a click on the group hides them"
+
+
+def _with_people_holding_grants() -> dict:
+    """DATA plus one person in every stage whose money is a grant (Asha …), as getPipeline sends it:
+    `type` is the ACCOUNT's, `grant_type` the grant's own, which can say Foundation for a person."""
+    data = json.loads(json.dumps(DATA))
+    E = data["pipeline"]["AF India"]
+    for gid, status, amt in (("P-CMT", "Approved", 31), ("P-PIPE", "Sent", 32), ("P-REN", "Renewal due", 33),
+                             ("P-CULT", "In conversation", 34), ("P-LEAD", "Qualified lead", 0), ("P-OUT", "Outreach made", 0)):
+        E["grants"].append(dict(G(id=gid, status=status, acct="Asha " + gid, amt=amt), type="Individual", issues=[],
+                                grant_type="Foundation" if gid == "P-PIPE" else "Individual"))
+    for key, gid in (("renewals", "P-END"), ("lapsed", "P-LAP")):
+        E[key].append(dict(E[key][0], grant_id=gid, grant_name=gid, account="Asha " + gid,
+                           account_id="ACC-Asha " + gid, type="Individual", grant_type="Individual"))
+    return data
+
+
+@pytest.mark.parametrize("tab,people,orgs", [
+    ("committed", ["P-CMT"], ["Acme", "Beta", "Example Fund"]),
+    ("pipeline", ["P-PIPE"], ["Gamma", "Eta"]),
+    ("renewals", ["P-REN", "P-END"], ["Epsilon", "Zeta"]),
+    ("cultivation", ["P-CULT"], ["Theta"]),
+    ("prospecting", ["P-LEAD", "P-OUT"], ["Delta"]),
+    ("lapsed", ["P-LAP"], ["Kappa"])])
+def test_a_person_with_a_grant_sits_in_the_individuals_group(tab, people, orgs):
+    """The account's type decides, on every stage: a person whose money is a grant was drawn among
+    the organisations, because only gift rows counted as people (22 Dec 2026)."""
+    data = _with_people_holding_grants()
+    t = _tables(_render_src(tab, data))[0]
+    top, _, grp = t.partition("gindgrp")
+    for p in people:
+        assert f">Asha {p}</a>" in grp and f">Asha {p}</a>" not in top, p
+    for o in orgs:
+        assert f">{o}</a>" in top and f">{o}</a>" not in grp, o
+    shut = _tables(_render_src(tab, data, pre=f"window._shIndShut={{{tab}:1}};"))[0]
+    assert ">Individuals<" in shut and ">Asha " not in shut, "folded away with the group"
+
+
+def test_prospectings_two_headings_count_the_organisations():
+    """The person is a lead too, but the headings are the organisations' and the group comes last."""
+    data = _with_people_holding_grants()
+    data["pipeline"]["AF India"]["grants"].append(dict(G(id="G12", status="Outreach made", acct="Iota", amt=0), issues=[]))
+    t = _tables(_render_src("prospecting", data))[0]
+    heads = re.findall(r'<tr class="gcultgrp">.*?</tr>', t)
+    assert [re.sub("<[^>]*>", "", x) for x in heads] == ["Reached out · 1", "Qualified leads, no outreach yet · 1"]
+    assert t.index("gindgrp") > t.rindex("gcultgrp")
+
+
+def _tile(html: str, name: str) -> tuple[str, str]:
+    return re.search(name + r'</div><div class="num[^>]*>([^<]*)</div><div[^>]*>([^<]*)<', html).groups()
+
+
+def test_tiles_count_a_person_with_a_grant_as_a_person():
+    """N people on a tile = the people in that stage's group, each once; the money does not move."""
+    data = _with_people_holding_grants()
+    html = _render_src("all", data)
+    assert "3 orgs · 3 people" in _tile(html, "Committed")[1], "Acme, Beta, Example Fund; Pat, Gita, Asha"
+    assert "2 orgs · 1 person" in _tile(html, "Pipeline")[1]
+    assert _tile(html, "Renewals")[1] == "2 orgs (1 not started) · 3 people", "Epsilon, Zeta; Ravi and two Ashas"
+    assert "2 people" in _tile(html, "Lapsed")[1], "Lata and Asha"
+    for t in _tables(html):
+        lane = re.search(r'data-lane="(\w+)"', t).group(1)
+        n = int(re.search(r'gindgrp.*?<div class="gsub">(\d+) (?:person|people)', t, re.S).group(1))
+        if lane not in ("cultivation", "prospecting"):       # those two tiles count accounts
+            assert re.search(rf"\b{n} (person|people)", _tile(html, lane.capitalize())[1]), lane
+    as_orgs = json.loads(json.dumps(data))                    # the same rows, typed as organisations
+    for k in ("grants", "renewals", "lapsed"):
+        for g in as_orgs["pipeline"]["AF India"][k]:
+            g["type"] = "Corporate"
+    was = _render_src("all", as_orgs)
+    for name in ("Pipeline", "Renewals", "Committed"):
+        assert _tile(html, name)[0] == _tile(was, name)[0], name
+    total = lambda h: re.findall(r'<tr class="gtotal">.*?</tr>', h)  # noqa: E731
+    assert total(html) == total(was), "each stage's Total row is the same"
+
+
+def test_the_location_filter_narrows_a_persons_grant_too():
+    data = _with_people_holding_grants()
+    data["pipeline"]["AF India"]["individuals"] += [
+        {"account_id": "ACC-Asha P-CMT", "account_name": "Asha P-CMT", "cur_fy": 0, "prev_fy": 0, "total": 0, "count": 0,
+         "last_date": "", "type": "Individual", "grant_type": "Individual", "grant_cur": 31, "loc_key": "Pune"}]
+    here = _render_src("committed", data, pre="window.CUR_DSH_LOC='Pune';")
+    away = _render_src("committed", data, pre="window.CUR_DSH_LOC='Delhi';")
+    assert ">Asha P-CMT</a>" in here and ">Asha P-CMT</a>" not in away
+    assert ">Acme</a>" in away, "organisations are not narrowed by where individuals live"
 
 
 def test_pipeline_shows_each_ask_weighted_by_its_stage():

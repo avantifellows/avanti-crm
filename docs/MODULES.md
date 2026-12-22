@@ -1470,8 +1470,10 @@ grants, from `compliance.health`, then its flags of rank ≥ 2, red first, dedup
 `account_gifts.counts`) and `_gsAcctRcv` (the account's gifts that year from giving_history, else
 its grants' `rcv`). Next year's column on Committed shows `_crCol` (committed_renewal.js) when
 nothing is committed. The Docs/Overdue/Other columns and `_shIss` were removed; `_issSum` still
-feeds the line above the sheet and the account page. People-only accounts render in one
-**Individuals** group at the end of each stage (`_shIndToggle`, open by default). Tests:
+feeds the line above the sheet and the account page. Every account of type
+Individual renders in one **Individuals** group at the end of each stage, whether its rows are gifts,
+grants or renewals (`_shIsPerson` reads the account's `type`, not the grant's `grant_type`; the tiles'
+"N people" use the same test; `_shIndToggle`, open by default). Tests:
 `tests/test_giving_view_render.py`, `tests/test_giving_stages.py`.
 
 ### Giving sheet (`apps_script/modules/giving_sheet.js`, December 2026)

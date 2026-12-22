@@ -215,8 +215,11 @@ When no open task covers the account, the cell has **+ Task**: it opens a new ta
 with the move as its title and its date as the deadline. Once a task is open, **Next step** shows it.
 Click the **Next move** header to sort red first.
 
-**Individuals** sit in one group at the end of each stage, open, with their totals on the group's
-row. Click the group's row to fold them away, and again to bring them back.
+**Individuals** sit in one group at the end of every stage, open, with their totals on the group's
+row. Click the group's row to fold them away, and again to bring them back. Everyone whose account
+type is *Individual* is in it, whether they gave a gift or hold a grant, and the *N people* on a
+tile counts the same people. On **Prospecting** the group comes after *Reached out* and *Qualified
+leads*, which list organisations. On **Renewals**, *not started* counts organisations' grants.
 
 The sheet is wider than most screens. Scroll it sideways and the **Account** and **Stage** columns
 stay where they are, so you always know whose row you are reading and where it stands (with the
@@ -537,8 +540,8 @@ the same way.
 > of these parameters — **FR POC**, **account type** and **grant type** — and those three do
 > filter them. Pick one that only exists on a grant (say cost centre) and the gift rows drop out on
 > purpose — there are no individuals in a cost centre — rather than quietly ignoring your filter.
-> The **Individuals: all locations** dropdown above the sheet narrows the individual rows by where
-> the donor lives.
+> The **Individuals: all locations** dropdown above the sheet narrows the Individuals group, people
+> with a grant included, by where the donor lives.
 
 ## Renewals due, and lapsed donors
 

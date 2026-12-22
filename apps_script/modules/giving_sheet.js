@@ -73,9 +73,13 @@ function _shYears(ent,back){var y=_dshYearNum(ent,back);return [y-1,y,y+1];}
 function _shOpts(name,fb){var l=(window.ME&&ME.lists&&ME.lists[name])||[];
   return l.length?l:fb.map(function(x){return {value:x,label:x};});}
 
+// Is this row a person's? The ACCOUNT's type decides, with or without a grant (a grant's own type can
+// say Foundation for a person). It picks the Individuals group, and "N people" on the tiles.
+function _shIsPerson(r){return !!r&&r.type==='Individual';}
+
 function _shGrantRow(g,lane){
   var b=g.yr_budgeted||[0,g.budgeted||0,0],c=g.yr_carry||[0,g.carry_forward||0,0];
-  return {k:'grant',lane:lane,g:g,id:g.grant_id||'',aid:g.account_id||'',acct:g.account||'',
+  return {k:'grant',lane:lane,ind:_shIsPerson(g),g:g,id:g.grant_id||'',aid:g.account_id||'',acct:g.account||'',
           type:g.grant_type||'',poc:g.fr_poc||'',v:[b[0]+c[0],b[1]+c[1],b[2]+c[2]],b:b,c:c};}
 
 // A gift-only donor's gifts by year (giving_stages.people_years), keyed by two-digit year.
@@ -98,7 +102,7 @@ function _shLastGave(i,yy){for(var k=1;k<=3;k++){var v=_shBy(i,yy-k);if(v)return
 // the grant's own money, except that a started renewal's ask fills the year after.
 function _shBriefRow(b,lane){
   var v=(b.yr||[0,0,0]).slice();if(b.state==='started'&&b.renewal_amount)v[2]=b.renewal_amount;
-  return {k:'ren',lane:lane,id:b.renewal_id||b.grant_id,g:b,aid:b.account_id||'',acct:b.account||'',type:b.grant_type||'',poc:b.fr_poc||'',v:v,
+  return {k:'ren',lane:lane,ind:_shIsPerson(b),id:b.renewal_id||b.grant_id,g:b,aid:b.account_id||'',acct:b.account||'',type:b.grant_type||'',poc:b.fr_poc||'',v:v,
           exp:lane==='lapsed'?(b.last_amount||0):((b.state==='started'&&b.renewal_amount)||b.yr[1]||b.last_amount||0)};}
 
 // Rows for one lane: grants grouped by account (biggest account first), then the server's renewal
@@ -125,7 +129,7 @@ function _shLaneRows(lane,grants,gifts,people,briefs,yy){
   var hasGrant={};(grants||[]).forEach(function(g){if(g.account_id)hasGrant[g.account_id]=1;});
   (people||[]).forEach(function(i){
     if(hasGrant[i.account_id])return;
-    tail.push(due(i,{k:'person',lane:lane,i:i,aid:i.account_id,acct:i.account_name||'',type:'Individual',poc:i.fr_poc||'',
+    tail.push(due(i,{k:'person',lane:lane,ind:true,i:i,aid:i.account_id,acct:i.account_name||'',type:'Individual',poc:i.fr_poc||'',
       v:[i.prev_fy||0,i.cur_fy||0,0],stage:i.recurring==='1'?'Gives regularly':'Gave',
       tip:'Last gift '+(i.last_date||'—')+(i.location?' · '+i.location:'')}));});
   var byExp=function(a,b){return (b.exp||0)-(a.exp||0)||b.v[1]-a.v[1];};
@@ -247,7 +251,7 @@ function _shAccounts(rows,X,ent,yrs,lane){
   var m={},order=[],A=(X&&X.accounts)||{};
   rows.forEach(function(r){var k=r.aid||r.acct;
     if(!m[k]){m[k]={k:'acct',lane:lane,aid:r.aid,acct:r.acct,type:r.type,poc:r.poc,rs:[],v:[0,0,0],exp:0};order.push(k);}
-    var a=m[k];a.rs.push(r);if(r.k!=='ghost')[0,1,2].forEach(function(j){a.v[j]+=r.v[j]||0;});
+    var a=m[k];a.rs.push(r);if(r.ind)a.ind=true;if(r.k!=='ghost')[0,1,2].forEach(function(j){a.v[j]+=r.v[j]||0;});
     a.exp+=r.exp!=null?r.exp:(r.k==='grant'?(r.v[1]||r.v[2]||0):0);});
   return order.map(function(k){var a=m[k];
     a.x=a.aid?A[a.aid]:null;
@@ -459,8 +463,12 @@ function _givingSheet(ctx){
     var srt=function(list){return _tsRows(sk,list,tcols);};
     // Prospecting: those we have reached out to first, then the qualified leads
     // (modules/cultivation_split.js). A sort orders each group on its own, so the two headings stay.
-    var cs=L.lane==='prospecting'?_cultOrder(accts):null;
-    accts=cs?srt(cs.accts.slice(0,cs.nWorked)).concat(srt(cs.accts.slice(cs.nWorked))):srt(accts);if(cs)cs.accts=accts;
+    // Individuals (Dec 2026): people sit in one group at the end of every stage, whether their money
+    // is gifts or a grant. The two Prospecting groups are the organisations'.
+    var inds=srt(accts.filter(function(A){return A.ind;})),orgs=accts.filter(function(A){return !A.ind;});
+    var cs=L.lane==='prospecting'?_cultOrder(orgs):null;
+    orgs=cs?srt(cs.accts.slice(0,cs.nWorked)).concat(srt(cs.accts.slice(cs.nWorked))):srt(orgs);if(cs)cs.accts=orgs;
+    accts=orgs.concat(inds);
     window._shLaneAids[L.lane]=accts.map(function(a){return a.aid;}).filter(Boolean);
     var nCol=cols.length+1+(ctx.sel?1:0);
     h+='<div class="card ring-soft mb-4 overflow-hidden"><div class="overflow-x-auto scroll-thin"><table class="modern no-sort gsheet" data-lane="'+L.lane+'" data-freeze="'+(ctx.sel?3:2)+'"><thead><tr>'+
@@ -476,7 +484,7 @@ function _givingSheet(ctx){
       h+='<tr class="gtotal">'+(ctx.sel?'<td></td>':'')+'<td>Total</td>'+
         cols.map(function(k){var v=k.t?k.t(accts):0;return '<td class="'+(k.num?'text-right num':'')+(k.cur?' gcur':'')+'">'+(v?esc(money(v,ctx.cur)):'')+'</td>';}).join('')+'</tr>';
     var drawAcct=function(A,i,ind){
-      h+=_cultHead(cs,i,nCol);
+      if(!ind)h+=_cultHead(cs,i,nCol);
       // Expandable when there is more than the row already shows: a second grant, an earlier one, a renewal to start.
       var open=!!exp[A.aid],canOpen=A.aid&&(A.gs.length+A.ghosts.length+A.rens.length+A.hist.length>(A.one&&(A.one.k==='grant'||A.one.k==='ren')?1:0));
       var ids=A.gs.map(function(r){return r.id;}).filter(Boolean).join(',');
@@ -508,11 +516,7 @@ function _givingSheet(ctx){
             (term?'<span class="gterm">'+esc(term)+'</span>':'')+'</td>'+
           cols.map(function(k){return '<td class="'+(k.num?'text-right':'')+(k.cur?' gcur':'')+(k.cls?' '+k.cls:'')+'">'+k.g(R)+'</td>';}).join('')+'</tr>';});
     };
-    // Individuals (Dec 2026 mock-up): people with no grant of their own sit in one group at the
-    // end of the stage, open by default, its row carrying their sums. Prospecting keeps its two
-    // groups (reached out, leads) and has no people.
-    var isInd=function(A){return A.rs.length&&A.rs.every(function(r){return r.k==='person';});};
-    var orgs=cs?accts:accts.filter(function(A){return !isInd(A);}),inds=cs?[]:accts.filter(isInd);
+    // The Individuals group: open by default, its row carrying their sums.
     orgs.forEach(function(A,i){drawAcct(A,i);});
     if(inds.length){var shut=(window._shIndShut||{})[L.lane];
       h+='<tr class="gacct gindgrp click" onclick="_shIndToggle(\''+L.lane+'\')">'+(ctx.sel?'<td></td>':'')+
