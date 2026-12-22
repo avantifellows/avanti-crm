@@ -73,15 +73,16 @@ function _gField(f,p,o,view){
   return esc(f.cols.map(function(c){return g[c]||'';}).join(' '));
 }
 
-// One field as a row. Renewal is its own card (modules/grant_renewals.js); the flexibility
-// description rides under Flexibility when the grant is flexible or already has one.
+// One field as a row. Renewal is its own card (modules/grant_renewals.js). What the money can be
+// used for rides under Flexibility once that is set, flexible or restricted, even while blank.
+// Its placeholder stays the plain dash: _inlineTextEdit clears only that one when editing starts.
 function _gFieldRow(f,p,o){
   var g=p.grant||{};
   if(f.key==='renewal')return _grantRenewalCard(p);
   var label=f.key==='rejection_reason'&&g.status==='Deprioritized'?'Reason we passed':f.label;
   var row=dotChip(label,_gField(f,p,o,f.mode==='view'));
-  if(f.key==='grant_flexibility'&&f.mode!=='view'&&(/^flexible/i.test(String(g.grant_flexibility||'').trim())||g.flexibility_description))
-    row+=dotChip('If flexible — describe',_inlineText('grant',g.grant_id||'','flexibility_description',g.flexibility_description||'','— describe'));
+  if(f.key==='grant_flexibility'&&f.mode!=='view'&&(String(g.grant_flexibility||'').trim()||g.flexibility_description))
+    row+=dotChip('What it can be used for',_inlineText('grant',g.grant_id||'','flexibility_description',g.flexibility_description||''));
   return row;
 }
 

@@ -65,9 +65,24 @@ Flexibility is editable **in place on the grant page**, like every other field t
 pick. It used to be reachable only through the full edit form, which is a good part of why SAM-ORG
 stayed mis-flagged: the person who spotted it could not fix it where they saw it.
 
-The free-text **Flexibility description** beside it is for the detail — "flexible within the CoEs",
-"unrestricted, annual report only". Anything containing "flexible" counts as flexible, except
-"Not flexible" and "Non-flexible", which mean what they say.
+Anything containing "flexible" counts as flexible, except "Not flexible" and "Non-flexible", which
+mean what they say.
+
+## What it can be used for
+
+Once Flexibility is set, a free-text line appears under it: **What it can be used for**. It shows for
+flexible and restricted grants alike, and stays there while it is blank so you can see it still needs
+filling in.
+
+- **Flexible grant:** say how far the freedom goes: "flexible within the CoEs", "unrestricted, annual
+  report only".
+- **Restricted grant:** say what the donor tied the money to, in one or two sentences. Put the kind of
+  restriction first (programme, place, budget lines, a group of students, a time period), then the
+  specifics: "Place: only the CoE at the example school. Any other use needs the donor's written
+  approval first."
+
+Take it from the signed agreement. If there isn't one on file, say where the text came from. "Not
+flexible" on its own tells nobody anything the Flexibility field doesn't already say.
 
 ## Why flexible stopped being an exemption
 

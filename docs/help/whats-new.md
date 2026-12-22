@@ -4,6 +4,8 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 ## December 2026
 
+**22 Dec 2026 · Restricted grants say what the money can be used for.** The free-text line under **Flexibility** on the grant page used to show only for flexible grants. It now shows for restricted ones too, even when blank, and is called **What it can be used for**. For a restricted grant, write what the donor tied the money to, taken from the agreement. See [Flexible or restricted](page:grant-flexibility).
+
 **22 Dec 2026 · Corpus gifts are shown for what they are.** Some donors give a corpus: we keep the gift and spend only the interest it earns. Until now the interest looked like a new commitment from the donor each year, and the gift itself had no place. A donor's account now has a **Corpus** card with the gift and the interest by year, and Giving has a **Corpus interest** panel under Committed with what each corpus makes available. Neither is added to any giving total. The donor's stage is **Corpus donor**, never due to renew and never lapsed. To use it, tag the gift **Corpus** and set the interest grant's type to **Corpus interest**. See [Corpus gifts](page:corpus-gifts).
 
 **22 Dec 2026 · People with a grant now sit under Individuals on Giving.** A person whose money is recorded as a grant was listed among the organisations. Now everyone whose account type is *Individual* is in the **Individuals** group at the end of the stage, on every stage, Prospecting included, and the tiles count them as people. No amount or total changes. See [Giving](page:view-giving).

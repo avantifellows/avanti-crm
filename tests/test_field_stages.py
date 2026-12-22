@@ -299,6 +299,29 @@ def test_details_view_mode_is_read_only_and_moved_fields_draw_in_their_box():
 
 
 @needs_node
+@pytest.mark.parametrize("flex,text,drawn", [
+    ("Restricted", "Place: only the CoE at the example school.", True),
+    ("Restricted", "", True),      # blank still shows, so someone fills it in
+    ("Flexible", "", True),
+    ("", "Any centre", True),      # a text is never hidden
+    ("", "", False),
+    (" ", "", False),
+])
+def test_what_the_money_can_be_used_for_shows_once_flexibility_is_set(flex, text, drawn):
+    h = _node("_gDetailsHtml(P,_gOpts(P.grant))",
+              _page(status="Signed", grant_flexibility=flex, flexibility_description=text))
+    assert ('data-f="flexibility_description"' in h) is drawn
+    assert ('data-l="What it can be used for"' in h) is drawn
+    assert text in h
+
+
+def test_the_edit_form_calls_the_description_the_same_thing(crm_full):
+    import server
+    f = next(f for f in server.SCHEMA["Grants"]["fields"] if f["name"] == "flexibility_description")
+    assert f["label"] == "What it can be used for"
+
+
+@needs_node
 def test_documents_box_rows_and_the_not_needed_note():
     p = _page(mou_link="https://example.org/mou")
     off = {"source": "grant", "kind": "not_needed", "note": "An internal transfer", "by": "fr@example.org",

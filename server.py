@@ -170,7 +170,7 @@ SCHEMA = {
         # No FR POC here: a grant's fundraising owner IS its account's (see _grant_fr_poc).
         {"name": "ops_poc", "label": "Ops POC", "type": "ref", "ref": ("team", "team_id"), "team_dept": "Operations"},
         {"name": "grant_flexibility", "label": "Grant flexibility", "type": "text"},
-        {"name": "flexibility_description", "label": "If flexible — describe", "type": "multiline"},
+        {"name": "flexibility_description", "label": "What it can be used for", "type": "multiline"},
         {"name": "line_item_adherence", "label": "Donor requires line-item adherence", "type": "enum", "enum": "line_item_adherence"},
         {"name": "utilisation", "label": "Utilisation rule", "type": "enum", "enum": "utilisation"},
         {"name": "mou_status", "label": "MoU status", "type": "enum", "enum": "mou_status"}, {"name": "utilised_amount", "label": "Utilised amount", "type": "number"}, {"name": "utilised_as_of", "label": "Utilised as of", "type": "date"},

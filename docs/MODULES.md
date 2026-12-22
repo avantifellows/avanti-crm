@@ -1829,8 +1829,11 @@ PR 7 of `docs/PLAN-grant-page-redesign.md`.
   its `mode`, `where` it is drawn, `core` and `blank`, plus `missing` (the `CORE` fields blank at this
   stage, which FIELDS-STAGE reads). **Hiding is display only**: no write path reads it.
   `grant_details.js` draws it through the single-field inline editors and never calls `saveRecord`
-  (on edit that is full-record); `tests/test_field_stages.py` holds a hidden field's value through an
-  inline edit and a full Edit-form save.
+  (on edit that is full-record). Under Flexibility it adds a **What it can be used for** row
+  (`grants.flexibility_description`, free text) whenever `grant_flexibility` is set, flexible or
+  restricted, blank included; nothing reads the text to decide flexibility.
+  `tests/test_field_stages.py` holds a hidden field's value through an inline edit and a full
+  Edit-form save.
 - **`grant_documents.py`** `view(g, snap, who)` is `getGrantPage`'s `documents`: six rows
   (`flag_rules_docs.DOCUMENTS`), each `have` / `missing` / `not_needed` / `optional`, and the box title
   "Documents · N of M needed". Not needed is a `flag_suppressions` row, code `DOC-NEEDED`, item = the
