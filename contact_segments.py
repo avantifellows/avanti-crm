@@ -33,6 +33,7 @@ not membership), so a Mailchimp tag pushed into the CRM moves a contact at once.
 from __future__ import annotations
 
 import account_gifts
+import corpus
 import donor_renewal
 import email_common
 import giving_vehicle
@@ -44,7 +45,7 @@ COLLABORATORS, UNTAGGED, STAFF = "Collaborators", "Untagged", "Staff/Group"
 SEGMENTS = (DONOR[INDIA], DONOR[USA], PROSPECT[INDIA], PROSPECT[USA], COLLABORATORS, UNTAGGED)
 
 # Derived account stages (server._account_stage) that make a non-giver a prospect.
-FUNNEL_STAGES = frozenset({"Committed", "Pipeline", "Cultivation"})
+FUNNEL_STAGES = frozenset({"Committed", "Pipeline", "Cultivation", corpus.STAGE})
 STAFF_DOMAINS = ("avantifellows.org",)
 COLLAB_LIST = "Collaborators"
 _REGION_LISTS = {  # list name → entity; None = Europe/Global, decided by the contact's side
@@ -149,7 +150,7 @@ def compute(*, contacts: list, accounts: list, donations: list, contact_lists: l
     acct_gifts: dict = {}     # account_id → [(date, entity)]
     cid_gifts: dict = {}      # contact_id → [(date, entity)] given in their own name
     for d in donations:
-        if not account_gifts.counts(d):
+        if not (account_gifts.counts(d) or corpus.is_gift(d)):   # a corpus donor is a donor
             continue
         g = (str(d.get("date") or "")[:10], (d.get("entity") or "").strip())
         if d["account_id"] in keep:

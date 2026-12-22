@@ -50,7 +50,8 @@ the first in RULES order:
 
 "Last heard" is last_heard.latest (email or WhatsApp from them, a note, a meeting held); "we
 wrote" is last_heard.latest_sent. A grant marked Not renewing raises no renewal move, and nor does an AF USA mirror grant
-(grant_renewals.is_mirror): its donors renew on the AF USA side. The task
+(grant_renewals.is_mirror): its donors renew on the AF USA side. A corpus's yearly interest
+(corpus.py) raises only the reporting moves, and a corpus donor never lapses. The task
 that covers the move is the account's soonest open task (giving_history `next_step`); with
 none, the sheet offers to make one from `line`.
 """
@@ -58,6 +59,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
+import corpus
 import donor_renewal
 import grant_funnel
 import grant_renewals
@@ -117,7 +119,7 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
     # ended, whatever its status says).
     def running(g):
         end = _date(g.get("end_date"))
-        return not end or end >= today
+        return corpus.is_interest(g) or not end or end >= today      # interest comes in every year
     committed = [g for g in live if bucket[g.get("grant_id")] == "committed" and running(g)]
     if committed:
         # sort on the date alone: two reports due the same day must not compare their rows
@@ -141,7 +143,7 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
     # Renewals: won grants ending this year (or soon), no renewal started.
     for g in live:
         if (not grant_renewals.won(g.get("status"), f) or (g.get("no_renewal") or "") == "1"
-                or g.get("_mirror")):     # the AF USA mirror renews on the AF USA side
+                or corpus.is_interest(g) or g.get("_mirror")):     # the AF USA mirror renews on the AF USA side
             continue
         end = _date(g.get("end_date"))
         if not end or end < today:
@@ -217,7 +219,7 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
     out += donor or []
     if not donor and not committed and not any(bucket[g.get("grant_id")] in ("pipeline", "cultivation") for g in live):
         cut = _dt.date(today.year - LAPSE_YEARS, today.month, min(today.day, 28))
-        ended = sorted(((e, g) for g in live if grant_renewals.won(g.get("status"), f) and not g.get("_mirror")
+        ended = sorted(((e, g) for g in live if grant_renewals.won(g.get("status"), f) and not g.get("_mirror") and not corpus.is_interest(g)
                         and (g.get("no_renewal") or "") != "1" and (e := _date(g.get("end_date"))) and cut <= e < today),
                        key=lambda x: x[0])
         if ended:
@@ -265,6 +267,8 @@ def for_accounts(aids, heard: dict, today: _dt.date | None = None) -> dict:
         donor = donor_renewal.moves(a, gave[aid], today) if aid in gave and donor_renewal.covers(a, gs, f, today) else []
         moves = account_moves(gs, reports.get(aid, []), h[0] if h else "",
                               sent.get(aid, ""), today, f, donor)
+        if corpus.is_donor(aid):
+            moves = [m for m in moves if m["code"] != "lapsed"]
         if moves:
             out[aid] = moves[0]
     return out

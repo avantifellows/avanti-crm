@@ -146,6 +146,11 @@ def is_generic_descriptor(text: str) -> bool:
 #   NON_DONATION_TAGS — NOISE_TAG_SET plus Bank-Deposit (the lump Chase
 #                       row whose children carry the actual attribution).
 #                       Excluded from donor donation listings.
+#                       Also Corpus: the principal of an endowment. It has a
+#                       donor, but it is kept, not spent, so it is in no
+#                       giving total (corpus.py owns what it means).
+#   NOT_A_DONOR_TAGS  — the tags that say nothing about who gave: all of the
+#                       above but Corpus, whose giver is a donor.
 #   NO_DONOR_TAGS     — same as NOISE_TAG_SET; tagging UI lets these
 #                       through without forcing an account selection
 #                       (Reimbursements don't need a donor).
@@ -170,7 +175,11 @@ NOISE_TAG_SET: set[str] = {
 # book a third-party regrant as affiliate income.
 AFUSA_INDIA_BEN_ACCT = "40073046486"
 
-NON_DONATION_TAGS: set[str] = NOISE_TAG_SET | {"Bank-Deposit"}
+CORPUS_TAG = "Corpus"
+
+NOT_A_DONOR_TAGS: set[str] = NOISE_TAG_SET | {"Bank-Deposit"}
+
+NON_DONATION_TAGS: set[str] = NOT_A_DONOR_TAGS | {CORPUS_TAG}
 
 NO_DONOR_TAGS: set[str] = NOISE_TAG_SET  # alias for clarity in tag UI
 

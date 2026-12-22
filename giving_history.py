@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import corpus
 import last_heard
 import next_move
 import webdb
@@ -155,7 +156,7 @@ def getGivingHistory(user, account_ids=None):
     hist: dict = {}
     for g in grants:
         a = _acct(g.get("account"))
-        if a and a["account_id"] in aids:
+        if a and a["account_id"] in aids and not corpus.is_interest(g):   # interest is not giving
             hist.setdefault(a["account_id"], []).append(_grant_brief(g, a["account_id"]))
     for lst in hist.values():
         lst.sort(key=lambda b: (b["start_date"] or b["end_date"] or ""), reverse=True)

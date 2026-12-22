@@ -73,12 +73,12 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                      "listReceiptQueue", "skipReceipt", "startReceiptEmailCheck", "getReceiptEmailCheck",
                      "sendReceipt", "receiptCandidates", "attachReceipt", "uploadReceipt"})),
     "money_admin": ("Imports and adjustments", "Donation imports (Stripe, Razorpay, Chase, Benevity, Bonterra, "
-                    "Fidelity, GiveFreely), the bank feed, cheque OCR, deposit fee adjustments, expense-head "
+                    "Fidelity, GiveFreely), the bank feed, cheque OCR, deposit fee adjustments, corpus gifts, expense-head "
                     "tags",
                     frozenset({F, A}), frozenset({
                         "importStripeAPI", "importRazorpayAPI", "importChaseCSV", "importChasePDF",
                         "importBenevityCSV", "importBonterraCSV", "importFidelityCSV", "importGiveFreelyCSV",
-                        "addDepositAdjustment",
+                        "addDepositAdjustment", "addCorpusGift",
                         "setExpenseHeadTag", "refreshMoneyFeeds", "importStripeFC", "enrichChecks"})),
     "cleanup": ("Clean-up", "Merge accounts, contacts, grants and institutions, dismiss duplicates, bulk "
                 "edits, deletes",
