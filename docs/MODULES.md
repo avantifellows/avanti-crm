@@ -1675,17 +1675,22 @@ Grant redesign PR 6: the grant's money in one box, page box key `money`, first i
   (live gifts with `donations.grant_id` = the grant that `account_gifts.counts`, converted with `fx`,
   `approx` when any was), `on_way` (pending gifts), `pending` = committed − received, `overdue`
   (the uncovered part of due or part payouts dated on or before today), `scheduled`/`payouts` and
-  `current_year_funds` (`server._funds_available`, the figure Giving shows). `rows` interleaves the
+  `current_year_funds` (`server._funds_available`, the figure Giving shows). `no_payout` is
+  committed − scheduled (a payout is missing; **+ Add payout** starts from it) and `over_scheduled` the
+  reverse. `rows` interleaves the
   payouts (`grant_disbursements.schedule`, so status and coverage are that module's) with the
   linked gifts, by date, undated last. `linkable`: the account's same-entity gifts tied to no
   grant, for **Link a gift ▾** (which calls `donation_grants.setDonationGrant`): on unpaid payout
-  rows, and under the table whenever `linkable` is not empty, since most grants have no payouts.
+  rows, and above the table whenever `linkable` is not empty, since most grants have no payouts.
   The account page's Donations table links from the gift's side (`apps_script/modules/gift_link.js`:
   a Grant column, only when the account has a grant), offering the grants the RPC would accept.
-  **Edit amounts by year** (a button under the figures) opens `_gmYearsHtml`; a saved
-  `fyNN_amount` / `fyNN_carry` goes `_lvPatchCache` → `_gmAmountSaved`, which redraws the figures, the
-  header total (`_gHeadTotal`), the same field's other cell and the Budget box, and never the open
-  editor. Any grant-page display of a yearly amount belongs in that function. Tests
+  **Amounts by year** (`_gmYearsHtml`) is open inputs, one `setInlineField` per box on leaving it
+  (`_gmYearSave`); **+ Add FY** (`_gmAddYear`) inserts one row and redraws none. A saved
+  `fyNN_amount` / `fyNN_carry` goes `_lvPatchCache` → `_gmAmountSaved`, which updates the figures, the
+  header total (`_gHeadTotal`), the same amount's box and Budget cell, and the Budget box. Nothing is
+  redrawn under the cursor: `_gmRowsRedraw` waits until no payout box is focused and keeps a
+  half-added payout (`_gmDraft`). Payout dates save on blur, since Chrome fires `change` for each digit
+  of a typed year. Any grant-page display of a yearly amount belongs in that function. Tests
   (`tests/test_grant_money.py`) pin `current_year_funds` to the getPipeline row, received and
   scheduled to `grant_disbursements.schedule`, and a linked gift leaving the account's `past_giving`.
 - **`receipt_link`**: `RECEIPT_SOURCES` (per entity, the one named list of which archive folders

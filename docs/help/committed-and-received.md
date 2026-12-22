@@ -2,8 +2,7 @@
 
 The first box in the grant page's **Money** group, **Committed and received**, shows in one place
 what a grant promised, what has arrived, what is still to come and when the funder agreed to pay
-it. It replaces two older boxes: **Budget by year** (now the *Edit amounts by year* button in
-this one) and the separate **Disbursement schedule** (its rows are now in this box's table).
+it. It replaces two older boxes: **Budget by year** (now *Amounts by year* in this one) and the separate **Disbursement schedule** (its rows are now in this box's table).
 
 ## The four figures
 
@@ -14,25 +13,46 @@ this one) and the separate **Disbursement schedule** (its rows are now in this b
 | **Pending** | Committed minus received. Beneath it, in red, how much of a payout whose date has passed is still not in. |
 | **Scheduled** | The payouts in the schedule below, added up. When it falls short of Committed, a payout is missing from the schedule. |
 
-The line under the table gives each year's funds available, the same figure **Giving** shows for
-the grant in that year. Every figure here is worked out by the CRM; the page adds nothing up.
+Every figure here is worked out by the CRM; the page adds nothing up.
 
-## The table
+## Amounts by year
+
+One row for each year that has money, with its **Budgeted** amount and its **Carry forward** as open
+boxes. Type in a box and press **Tab** to go to the next one, or **Enter**: each box saves as you
+leave it, and **Esc** puts the old amount back. Empty a box to clear that year.
+
+- **+ Add FY** lists every year from FY21 to FY32 (**+ Add CY** on an AF USA grant). Pick one, before or
+  after the years shown, and its row appears in order with the cursor in it. Years already shown are
+  greyed out. A year you add and leave empty is gone the next time you open the page.
+- A year before FY26 takes a budgeted amount only: the CRM keeps carry forwards from FY26 on, so that
+  box reads *not kept*.
+- **Available that year** is the figure **Giving** shows for the grant in that year.
+
+The four figures, the total in the page header and the **Budget and utilisation** box update as soon as
+an amount saves. If the CRM refuses a value (letters, say), it tells you why and the old amount comes
+back. A flag that depends on the amount is checked again the next time the page opens.
+
+## Payouts and gifts
+
+The line under the heading says how much of the committed amount **has no payout yet**, or that the
+payouts add up to more than was committed.
 
 Payouts and gifts in one table, in date order (payouts with no date come last):
 
 - **A payout row** is one payment the funder agreed to make: its date, amount, condition (*on
   signing*, *after the Q2 report*) and status (**Received**, **Part received**, **Due**,
-  **Upcoming**). Click the date, amount or condition to change it, press **Enter** to save or
-  **Esc** to put it back. **×** removes it. How the status is worked out is on
+  **Upcoming**). The date, amount and condition are open boxes: type, then **Tab** on or press
+  **Enter** to save, or **Esc** to put the old value back. **×** removes the payout. How the status is worked out is on
   [Disbursement schedule](page:disbursement-schedule).
 - **A gift row** (shaded) is a gift linked to this grant, with how it came in and its receipt.
-- **+ Add payout**, in the last row, adds a payout from the agreement.
+- **+ Add payout**, under the table, opens a new row with the amount that has no payout yet filled
+  in. Change it if this payout is only part of that, add the date and the condition, and press
+  **Enter** or **Save**. Nothing is saved until you do; **Cancel** or **Esc** drops the row.
 
 ## Link a gift
 
 A payout reads **Due** until a gift covers it, and most older gifts are not linked to their grant
-yet. **Link a gift ▾** lists this account's gifts that are tied to no grant. It is under the table
+yet. **Link a gift ▾** lists this account's gifts that are tied to no grant. It is above the table
 whenever there is a gift to link, whether or not the grant has payouts, and on each unpaid payout
 row, where the gift matching the payout's amount comes first. Picking one links it to the grant: it then counts as received
 here, and stops counting as the account's own giving on the account page and on Giving.
@@ -69,15 +89,6 @@ Which folders count as the archive:
 
 A gift that already has a receipt shows **Receipt ↗**, which opens it. Linking or uploading never
 creates or changes a gift: gifts are recorded on [Bank Recon](page:view-bank-recon).
-
-## Edit amounts by year
-
-The strip under the four figures shows each year's money. Press **Edit amounts by year** beside it to
-open each year's **Budgeted** amount and **Carry forward**, click an amount, type the new one, and
-press Enter or click away. It saves at once, and the figures above, the total in the page header and
-the **Budget and utilisation** box all update without a reload. Press **Done** to close it. If the CRM
-refuses a value (letters, say), it tells you why and the old amount comes back. A flag that
-depends on the amount is checked again the next time the page opens.
 
 ## Related
 
