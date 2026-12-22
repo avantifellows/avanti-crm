@@ -1500,7 +1500,7 @@ The Giving page's table is one compact sheet, replacing the per-account organisa
   available) and edits the budgeted half (`fyNN_amount`). Row SCOPE is unchanged
   (`giving_export.in_view` on the viewed year), so tiles and totals did not move.
 - **Editing.** Cells render as text (`_shEd`: a `.she` span carrying `data-id`/`data-f`); a
-  click or Enter calls `_shOpen`, which swaps in ONE editor (a select, grouped by lane for the
+  click or Enter calls `_shOpen`, which swaps in ONE editor (a select, grouped by `_shLane` for the
   stage; a date; or `_shAmtEdit`'s number box). No control exists at render time: the first
   version drew ~480 live selects and date boxes on All stages. Stage, likelihood, FC / NFC,
   decision date and the year amounts save through `setInlineField` (`_shSave`), patch the grant in

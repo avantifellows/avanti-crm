@@ -242,7 +242,7 @@ date or a number box, just for that cell. Pick a value and it saves; press **Esc
 to leave it as it was. An empty Likely or Decision shows a faint **—** on hover. Click anywhere in an editable cell, not only on the **—**, to edit it; a click on the account name, or on a cell you can't edit, opens the account or grant.
 
 **Changing a stage moves the row.** The stage list is grouped by where each stage lands
-(Committed, Pipeline, Cultivation, Off the sheet). Pick *Signed* on a pipeline grant and it saves
+(Committed, Pipeline, Cultivation, Prospecting, Off the sheet). Pick *Signed* on a pipeline grant and it saves
 at once, moves to the Committed group, and a note says so, with an **Undo** button for six
 seconds: *EXF-ORG → Signed · moved to Committed*. Pick
 *Rejected* or *Deprioritized* and the row leaves the sheet (*left the open stages*). The Pipeline

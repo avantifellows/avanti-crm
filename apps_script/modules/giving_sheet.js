@@ -583,10 +583,11 @@ function _shOpen(el,ev){
     var opts=(window._SH_OPTS||{})[f]||[],h='';
     if(f==='status'){
       // Grouped by the lane each stage lands in, so where a row will move is plain before it moves.
-      var G={committed:[],pipeline:[],cultivation:[],'':[]};
-      opts.forEach(function(o){G[_shLane({status:o.value,amount:1})].push(o);});
-      [['committed','Committed'],['pipeline','Pipeline'],['cultivation','Cultivation'],['','Off the sheet']].forEach(function(L){
-        if(G[L[0]].length)h+='<optgroup label="'+L[1]+'">'+G[L[0]].map(function(o){
+      // The groups come from _shLane's answers, so a lane missing from the order below still shows, last.
+      var G={},order=['committed','renewals','pipeline','cultivation','prospecting','lapsed',''];
+      opts.forEach(function(o){var l=_shLane({status:o.value,amount:1});(G[l]=G[l]||[]).push(o);});
+      order.concat(Object.keys(G).filter(function(l){return order.indexOf(l)<0;})).forEach(function(l){
+        if(G[l])h+='<optgroup label="'+esc(l?_SH_LANE_LABEL[l]||l:'Off the sheet')+'">'+G[l].map(function(o){
           return '<option value="'+esc(o.value)+'"'+(o.value===cur?' selected':'')+'>'+esc(o.label)+'</option>';}).join('')+'</optgroup>';});
     }else h='<option value=""'+(cur?'':' selected')+'>—</option>'+opts.map(function(o){
       return '<option value="'+esc(o.value)+'"'+(o.value===cur?' selected':'')+'>'+esc(o.label)+'</option>';}).join('');
