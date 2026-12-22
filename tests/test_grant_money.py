@@ -49,6 +49,8 @@ def test_four_figures_and_rows(crm_full):
     # Q2 payout is part paid (83,000 of 4,00,000) and past due: the rest is overdue.
     assert s["overdue"] == 400000 - 83000
     assert s["unscheduled"] == 0
+    gap = round(s["committed"] - s["scheduled"], 2)
+    assert (s["no_payout"], s["over_scheduled"]) == (max(gap, 0), max(-gap, 0))
     kinds = [(r["kind"], r["date"]) for r in v["rows"]]
     assert kinds == [("payout", "2026-04-15"), ("gift", "2026-04-20"), ("payout", "2026-10-15"),
                      ("gift", "2026-11-01"), ("payout", "")], "date order, undated payouts last"

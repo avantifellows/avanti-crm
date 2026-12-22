@@ -25,7 +25,8 @@ The four figures, all in the grant's currency:
               Gifts linked but still clearing are `on_way`, never in received.
   pending     committed minus received, never below 0. `overdue` is the part of it in scheduled
               payouts past their due date; `unscheduled` the part no payout covers.
-  scheduled   the payouts in the schedule (grant_disbursements' scheduled_total).
+  scheduled   the payouts in the schedule (grant_disbursements' scheduled_total). `no_payout` is what
+              committed holds beyond them (a payout is missing), `over_scheduled` the reverse.
 
 `by_year` lists each year's budgeted, carry and funds available. The current year's funds is the
 number the Giving sheet shows for the grant (getPipeline row `amount`): tests hold the two
@@ -138,6 +139,7 @@ def view(grant, today: str | None = None, *, with_linkable: bool = True) -> dict
     on_way = round(sum(r["value"] for r in gifts if r["state"] == "pending"), 2)
     com = committed(g)
     pending = round(max(com - received, 0.0), 2)
+    gap = round(com - sched["scheduled_total"], 2)   # under one rupee or dollar is rounding
     overdue = open_sched = 0.0
     for p in sched["rows"]:
         left = max(fx.convert(_num(p["amount"]), p["currency"] or cur, cur) - _num(p["covered"]), 0.0)
@@ -162,6 +164,8 @@ def view(grant, today: str | None = None, *, with_linkable: bool = True) -> dict
         "overdue": round(min(overdue, pending), 2),
         "unscheduled": round(max(pending - open_sched, 0.0), 2),
         "scheduled": sched["scheduled_total"],
+        "no_payout": gap if gap >= 1 else 0.0,
+        "over_scheduled": -gap if gap <= -1 else 0.0,
         "payouts": len(sched["rows"]),
         "current_year": cy,
         "current_year_funds": next((y["funds"] for y in years if y["year"] == cy), 0.0),

@@ -43,10 +43,11 @@ A gift in another currency is converted at the CRM's fixed rate, and the line un
 
 ## How to use it
 
-- **Add a payout**: type the date, the amount and the condition in the last row, then press
-  **Enter** or **+ Add payout**. The cursor goes back to the date box for the next one.
-- **Change a payout**: click the date, amount or note, change it, and press **Enter** (or click
-  away). **Esc** puts the old value back.
+- **Add a payout**: click **+ Add payout** under the table. The new row starts with the amount that has
+  no payout yet; change it if need be, add the date and the condition, then press **Enter** or
+  **Save**.
+- **Change a payout**: type in its date, amount or condition box, and press **Tab** or **Enter** (or
+  click away). **Esc** puts the old value back.
 - **Remove a payout**: the **×** at the end of the row. It is kept in the change log.
 
 Amounts accept commas and currency signs: *5,00,000*, *₹5,00,000* and *500000* are the same.
