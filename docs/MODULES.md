@@ -1481,6 +1481,16 @@ grants or renewals (`_shIsPerson` reads the account's `type`, not the grant's `g
 "N people" use the same test; `_shIndToggle`, open by default). Tests:
 `tests/test_giving_view_render.py`, `tests/test_giving_stages.py`.
 
+### Giving sheet widths (`apps_script/modules/giving_widths.js`, December 2026)
+One definition per column of how wide it is and how it wraps, shared by every stage and both
+entities. `_shSized` gives each column of `_shCols` a class by its header (`_SH_WIDTH`): sentences
+(Next move, Status, Next step, Donor summary, …) have a set width, `min-width` and `max-width`
+together, and wrap; figures (`num`) and dates take one line and only the room they need. The minimum
+matters: every stage is wider than the screen, and without one the browser takes the space from
+whichever column may wrap. A clamped cell keeps its full text in its hover. The set widths apply
+from 769px up; below that rows stack into cards. **A new column needs a line in `_SH_WIDTH`**
+(`tests/test_giving_widths.py` fails without one).
+
 ### Giving sheet (`apps_script/modules/giving_sheet.js`, December 2026)
 The Giving page's table is one compact sheet, replacing the per-account organisations table, the
 "Organisations that gave — no grant record" panel and the collapsed Individuals section.
@@ -1845,6 +1855,29 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
 - **Left as it was**: Giving keeps `issues.js`. (The account page moved to boxes and the rail in
   PR 8, and `grant_sections.js` was deleted.) The AI concern stays account-wide (undecided). Details
   and Documents are drawn by their own modules since PR 7 (below), and Tasks by `task_list.js` since PR 5.
+
+### The grant's activity log (`grant_log.py`, `inline_log.py`, `grant_log.js`, December 2026)
+The grant page never had a history: every change was in `changelog`, but only the Edit log page
+showed it, and `getGrantPage`'s `switch_offs` was sent and not drawn.
+
+- **`getGrantLog(grant_id)`** is a read of its own (in `_READ_OK`, so the connector may call it as a
+  plain read), fetched after the page draws. It returns `{events, total}`, newest first, at most
+  `LIMIT` (300). Each event is ready to show: `ts`, `who` (a name), `agent`, `kind`, `text`, `note`,
+  `was`, `lines`, `link`.
+- **Sources**: the `changelog` rows of the grant, its tasks (deleted ones too), reports, meetings,
+  payouts, gifts and comms items, plus `flag_suppressions` for the switch-offs. `changelog` has no
+  index, so the rows are picked in SQL, never loaded whole. A record whose adding was not logged
+  uses its own `created_by` / `created_at`.
+- **Both log shapes** are read (one row per field, and `field=value` in `new`). Rows of one save (same
+  minute, person and record) are one event.
+- **Privacy**: names only. A calendar invite's row holds the guests' addresses, so only their number
+  is sent.
+- **`inline_log.write`** does `setInlineField`'s write and logs the previous value in `old`, which
+  used to be blank; `field` stays blank and `new` stays `field=value`, because `summaries.py`,
+  `flag_tasks._sets` and `donor_file_classify` read that shape. `inline_log.bulk_status` does the
+  same for `bulkSetGrantStatus` and logs the MoU link it sets.
+- **Not in the log**: calendar-pulled meetings, comms-sheet imports, defaults by kind of grant,
+  a report series deleted whole (its rows never named the grant), and what startup migrations change.
 
 ### Details by stage, Documents and the proposed flags (`field_stages.py`, `grant_documents.py`, `flag_decisions.py`, December 2026)
 PR 7 of `docs/PLAN-grant-page-redesign.md`.

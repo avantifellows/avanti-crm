@@ -158,6 +158,7 @@ def test_go_can_open_a_page_at_a_box():
 _PAGE_STUBS = r"""
 var VIEW='';function setView(h){VIEW=h;}function busy(){}
 var PAYLOAD=null;function run(m,a,cb){if(m!=='getGrantPage')throw new Error('only getGrantPage: '+m);cb(PAYLOAD);}
+function runF(m){if(m!=='getGrantLog')throw new Error('after the page draws, only getGrantLog: '+m);}
 function _inlineText(k,i,f,v,ph){return '<span data-f="'+f+'">'+esc(v||ph||'')+'</span>';}
 function _inlineSelKV(k,i,f,v){return '<span data-f="'+f+'">'+esc(v)+'</span>';}
 function _inlineDate(k,i,f,v){return esc(v||'');}function _inlineDateCell(k,i,f,v){return esc(v||'');}
@@ -175,7 +176,7 @@ function _taskIsOpen(r){var s=String((r&&r.status)||'').toLowerCase();return s!=
 
 def _render(payload: dict, can: bool = True) -> str:
     js = (_DOM + _SRC + _PAGE_STUBS + "".join((MODS / f).read_text() + "\n" for f in
-                                              ("issues.js", "grant_details.js", "grant_documents.js", "grant_page.js")) +
+                                              ("issues.js", "grant_details.js", "grant_documents.js", "grant_log.js", "grant_page.js")) +
           f"\nCAN={json.dumps(can)};PAYLOAD={json.dumps(payload)};renderGrant('GR-EXF');process.stdout.write(JSON.stringify(VIEW));")
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
@@ -207,7 +208,7 @@ def _payload(**kw):
 def test_render_grant_draws_every_box_open_with_the_rail():
     h = _render(_payload())
     for k in ("attention", "tasks", "details", "money", "budget", "documents", "reporting", "mou",
-              "meetings", "comms", "notes", "ai"):
+              "meetings", "comms", "notes", "ai", "log"):
         assert f'id="gsec-{k}"' in h, k
     assert h.index('id="gsec-attention"') < h.index('id="gsec-tasks"') < h.index('id="gsec-details"')
     assert 'class="pg-rail"' in h and 'class="pg-jump"' in h

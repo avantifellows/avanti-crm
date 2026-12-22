@@ -380,7 +380,7 @@ function _inlineSelKV(kind,id,field,val,opts,noBlank){
 // rebuilds the table from window['_lv_'+K]) doesn't revert the just-saved value.
 var _INLINE_KEYFIELD={account:'account_id',contact:'contact_id',event:'event_id',grant:'grant_id',donorfile:'file_id',task:'task_id',reporting:'task_id'};
 function _lvPatchCache(kind,id,field,val){
-  if(kind==='grant')_gmAmountSaved(id,field,val);   // the grant page's money figures: modules/grant_money.js
+  if(kind==='grant'){_gmAmountSaved(id,field,val);_gLogSaved(id);}   // the grant page's money figures and activity log
   var idf=_INLINE_KEYFIELD[kind]; if(!idf)return;
   Object.keys(window).forEach(function(k){ if(k.indexOf('_lv_')!==0)return; var arr=window[k]; if(!Array.isArray(arr))return;
     // Drop the cached haystack too, or search keeps matching the pre-edit values.

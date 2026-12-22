@@ -6,7 +6,11 @@ The latest changes to the CRM, newest first. Each links to the page that explain
 
 **22 Dec 2026 · Line items show actuals, projections and the gap to budget.** On the grant page, the **Line items** table in **Budget and utilisation** now has **Committed Budget**, **Actuals** (the heading names the last closed month and how much of the year it covers), **Projections**, the two added together, the difference from the Committed Budget, and **% Overspend / Underspend**, which says *12% over* or *8% under*. See [the grant page](page:view-grant-detail).
 
+**22 Dec 2026 · Giving's columns fit what they hold.** On every stage, for AF India and AF USA, **Next move** is now the widest column and wraps over two or three lines. **Status** on Committed is under half its old width: the colour on top, its flags under it, and all of them on hover as before. Long account names, people's names and next steps wrap between words instead of being cut off, a next step always shows its due date, and money and date columns are narrow. What each column holds, the order, sorting and the CSV are the same. See [Giving](page:view-giving).
+
 **22 Dec 2026 · Renewal is its own field, and the Renewals list is a to-do list.** Every grant we won now has a **Renewal** field, separate from its status: **Renewal required**, **Renewal grant created** (with a link to that grant) or **No renewal needed**. Giving's **Renewals** list shows only the grants at *Renewal required*. Click the field to create the renewal grant, link one you already have, or mark it not needed, and the grant leaves the list. The list has two separate columns: **Grant stage**, the grant's own status, and **Renewal stage**. Before, one column showed the stage of the next grant. On **Committed**, next year's cell reads **Renewal started** and links to the renewal grant. Renewal asks sit in **Pipeline** with other asks, in the year their money is in. The grant page has the same field, in place of the Start renewal and Not renewing buttons. A renewal falls due **180 days** before the grant ends: that night the account's FR POC gets a task, which closes itself once the renewal grant exists or none is needed. See [Giving](page:view-giving).
+
+**22 Dec 2026 · The grant page has an activity log.** The last box on a grant, **Activity log**, lists who did what, newest first: notes added, edited or deleted, flags switched off or back on with the reason, tasks added and closed with their note, changes to status, amounts and dates, documents, reports, meetings, payouts and renewals. It shows the latest eight, with **Show all**. From now on it also keeps what a field or note said before. See [Activity log](page:view-grant-detail).
 
 **22 Dec 2026 · Link any gift to its grant.** A gift, 80G-receipted ones included, can now be tied to the grant it pays from two places. On the account page, the **Donations** table has a **Grant** column with **Link to a grant ▾**. On the grant page, **Link a gift ▾** now sits under the table in **Committed and received**, even when the grant has no payouts entered; before, it showed only on a payout row. You can also change or remove a link. See [Committed and received](page:committed-and-received).
 
@@ -310,7 +314,6 @@ Every line cites the messages, notes or gifts behind it, and a line with no sour
 **Bank deposits shows money on its way.** Bank Recon's Bank deposits list (still the first view) now includes cheques scanned before they're deposited and bank transfers still clearing, marked **pending**. They used to show only under Transactions, so the deposits list looked complete while money was still on its way. See [Bank Recon](page:view-bank-recon).
 
 **One button pulls the latest from the bank, Stripe and Razorpay.** Bank Recon's refresh button is now **↻ Refresh bank, Stripe & Razorpay**. It used to fetch only the Chase bank feed, and Stripe and Razorpay had to be pulled separately from the import menu. It now runs every money pull in one go, the same steps as the six-hourly run, and shows on the AF India view too. See [Bank Recon](page:view-bank-recon).
-
 
 **Emailed cheques are filed again, including from Numera.** The routine that files the scanned cheques the virtual-office team emails had stopped picking up new ones on 24 October, without telling anyone. It now also reads mail from Numera (`numerafinance.com`, MyStartupCFO's new name), and a mailbox it can't read is reported as a failed run. Separately, a cheque that was scanned before it was deposited could knock the donor off its own bank deposit and stay "pending" for good. That's fixed too. See [Virtual Office](page:virtual-office-archive).
 
@@ -1036,7 +1039,6 @@ Drive link, and the red flag becomes a ✓ while the Gaps count and the tab coun
 work — the FR POC is a dropdown in the same row. It's the same validated, change-logged write the
 grant page uses, so nothing new can slip past the Edit log.
 See [Agreements](page:view-agreements).
-
 
 **Comms is now one editable grid, and every deliverable has a deadline and an owner.**
 The comms plan landed in the CRM last week as read-only text, which meant you could see what we owed
