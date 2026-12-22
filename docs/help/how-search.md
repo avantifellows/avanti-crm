@@ -10,7 +10,8 @@ an account, a grant, or a contact, without hunting through lists.
 1. Click the **search box** at the top — or press **⌘K** (Mac) / **Ctrl-K** (Windows) from
    anywhere, including inside another page.
 2. Type a few letters — a name, an organisation, or a topic.
-3. Results group by type, most useful first:
+3. Results group by type, most useful first, and each account, grant and contact has a coloured
+   label (**Account** green, **Grant** purple, **Contact** blue), the same one as on its page:
    - **Page** — a section of the CRM (Giving, Accounts, Budgets, Bank Recon, Tasks, …). Type its name
      and jump straight there — handy for the pages that sit below the fold in the left rail.
    - **Account** — a funder (opens the account).

@@ -26,17 +26,18 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
   var id=g.grant_id||'';var cur=g.currency||'';
   // Option lists from Admin → Lists, with fallbacks: modules/grant_details.js (_gOpts).
   var opt=_gOpts(g),GS=opt.GS;
-  var acct=p.account_id?('<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'donor\',\''+esc(p.account_id)+'\')">'+esc(p.account_name||g.account||'')+'</a>'):esc(g.account||'—');
+  // The account's name shows once, beside the type label above the grant's name; the button says only
+  // where it goes (Akshay, 18 Dec 2026: "an explicit clear way on grant to go to account"; 22 Dec: it
+  // was there three times and read as an account page). ← Back still goes where you came from.
+  var acctName=p.account_name||g.account||'';
+  var acct=p.account_id?'in <a class="text-teal-700 font-medium hover:underline cursor-pointer" onclick="go(\'donor\',\''+esc(p.account_id)+'\')">'+esc(acctName)+'</a>':(acctName?'in '+esc(acctName):'');
   var endd=String(g.end_date||'').slice(0,10);   // the header's "ends" date
   // header — name inline-editable, status/account/people in the meta line
-  // The way to the account is a breadcrumb above the name and a button beside it (Akshay, 18 Dec
-  // 2026: "an explicit clear way on grant to go to account"); ← Back still goes where you came from.
-  var toAcct=p.account_id?'<button onclick="go(\'donor\',\''+esc(p.account_id)+'\')" class="px-3 py-2 rounded-lg border border-teal-600 text-teal-700 text-sm font-medium hover:bg-teal-50" title="Open this donor\u2019s account page">Open account: '+esc(p.account_name||g.account||'')+' →</button>':'';
-  var h='<div class="mb-4"><div class="flex items-center gap-2 text-sm"><a onclick="history.length>1?history.back():go(\'donors\')" class="text-teal-700 hover:underline cursor-pointer">← Back</a>'+
-    (p.account_id?'<span class="text-zinc-300">|</span><a onclick="go(\'donor\',\''+esc(p.account_id)+'\')" class="text-teal-700 hover:underline cursor-pointer">Account: '+esc(p.account_name||g.account||'')+'</a><span class="text-zinc-400">› this grant</span>':'')+'</div>'+
-    '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="min-w-0">'+
+  var toAcct=p.account_id?'<button onclick="go(\'donor\',\''+esc(p.account_id)+'\')" class="px-3 py-2 rounded-lg border border-teal-600 text-teal-700 text-sm font-medium hover:bg-teal-50" title="Open this donor\u2019s account page">Open account →</button>':'';
+  var h='<div class="mb-4"><a onclick="history.length>1?history.back():go(\'donors\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Back</a>'+
+    '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="min-w-0">'+(window._pageKind?_pageKind('grant',acct):'')+
       '<div class="flex items-center gap-3 flex-wrap"><h1 class="text-2xl md:text-3xl font-semibold">'+_inlineText('grant',id,'grant_name',g.grant_name,'(unnamed grant)')+'</h1>'+_archBadge(g.archived)+'</div>'+
-      '<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">'+statusMenu(g,GS)+' <span>·</span> <span>'+acct+'</span>'+(g.entity?' <span>·</span> <span>'+esc(g.entity)+'</span>':'')+(g.grant_code?' <span>·</span> <span>'+esc(g.grant_code)+'</span>':'')+
+      '<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">'+statusMenu(g,GS)+(g.entity?' <span>·</span> <span>'+esc(g.entity)+'</span>':'')+(g.grant_code?' <span>·</span> <span>'+esc(g.grant_code)+'</span>':'')+
         '<span id="gHeadTotal">'+_gHeadTotal(g)+'</span>'+   // below
         (endd?' <span>·</span> <span>ends '+esc(endd)+'</span>':'')+'</div>'+
       // Key facts: who looks after it. Board POC is the account's, read-only here (Akshay, Dec 2026).
@@ -88,7 +89,7 @@ function renderGrant(gid){busy();run('getGrantPage',[gid],function(p){
     if(b[0]==='attention')o.results=[];
     return box(b[0],b[0]==='documents'&&p.documents?p.documents.title:b[1],x[0],o);}).join('');
   setView(h+_pgShell(boxes));   // modules/page_rail.js
-  _pgInit();
+  _pgInit();if(window._pageTitle)_pageTitle('grant',g.grant_name);
   _gLogLoad(id);
 });}
 

@@ -11,13 +11,17 @@ The page is one column of boxes, read top to bottom, with **On this page** besid
 is open and every field edits in place. How the boxes show flags, and how to switch a flag off
 with a note, is in [Flags on the grant page](page:grant-flags).
 
-- **Getting to the account.** Above the grant's name is *← Back | Account: <name> › this grant*,
-  and beside the name an **Open account: <name> →** button. Either opens the donor's account page.
-  **← Back** goes to wherever you came from.
+- **This is a grant.** A purple **Grant** label sits above the name, because a grant is often named
+  after its account. [Account pages](page:view-account-detail) have a green **Account** label and
+  [contact pages](page:view-contacts) a blue **Contact** one. The browser tab says it too:
+  *Scholarships (Grant)*.
+- **Getting to the account.** Beside the label is *in <account>*: click the name, or the
+  **Open account →** button, to open the donor's account page. **← Back** goes to wherever you came
+  from.
 - **Edit grant**, beside **Open account**, opens the full grant form with every field (shown to
   anyone who can edit). **Merge…**, **📁 Drive** and **Archive** follow it.
 - **The line under the name** gives the status (a menu in its stage's colour, and the only place
-  the status shows), account, entity, grant code, the money committed (and over which years) and
+  the status shows), entity, grant code, the money committed (and over which years) and
   the end date. The line below gives the **FR POC**, **Ops POC** and **Board POC**; the Board POC
   is the account's, changed on the account page.
 - **On this page.** A list on the left of every box, grouped Money, Delivery and Relationship,

@@ -1004,7 +1004,7 @@ start → end line, FR POC — written to the *account*, Ops POC, meeting cadenc
 (grant code, donor type = `grant_type`, `fc_nfc`, currency, entity, cost centres, flexibility,
 line-item adherence, utilisation rule, reserves & surplus) and **Renewal** (with its buttons). The
 money, documents, reporting, meetings, comms, notes and AI read follow; the MoU summary is last.
-A breadcrumb and an **Open account →** button lead to the account.
+The account's name beside the **Grant** label and an **Open account →** button lead to the account.
 **FC / NFC per grant (Dec 2026).** `grants.fc_nfc` (FC / NFC) moved down from the account, because
 one donor can fund grants from both Indian and foreign money. [`grant_fcra.py`](../grant_fcra.py)
 owns the rules: `for_grant` (own value, else the account's) feeds the Giving list, its CSV and the
@@ -1855,6 +1855,23 @@ from one read RPC, `grant_view.getGrantPage(grant_id)`, in place of `getGrantFul
 - **Left as it was**: Giving keeps `issues.js`. (The account page moved to boxes and the rail in
   PR 8, and `grant_sections.js` was deleted.) The AI concern stays account-wide (undecided). Details
   and Documents are drawn by their own modules since PR 7 (below), and Tasks by `task_list.js` since PR 5.
+
+### What kind of page this is (`page_kind.js`, `search_results.js`, December 2026)
+Grants are often named after their account, and the two pages look alike. Display only: no RPC, no
+stored field.
+
+- **`_pageKind(kind, extra)`** draws the line above the h1 on the three detail pages: the Grant /
+  Account / Contact label, then `extra` HTML. The grant page passes *in <account link>*, the only
+  place its header names the account (it was in a breadcrumb, the meta line and the button);
+  **Open account →** stays in the button row. Callers guard it: `(window._pageKind?_pageKind('grant'):'')`.
+- **`_pageTitle(kind, name)`**, called after `setView`, sets the tab to `Scholarships (Grant)`. It
+  does nothing when the address is no longer that kind of page (a slow answer after the reader left),
+  and a `hashchange` listener puts the app's title back on every other page. A name edited in place
+  in the h1 (any `[data-cell]` there, as `_inlineText` draws) renames the tab; a page that renames
+  another way calls `_pageTitle` again.
+- **`_uRender`** (`search_results.js`, moved out of `Preview.html`) draws the top search's list and
+  puts `_kindChip(kind)` on each account, grant and contact. On a phone the code, account or
+  organisation goes on a second line so the name keeps its width.
 
 ### The grant's activity log (`grant_log.py`, `inline_log.py`, `grant_log.js`, December 2026)
 The grant page never had a history: every change was in `changelog`, but only the Edit log page

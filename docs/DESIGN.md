@@ -243,8 +243,8 @@ An action sits in the section it acts on, not in a bar at the top. New detail pa
 this shape.
 
 **The grant page is one column (18 Dec 2026)** (`renderGrant`, `apps_script/modules/grant_page.js`):
-header (breadcrumb *← Back | Account: <name> › this grant*, the name inline-editable, a meta line
-with status, account, entity, code, money and end date, and an **Open account →** button) → jump
+header (*← Back*, the **Grant** label with *in <account>*, the name inline-editable, a meta line
+with status, entity, code, money and end date, and an **Open account →** button) → jump
 chips → **Issues and tasks** → **Details** (Status · Term and people · Classification · Renewal,
 two groups to a row on a wide screen; this was the right rail) → Funds · Budget by year · Line items
 · Projection → Documents · Reporting · Meetings · Comms plan · Notes · AI read → **MoU summary** last.
@@ -284,6 +284,9 @@ into a `<details>` with their notes. The counts are the server's, equal to Givin
   cultivation fields through their own RPCs). Each header still has a bordered **Edit account** /
   **Edit grant** button that opens the full form for the name and the rarer fields (the account's
   **All fields…** link in Details opens the same form).
+- **The page says what it is.** Above the h1, `_pageKind(kind, extra)` (`page_kind.js`) draws the
+  type label: Grant purple `#5b2a6e`, Account green `#115e59`, Contact blue `#1e3a5f`. These three
+  colours mean the record type and nothing else; the same chip (`_kindChip`) marks search results.
 - **A fact lives in one place.** The engagement score is in Details, not repeated in a section.
 
 ### The client-side engine (no refetch on redraw)

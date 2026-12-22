@@ -1386,20 +1386,7 @@ function renderNav(){var h='',first=true;
 // Records now (accounts); doc pages get added when the help system lands (Slice 3).
 var _uT=null;
 function _uClose(){var r=document.getElementById('usearchResults');if(r){r.classList.add('hidden');r.innerHTML='';}window._uItems=null;window._uSel=-1;}
-// Records-only (Accounts / Grants / Contacts), grouped under headers. Doc pages are NOT here —
-// they live in Learn's own search, so the top bar stays a fast "jump to a record" tool.
-function _uRender(box,groups,q){
-  var items=[], html='';
-  groups.forEach(function(grp){
-    if(!grp.items.length)return;
-    html+='<div class="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">'+esc(grp.label)+'</div>';
-    grp.items.forEach(function(it){var i=items.length;items.push(it);
-      var tag=it.archived?'<span class="shrink-0 text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Archived — hidden from the normal lists">Archived</span>':'';
-      html+='<a data-i="'+i+'" onmousedown="event.preventDefault();'+it.go+';_uReset();" class="flex items-center justify-between gap-3 px-4 py-2 cursor-pointer hover:bg-zinc-50 text-sm"><span class="truncate '+(it.archived?'text-zinc-500':'text-zinc-800')+'">'+esc(it.label)+'</span><span class="flex items-center gap-2 shrink-0 max-w-[45%]">'+tag+(it.sub?'<span class="text-xs text-zinc-400 truncate">'+esc(it.sub)+'</span>':'')+'</span></a>';});
-  });
-  window._uItems=items;window._uSel=-1;
-  box.innerHTML=items.length?html:'<div class="px-4 py-3 text-sm text-zinc-400">No pages, accounts, grants, or contacts match “'+esc(q)+'”.</div>';
-  box.classList.remove('hidden');}
+// _uRender (the results list): modules/search_results.js.
 // ⌘K also jumps to a PAGE, not just a record — the nav rail deliberately isn't searchable
 // otherwise, so buttons below the fold were hard to find. Static list (the NAV array), matched
 // client-side by label; admin-only pages hidden from non-admins. Shown as the first group.
@@ -1412,7 +1399,7 @@ function _uSearch(q){q=(q||'').trim();var box=document.getElementById('usearchRe
   _uT=setTimeout(function(){
     var rid=(window._uReq=(window._uReq||0)+1), got={a:null,c:null,g:null};
     function done(){if(rid!==window._uReq||got.a===null||got.c===null||got.g===null)return;
-      _uRender(box,[{label:'Pages',items:_navPages(q)},{label:'Accounts',items:got.a},{label:'Grants',items:got.g},{label:'Contacts',items:got.c}],q);}
+      _uRender(box,[{label:'Pages',items:_navPages(q)},{label:'Accounts',kind:'account',items:got.a},{label:'Grants',kind:'grant',items:got.g},{label:'Contacts',kind:'contact',items:got.c}],q);}
     run('searchAccounts',[q],function(res){got.a=(((res&&res.accounts)||[]).slice(0,6)).map(function(a){
       return {sub:a.type||'',label:a.account_name,archived:_arch(a.archived),go:"go('donor','"+esc(a.account_id)+"')"};});done();});
     run('searchGrants',[q],function(res){got.g=(((res&&res.grants)||[]).slice(0,5)).map(function(g){
@@ -3976,7 +3963,7 @@ function renderContactDetail(cid){busy();run('getContactFull',[cid],function(p){
     ? '<button onclick="go(\'donor\',\''+esc(_pAccId)+'\')" class="px-3 py-1.5 rounded-lg border border-teal-200 text-teal-700 text-sm hover:bg-teal-50" title="Already a '+(_pds==='Pipeline'?'in the pipeline':(_pds==='Lapsed'?'lapsed donor':'donor'))+' — open this cycle&#39;s ask on the donor page">Open an ask →</button>'
     : '<button onclick="_contactToProspect(\''+c.contact_id+'\',\''+aesc(c.full_name||'')+'\',\''+aesc(c.organisation||'')+'\')" class="px-3 py-1.5 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">Mark for outreach</button>';
   var h='<div class="mb-6"><a onclick="_back(\'contacts\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Back</a>'+
-    '<div class="mt-2 flex flex-wrap items-end justify-between gap-4"><div><div class="flex items-center gap-3 flex-wrap">'+(window._ctcPhoto?_ctcPhoto(c):'')+'<h1 class="text-2xl md:text-3xl font-semibold">'+esc(c.full_name||'')+'</h1>'+_archBadge(c.archived)+'<button onclick="openForm(\'Contacts\',\''+c.contact_id+'\',function(){route();})" class="px-3 py-1.5 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">Edit</button>'+prBtn+'<button onclick="mergeContactInto(\''+c.contact_id+'\',window._curCtcName)" class="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-800 text-sm hover:bg-amber-50">Merge…</button>'+(_arch(c.archived)?_unarchiveBtn('Contacts',c.contact_id,'contact'):'')+'</div>'+
+    '<div class="mt-2 flex flex-wrap items-end justify-between gap-4"><div>'+(window._pageKind?_pageKind('contact'):'')+'<div class="flex items-center gap-3 flex-wrap">'+(window._ctcPhoto?_ctcPhoto(c):'')+'<h1 class="text-2xl md:text-3xl font-semibold">'+esc(c.full_name||'')+'</h1>'+_archBadge(c.archived)+'<button onclick="openForm(\'Contacts\',\''+c.contact_id+'\',function(){route();})" class="px-3 py-1.5 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">Edit</button>'+prBtn+'<button onclick="mergeContactInto(\''+c.contact_id+'\',window._curCtcName)" class="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-800 text-sm hover:bg-amber-50">Merge…</button>'+(_arch(c.archived)?_unarchiveBtn('Contacts',c.contact_id,'contact'):'')+'</div>'+
     '<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">'+
     acctCell+
     (c.job_title?' <span>·</span> <span>'+esc(c.job_title)+'</span>':'')+
@@ -4033,7 +4020,7 @@ function renderContactDetail(cid){busy();run('getContactFull',[cid],function(p){
     dn.forEach(function(r){var tgt=_donTarget(r);var tr=tgt?'<tr class="click" title="Jump to bank transaction" onclick="'+tgt+'">':'<tr>';h+=tr+'<td class="num text-zinc-500">'+esc(String(r.date||'').slice(0,10))+'</td><td>'+_giftPlatform(r)+'</td><td class="text-zinc-500">'+esc(r.legal_entity||'')+'</td><td>'+_giftTag(r)+'</td><td class="text-right num font-medium" data-sort="'+_sortAmt(r.amount,r.currency)+'">'+esc(money(r.amount,r.currency))+'</td></tr>';});
     h+='</tbody></table></div></div>';
   }
-  setView(h);
+  setView(h);if(window._pageTitle)_pageTitle('contact',c.full_name);
   // Populate the "add to list" picker once the catalog is loaded (chips already shown).
   _ensureMailCatalog(function(){ _mlRefresh(cid); });
   if(window.ME&&ME.can_admin)_loadPhone(cid);

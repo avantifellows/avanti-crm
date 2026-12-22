@@ -11,6 +11,9 @@ the grant page.
 
 ## The header
 
+- **The green Account label** above the name tells you this is the account, not one of its grants,
+  which are often named after it (a grant page has a purple **Grant** label). The browser tab says
+  it too: *Example Foundation (Account)*.
 - **The name** with its **derived stage chip** (Committed / Pipeline / Cultivation / Lapsed /
   Contact, worked out from the asks, not set by hand) and its engagement score.
 - **One line about the account**: its type, the funder type, the **FR POC** and the **Board POC**,
