@@ -29,9 +29,24 @@ them. This is the map.
   Details (the old right rail) · People · Grants (every grant links to its grant page;
   a Flags column from `_acctGrantFlags`) · Giving · Fundraisers · Reporting · Meetings and events ·
   Comms · Notes · Summary · Activity. An individual's page puts Giving before Grants. The header
-  carries the Board POC beside the FR POC. Nothing new is stored: every field saves through the RPC
-  it used before. Old tab and section names in `window._dTab` map to box keys (`_A_TAB`).
+  carries the Board POC beside the FR POC. Old tab and section names in `window._dTab` map to box keys (`_A_TAB`).
   Learn: `view-account-detail`. Tests: `tests/test_account_page_render.py` (rendered under node).
+- **Editing an account in place** (`account_edit.py`, `apps_script/modules/account_edit.js`, 22 Dec
+  2026). The page has no Edit button; `openForm('Accounts')` is for adding one. Two editor-only RPCs
+  save what only the form could, one field at a time and never through `saveRecord` (which blanks
+  what it isn't sent):
+  - `renameAccount(account_id, name)`: `account_names.check_unique`, then `webdb.rename_account`, so
+    grants, contacts, tasks and comms follow. Returns how many `links` moved.
+  - `setAccountField(account_id, field, value)` for the fields in `account_edit.TEXT`: `domain`
+    (reduced to a bare domain; shared mail domains refused), `folder_link` (http(s) only; refused for
+    an account in `drive_config.donor_roots()`, whose link the hourly migration resets),
+    `location_note`, `discord_channel`, `notes`. Returns the value as stored.
+  Both log the old and new value. A refusal is a `UserError`; the page puts the old value back and
+  shows the reason. Archive and restore use `setArchived`, as the form did. `getDonorFull` returns
+  `own`, the raw stored text of those fields, because the profile fills `location_note` from a
+  contact when the account has none. `fc_nfc` is read-only here: each grant sets its own.
+  A new field in `SCHEMA["Accounts"]` needs a place on this page, and a test fails until it has one.
+  Tests: `tests/test_account_edit.py`.
 - **Needs attention, grouped by grant** (`grant_view.getAccountIssues(account_id)`, a read RPC,
   also returned by `getDonorFull` as `p.issues`; drawn by `account_issues.js`). It runs
   `flag_engine.evaluate` over the account's unarchived grants with the switch-offs applied

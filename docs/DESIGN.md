@@ -255,9 +255,9 @@ in Renewal), not in a bar at the top.
 `apps_script/modules/account_page.js`): header (name, stage and engagement chips, a meta line
 with type · funder type · FR POC · Board POC · location · last contact, and **one summary line of
 links**, *Given · live grants and FY27 available · open ask · next task*, that replaced the five KPI
-tiles; Drive / Merge / Unarchive beside the name) → **Needs attention** (grouped by grant, below) →
-**Tasks** (the task card `id="dTasks"`) → **Details** (Status · Ownership · Profile · Cultivation;
-this was the rail) → **People** (the contacts table with the Role dropdown, + Contact and Assign
+tiles; Drive / Merge / Archive or Unarchive beside the name, which is itself click-to-edit) → **Needs attention** (grouped by grant, below) →
+**Tasks** (the task card `id="dTasks"`) → **Details** (a three-column grid,
+each label above its control, one column on a phone; the rare fields under *Show 3 more fields*) → **People** (the contacts table with the Role dropdown, + Contact and Assign
 existing, then the *Who to talk to* card) → **Grants** (+ Add grant; a `ui_table.js` table
 whose rows link to their grant, with a Flags column and an **Open grant →** button) → **Giving**
 (for a donor with no live grant, their Renewal box first; Giving page ↗, donations, workplace matches) → Fundraisers · Reporting · Meetings and events ·
@@ -281,9 +281,10 @@ into a `<details>` with their notes. The counts are the server's, equal to Givin
 
 - **Inline edit on the view, not a form.** Both pages edit their fields in place
   (`setInlineField`, whitelisted in `_INLINE_EDIT`; the account's type, giving vehicle and
-  cultivation fields through their own RPCs). Each header still has a bordered **Edit account** /
-  **Edit grant** button that opens the full form for the name and the rarer fields (the account's
-  **All fields…** link in Details opens the same form).
+  cultivation fields through their own RPCs; its name, domain, Drive folder, location note, Discord
+  channel and imported notes through `account_edit.py`). The account page has no Edit button: its
+  form only adds an account. The grant header still has a bordered **Edit grant** button that opens
+  the full form for the name and the rarer fields.
 - **A fact lives in one place.** The engagement score is in Details, not repeated in a section.
 
 ### The client-side engine (no refetch on redraw)

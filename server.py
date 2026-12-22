@@ -41,7 +41,7 @@ import reporting_inputs, org_config   # org_config: private per-org values (org_
 import task_states   # which task / reporting statuses are closed; Cancelled (5 Dec 2026)
 import task_tagging, todos_cache   # Tasks: tagging rows; the shared global list (getTodos)
 import calendar_ingest, contact_rescreen, form_cascade, email_rekey, contact_dupes, task_owner  # calendar → meetings + attendees; gate rescreen; Tasks-form cascade; a linked contact's mail follows
-import account_domains                  # save an account's domain learnt from its contacts
+import account_domains, account_edit    # save an account's domain learnt from its contacts; the account page's in-place edits
 import compliance as _compliance       # Compliance → Agreements: docs + reporting, grant by grant
 import concern_tasks                 # Giving's AI donor concern as a closable task (store 'concern')
 import task_focus, task_overdue, task_grid  # Tasks page lanes (focus | suggestion) + reporting horizon; overdue rule; Grid mode's inline kinds + paste
@@ -3044,7 +3044,7 @@ def getDonorFull(user, accId):
     p["activity"] = getActivity(user, accId)
     p["events"] = _events_for({c.get("contact_id") for c in p["contacts"]})  # inherited from contacts
     p["donations"] = getDonations(user, accId)
-    p["feed"], p["people"], p["fundraisers"] = _activity_feed(accId), account_people.for_account(accId), fundraiser_links.for_account(accId, {c.get("contact_id") for c in p["contacts"]})   # people: who to talk to (account_people.py); fundraisers: fundraiser_links.py
+    p["own"], p["feed"], p["people"], p["fundraisers"] = account_edit.own_fields(accId), _activity_feed(accId), account_people.for_account(accId), fundraiser_links.for_account(accId, {c.get("contact_id") for c in p["contacts"]})   # people: who to talk to (account_people.py); fundraisers: fundraiser_links.py
     p["institution"] = _institution_rollup(p["account"])
     _pa = p["account"]
     # Derived funnel position for the stage chip, and the Renewal box of a donor who gives without a grant.
@@ -7803,7 +7803,7 @@ RPC = {f.__name__: f for f in [
     getReconciliation, getBankRecon, importBenevityCSV, importFidelityCSV,
     importBonterraCSV, importGiveFreelyCSV, importChaseCSV, importChasePDF,
     importRazorpayAPI, stripeFcStart, stripeFcSave, importStripeFC, stripeFcStatus, money_refresh.refreshMoneyFeeds, receipt_queue.listReceiptQueue, receipt_queue.skipReceipt, receipt_recipient.setReceiptRecipients, rpc_profile.profileRpc, receipt_queue.startReceiptEmailCheck, receipt_queue.getReceiptEmailCheck, donor_hints.getDonorHintNever, donor_hints.setDonorHintNever,
-    generateReceipt, sendReceipt, setReceiptMethod, setReceiptType, mintDonorToken, getDonorPageUrl, setAccountType, enrichChecks,
+    generateReceipt, sendReceipt, setReceiptMethod, setReceiptType, mintDonorToken, getDonorPageUrl, setAccountType, account_edit.setAccountField, account_edit.renameAccount, enrichChecks,
     importStripeAPI, searchAccounts, searchContacts, searchGrants, getHelp, searchHelp, helpChat, searchDonorTargets, startEmailSearch, getEmailSearch, accountForInstitution, getChannels, resolveTagging, resolveQuestion, bulkIgnoreTagging, bulkTaskAction, addDepositAdjustment, getDonationHistory,
     getCostCentreFunding, _budget_api.getProjectionStatus, _bu.getGrantBudget, _bu.setGrantBudgetCheck, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
     setInlineField, setInlineFields, task_grid.setInlineCells, _gg.suggestGrantCode, gazetteer.searchLocations, searchPrivateContacts, contact_phones.getContactPhone, contact_phones.setContactPhone, contact_phones.agentWhatsappLinks, agent_permissions.getAgentPermissions, agent_permissions.setAgentPermission, donation_pan.getDonationPan, donation_pan.listDonationPans, fundraisers.listFundraisers, fundraisers.getFundraiser, fundraisers.saveFundraiser, fundraisers.setFundraiserStatus, fundraisers.setFundraiserPhoto, fundraiser_page.getFundraiserPitch, fundraiser_page.saveFundraiserPitch, fundraiser_page.setFundraiserPitchPhoto, fundraiser_page.setFundraiserDeck, deploy_button.getDeployStatus, deploy_button.startDeploy, contact_phones.backfillPhonesFromMyContacts, google_contacts.declineContacts, google_contacts.bookPhonesPlan, google_contacts.contactsSyncStatus, google_contacts.contactsPushReport, google_contacts.contactsPushDryRun, google_contacts.setContactsSyncLive, google_tasks_sync.googleTasksStatus, google_tasks_sync.syncMyGoogleTasks, email_sync.emailSyncStatus,
