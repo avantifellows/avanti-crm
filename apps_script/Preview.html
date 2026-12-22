@@ -704,13 +704,13 @@ function _askProb(s){var k=(s||'').trim().toLowerCase(),P=(window.ME&&ME.funnel&
 var _GF_FALLBACK={'qualified lead':'cultivation','outreach made':'cultivation','in conversation':'cultivation','concept note':'cultivation','sent':'pipeline','renewal due':'pipeline','final stages of approval':'pipeline','submitted':'pipeline','shortlisted':'pipeline','proposal':'pipeline','proposal stage':'pipeline','approved':'committed','signed':'committed','awarded':'committed'};
 function _gfBucket(s){var k=String(s||'').trim().toLowerCase(),B=(window.ME&&ME.funnel&&ME.funnel.bucket)||_GF_FALLBACK;return B[k]||'';}
 // Stage model: derived funnel-position chip + a setter for the stored cultivation stage.
-function _stageChip(s){if(!s)return '';var C={Committed:'bg-emerald-100 text-emerald-800',Pipeline:'bg-teal-100 text-teal-800',Cultivation:'bg-sky-100 text-sky-800',Renewals:'bg-amber-100 text-amber-800',Lapsed:'bg-zinc-100 text-zinc-600',Deprioritized:'bg-rose-100 text-rose-700',Prospect:'bg-sky-100 text-sky-800','On hold':'bg-violet-100 text-violet-800',Nurture:'bg-zinc-100 text-zinc-600',Contact:'bg-zinc-100 text-zinc-400'};return '<span class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full font-medium '+(C[s]||C.Contact)+'" title="Funnel position (derived)">'+esc(s)+'</span>';}
+function _stageChip(s){if(!s)return '';var C={Committed:'bg-emerald-100 text-emerald-800',Pipeline:'bg-teal-100 text-teal-800',Cultivation:'bg-sky-100 text-sky-800',Renewals:'bg-amber-100 text-amber-800',Lapsed:'bg-zinc-100 text-zinc-600','Corpus donor':'bg-indigo-100 text-indigo-800',Deprioritized:'bg-rose-100 text-rose-700',Prospect:'bg-sky-100 text-sky-800','On hold':'bg-violet-100 text-violet-800',Nurture:'bg-zinc-100 text-zinc-600',Contact:'bg-zinc-100 text-zinc-400'};return '<span class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full font-medium '+(C[s]||C.Contact)+'" title="Funnel position (derived)">'+esc(s)+'</span>';}
 function _stageSelect(aid,name,type,derived){
   // Funnel position is fully derived from gifts / grants / open asks. Once an ask exists the
   // account is auto-placed (Committed/Pipeline/Cultivation/Renewals/Lapsed) — show that chip. In the
   // Contact zone there's no ask yet; an editor starts the chase by creating a blank
   // 'Qualified lead' ask (→ Cultivation). No manual posture any more.
-  if(/^(Committed|Pipeline|Cultivation|Renewals|Lapsed)$/.test(derived||''))
+  if(/^(Committed|Pipeline|Cultivation|Renewals|Lapsed|Corpus donor)$/.test(derived||''))
     return _stageChip(derived)+' <span class="text-xs text-zinc-400" title="Funnel position is derived from gifts and grants">auto</span>';
   if(!_canEdit())return _stageChip('Contact');
   // JSON.stringify+aesc each arg: a name with an apostrophe (e.g. "St Xavier's")
@@ -2931,7 +2931,7 @@ function renderDonors(){
       {id:'poc', label:'Owner (POC)', type:'select', allLabel:'All POCs',
        optionsFrom:function(l){return distinctOptions(l,'fr_poc',{map:_who});},
        match:function(d,v){return d.fr_poc===v;}, chip:function(v){return 'Owner · '+_who(v);}},
-      {id:'stage', label:'Stage', type:'select', options:[{value:'',label:'All stages'},'Cultivation','Pipeline','Committed','Renewals','Lapsed','Deprioritized','Contact'],
+      {id:'stage', label:'Stage', type:'select', options:[{value:'',label:'All stages'},'Cultivation','Pipeline','Committed','Renewals','Lapsed','Corpus donor','Deprioritized','Contact'],
        match:function(d,v){return (d.derived_stage||'')===v;}, chip:function(v){return 'Stage · '+v;}},
       {id:'type', label:'Account type', type:'select', options:[{value:'',label:'All types'},'Corporate','Foundation','Individual','Other'],
        match:function(d,v){return (d.type||'')===v;}, chip:function(v){return 'Account type · '+v;}},
@@ -3971,7 +3971,7 @@ function renderContactDetail(cid){busy();run('getContactFull',[cid],function(p){
   // overrides, or a duplicate-account trap) — it gets "Open an ask" pointing at the donor
   // page. Only a plain Contact / not-yet-an-account person still gets "Mark as prospect".
   var _pds=p.account_derived_stage||'', _pAccId=p.account_id_primary||'';
-  var _isDonorish=(_pds==='Committed'||_pds==='Pipeline'||_pds==='Renewals'||_pds==='Lapsed');
+  var _isDonorish=(_pds==='Committed'||_pds==='Pipeline'||_pds==='Renewals'||_pds==='Lapsed'||_pds==='Corpus donor');
   var prBtn=_isDonorish
     ? '<button onclick="go(\'donor\',\''+esc(_pAccId)+'\')" class="px-3 py-1.5 rounded-lg border border-teal-200 text-teal-700 text-sm hover:bg-teal-50" title="Already a '+(_pds==='Pipeline'?'in the pipeline':(_pds==='Lapsed'?'lapsed donor':'donor'))+' — open this cycle&#39;s ask on the donor page">Open an ask →</button>'
     : '<button onclick="_contactToProspect(\''+c.contact_id+'\',\''+aesc(c.full_name||'')+'\',\''+aesc(c.organisation||'')+'\')" class="px-3 py-1.5 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">Mark for outreach</button>';
@@ -4330,8 +4330,8 @@ function _refreshBank(){
 // Inline status dropdown on a bank-credit row. Every credit has a status = its type.
 // Non-donor statuses (blank/Reimbursement/Reconciliation/Revenue/Not a donation) save
 // in place; the three donation types need a donor, so they open the Tag modal instead.
-var _TXN_STATUS_OPTS=[['','Untagged'],['Individual','Individual'],['Workplace-Match','Workplace-Match'],['Institution','Institution'],['Reimbursement','Reimbursement'],['Reconciliation','Reconciliation'],['Revenue','Revenue'],['Not a donation','Not a donation']];
-var _DONATION_TYPES={'Individual':1,'Workplace-Match':1,'Institution':1};
+var _TXN_STATUS_OPTS=[['','Untagged'],['Individual','Individual'],['Workplace-Match','Workplace-Match'],['Institution','Institution'],['Corpus','Corpus gift'],['Reimbursement','Reimbursement'],['Reconciliation','Reconciliation'],['Revenue','Revenue'],['Not a donation','Not a donation']];
+var _DONATION_TYPES={'Individual':1,'Workplace-Match':1,'Institution':1,'Corpus':1};
 function _statusSelect(did,curType,ref,amt,date){
   var cur=curType||'';
   if(!_canEdit())return '<span class="text-sm '+(cur?'text-zinc-700':'text-zinc-400')+'">'+esc(cur||'untagged')+'</span>';
@@ -4469,7 +4469,7 @@ function _openTagModal(donationId, bankRef, amount, date, curAcctId, curAcctName
         '<select id="tagType" onchange="_tagTypeChanged()" class="w-full border border-zinc-300 rounded-lg px-3 py-2 text-sm">'+
           '<option value="Individual">Individual (personal gift)</option>'+
           '<option value="Workplace-Match">Workplace-Match (employer match)</option>'+
-          '<option value="Institution">Institution (foundation / company)</option>'+
+          '<option value="Institution">Institution (foundation / company)</option><option value="Corpus">Corpus gift (kept, only its interest is spent)</option>'+
           '<option value="Reimbursement">Reimbursement / refund</option>'+
           '<option value="Not a donation">Not a donation</option>'+
         '</select>'+

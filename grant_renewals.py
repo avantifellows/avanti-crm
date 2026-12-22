@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
+import corpus
 import grant_funnel
 import webdb
 
@@ -108,8 +109,8 @@ def renewal_state(g: dict, renewed, f: dict | None = None) -> str:
     """For a live committed grant with an end date (grant_funnel.bucket; pass `f`, a funnel(), in a
     loop): MIRROR for an AF USA mirror grant (is_mirror), NOT_RENEWING when marked Not renewing,
     STARTED when a live grant renews it (`renewed`: renewed_ids or renewals_by_id), else
-    NOT_STARTED. "" for any other grant."""
-    if not (_live(g) and _date(g.get("end_date")) and grant_funnel.bucket(g.get("status"), f) == "committed"):
+    NOT_STARTED. "" for any other grant, a corpus's yearly interest included (nothing to renew)."""
+    if corpus.is_interest(g) or not (_live(g) and _date(g.get("end_date")) and grant_funnel.bucket(g.get("status"), f) == "committed"):
         return ""
     if is_mirror(g):
         return MIRROR

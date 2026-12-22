@@ -32,7 +32,10 @@ property of the funder, so only a human sets it.
 # platform (Give Freely / GiveIndia / UK Online Giving / retail) is a conduit whose gifts
 # AF disaggregates, and Revenue is earned income, not a gift. Keeping them distinct is what
 # stops them being silently folded into individual giving on the Giving page.
-GRANT_TYPES = ("CSR", "Corporate", "Individual", "Foundation", "Award", "Platform", "Revenue")
+# `Corpus interest` (corpus.py) is the yearly interest on an endowment. It says what the money
+# is and nothing about who gave it, so for_account leaves it out of an account's roll-up.
+GRANT_TYPES = ("CSR", "Corporate", "Individual", "Foundation", "Award", "Platform", "Revenue",
+               "Corpus interest")
 
 # Shown when one account's grants genuinely disagree. Not a storable grant_type — it only
 # ever describes an ACCOUNT, and the Giving page splits such an account into one row per
@@ -128,7 +131,7 @@ def for_account(grant_types, account_type="") -> str:
     seen = []
     for t in grant_types or []:
         n = normalize(t)
-        if n and n not in seen:
+        if n and n != "Corpus interest" and n not in seen:
             seen.append(n)
     if len(seen) == 1:
         return seen[0]

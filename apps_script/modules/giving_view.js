@@ -213,7 +213,7 @@ function _dashView(d){
   // One table per lane, one row per account (giving_sheet.js); All stages stacks them, the money first.
   h+=_givingSheet({ent:ent,cur:cur,back:_back,counts:counts,sel:!!window.CUR_GSEL,d:d,
                    lanes:isAll?['committed','renewals','pipeline','cultivation','prospecting','lapsed'].map(function(l){return lane[l];}):[lane[lane[CUR_DTAB]?CUR_DTAB:'committed']]});
-  if(isCmt||isAll)h+=_givingPendingPanel(entData.pending,cur);
+  if(isCmt||isAll)h+=_givingPendingPanel(entData.pending,cur)+_corpusPanel(entData.corpus,cur,yl);   // corpus.js: outside every total
   setView(h);
   // The pill panels are built empty; fill their checkbox lists now the DOM exists.
   (window._lvF_dsh||[]).forEach(function(f){if(document.getElementById('dsh_'+f.id+'_list'))_lvMsList('dsh',f.id,'');});

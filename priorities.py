@@ -14,6 +14,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+import corpus
 import org_config
 import server
 import datastore
@@ -235,6 +236,7 @@ def recent_closed(days: int = 7) -> list[dict]:
     cutoff = (date.today() - timedelta(days=days)).isoformat()
     id2name = {g.get("grant_id"): (g.get("account") or g.get("grant_name") or g.get("grant_id"))
                for g in server._rows("grants")}
+    interest = {g.get("grant_id") for g in server._rows("grants") if corpus.is_interest(g)}   # not a deal
     seen, out = set(), []
     for r in sorted(webdb.rows("changelog"), key=lambda x: str(x.get("ts") or ""), reverse=True):
         if (r.get("table_name") or "").lower() not in ("grants", "grant"):
@@ -244,7 +246,7 @@ def recent_closed(days: int = 7) -> list[dict]:
         if str(r.get("ts") or "")[:10] < cutoff:
             continue
         gid = r.get("row_id")
-        if gid in seen:
+        if gid in seen or gid in interest:
             continue
         seen.add(gid)
         out.append({"grant": id2name.get(gid, gid), "status": r.get("new")})

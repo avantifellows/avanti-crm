@@ -590,7 +590,7 @@ def _migrate_grant_type_from_account():
             n_fix = 0
             for acct, want in funder_type.account_fixes().items():
                 cur = c.execute("UPDATE grants SET grant_type=? WHERE account=? "
-                                "AND IFNULL(grant_type,'')<>?", (want, acct, want))
+                                "AND IFNULL(grant_type,'') NOT IN (?, 'Corpus interest')", (want, acct, want))
                 n_fix += cur.rowcount or 0
             _mark(fixes_key)
 
@@ -3198,7 +3198,7 @@ def contact_kinds() -> dict:
     Contacts view, the Mailchimp push, and the nightly sync (constants.contact_kind).
     'real' (mailable) = kind != 'imported'. See constants.CONTACT_KINDS."""
     import constants
-    non = set(getattr(constants, "NON_DONATION_TAGS", ()))
+    non = constants.NOT_A_DONOR_TAGS
     team_emails = {(t.get("email") or "").strip().lower() for t in rows("team")
                    if (t.get("email") or "").strip()}
     donor_cids, donor_acc = set(), set()

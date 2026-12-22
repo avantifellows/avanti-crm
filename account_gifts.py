@@ -12,7 +12,8 @@ Each donations row is one of:
            the employee's gift) — counts, shown under the gift it matched
   pending  in no bank yet: an undeposited cheque or a transfer still clearing
            (constants.PENDING_SOURCES) — shown as on its way, never counted until it lands
-  None     not giving: no donor yet, or a non-donation tag (constants.NON_DONATION_TAGS)
+  None     not giving: no donor yet, or a non-donation tag (constants.NON_DONATION_TAGS), which
+           includes the principal of a corpus gift (corpus.py shows it on its own)
 """
 from __future__ import annotations
 

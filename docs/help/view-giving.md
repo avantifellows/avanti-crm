@@ -564,6 +564,10 @@ there is no renewal to chase. Their **Next move** says when to ask everyone else
 before the year ends (31 March for AF India, 31 December for AF USA) for a gift worth chasing, amber
 as the anniversary of their gift comes up, green before that. **+ Task** turns it into a task.
 
+Someone who gave a **corpus** (an endowment) is never on Renewals or Lapsed, and its yearly interest
+is in its own **Corpus interest** panel under Committed, outside the totals: see
+[Corpus gifts](page:corpus-gifts).
+
 **Pipeline** holds new asks only. To ask a person for the first time, use **+ Add ask** on their
 account: it is a grant like any other.
 

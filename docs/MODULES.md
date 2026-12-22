@@ -2152,6 +2152,37 @@ excluded (no double-count); this catches foundations/companies that *gave* witho
 (e.g. a DAF gift) which were otherwise invisible on Giving. The dashboard shows them in an
 **"Institutional gifts · no grant"** table on Committed → Institutions.
 
+## Corpus gifts (`corpus.py`, `apps_script/modules/corpus.js`, Dec 2026)
+
+An endowment: the principal is kept, only its interest is spent. Two marks, both owned by
+`corpus.py`, and an account with either is a corpus donor (`corpus.is_donor`):
+
+- **`tag_type='Corpus'` on a donation** is the principal (`is_gift`). The tag is in
+  `constants.NON_DONATION_TAGS`, so no giving total, lifetime figure or receipt queue sees it. It is
+  *not* in `NOT_A_DONOR_TAGS` or `NOISE_TAG_SET`: it has a donor, who still counts as one for
+  contact kinds and the newsletter segments. An unknown tag would have counted as an ordinary gift.
+- **`grant_type='Corpus interest'` on a grant** is the interest (`is_interest`): `fyNN_amount` the
+  year's interest, `fyNN_carry` the unspent interest brought in. Cost centres, the budget feed,
+  reports, compliance and flags read it like any grant. Left out of: `getPipeline` (and so
+  `priorities`), `_giving_maps`, `_next_gift_map`, `_account_stage`, `giving_stages.grant_stages`,
+  `grant_renewals.renewal_state`, `next_move`'s renewal and lapsed moves, `giving_history`, new
+  deals, and `funder_type.for_account` (it says what the money is, not who gave it).
+
+**Stage.** `donor_renewal.stage` returns `corpus.STAGE` ("Corpus donor") in place of Renewals or
+Lapsed, for organisations too; a gift this year or a live ask still wins. `donor_renewal.covers` is
+False, so there is no Renewal box, and `giving_stages.people_years` marks them `pool`, which keeps
+them off the Renewals and Lapsed sheets.
+
+**Shown.** `for_account` → `getDonorFull().corpus` → `_corpusCard` on the account page.
+`giving_rows` → `corpus` on each entity of `getPipeline` → `_corpusPanel` under Committed. Neither is
+summed into anything.
+
+**Entered.** AF USA: tag the bank credit Corpus on Bank Recon. AF India: the `addCorpusGift` RPC
+(editor only, refuses a repeat of the same date and amount), as AF India has no bank feed. Moving an
+existing grant to `Corpus interest` lowers the Committed headline by its amount plus carry.
+`webdb._migrate_grant_type_from_account` leaves the type alone. The budget tool receives the new
+`grant_type` string as it is; only `CSR` means anything to its CSR flag. Tests: `tests/test_corpus.py`.
+
 ## AI summaries — account, contact, active grant (`summaries.py`, Nov 2026)
 Three AI summaries replaced the five layers that used to describe a donor (status brief,
 concerns, dossier, donor_enrich, the overlay summary), retired in Dec 2026 (PR 6, below).
