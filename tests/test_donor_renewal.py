@@ -46,14 +46,19 @@ def test_not_renewing_reads_lapsed_but_a_gift_this_year_still_counts():
     assert dr.standing(_gave(_g("2026-05-01")), "1", T) == "Committed"
 
 
-def test_expected_is_the_year_before_unless_someone_set_an_amount_for_that_year():
-    by = _gave(_g("2025-06-01", 30000), _g("2026-01-10", 20000))[IN]["by"]
-    yy = dr.target_year(by, IN, T)
-    assert yy == 27 and dr.expected({}, by, IN, yy) == 50000, "the year's total, not the last gift"
+def test_expected_is_the_last_gift_unless_someone_set_an_amount_for_that_year():
+    s = _gave(_g("2025-06-01", 30000), _g("2026-01-10", 20000), _g("2026-01-11", 500, tag_type="Workplace-Match"))[IN]
+    yy = dr.target_year(s["by"], IN, T)
+    assert yy == 27 and dr.expected({}, s, IN, yy, T) == 20000, "the last gift, not the year's total or a match"
     a = {"renewal_amount": "80000", "renewal_entity": IN, "renewal_year": "27"}
-    assert dr.expected(a, by, IN, yy) == 80000
-    assert dr.expected(a, by, IN, 28) == 0, "an amount set for one year does not carry into the next"
-    assert dr.expected(a, {26: 100.0}, US, 27) == 100
+    assert dr.expected(a, s, IN, yy, T) == 80000
+    assert dr.expected(a, s, IN, 28, T) == 0, "an amount set for one year does not carry into the next"
+    assert dr.expected({}, {}, US, 27, T) == 0
+
+
+def test_a_regular_giver_is_expected_to_give_the_years_total():
+    s = _gave(*[_g(f"2026-{m}-05", 100, US) for m in (10, 11, 12)])[US]
+    assert dr.expected({}, s, US, 27, T) == 300
 
 
 def _codes(acct, *gifts, today=T):
@@ -165,7 +170,7 @@ def test_the_box_renders():
     row = {"entity": IN, "currency": "INR", "state": "Renewals", "last_date": "2026-02-01", "last_amount": 50000,
            "year": 27, "expected": 50000, "set": False, "around": "2027-02-01", "recurring": False}
     h = _card({"no_renewal": "", "rows": [row]})
-    assert "Due to renew" in h and "INR 50000" in h and "as the year before" in h and "around Feb 2027" in h and "_drNoRenewal('A',true)" in h
+    assert "Due to renew" in h and "INR 50000" in h and "same as last gift" in h and "around Feb 2027" in h and "_drNoRenewal('A',true)" in h
     assert "set by hand" in _card({"no_renewal": "", "rows": [dict(row, set=True)]})
     assert "Gives regularly" in _card({"no_renewal": "", "rows": [dict(row, recurring=True)]})
     no = _card({"no_renewal": "1", "rows": [dict(row, state="Lapsed")]})

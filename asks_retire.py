@@ -6,8 +6,8 @@ Each ask goes to one of:
   grant       asked, or meant to be asked, someone who has never given and has no live grant: a grant
               on their account, stage Sent (asked) or Qualified lead (open), so it shows in Pipeline
               or Prospecting like any other ask
-  expected    a person set an amount for a renewal still to come, different from what the donor gave
-              the year before: it becomes the donor's expected renewal
+  expected    a person set an amount for a renewal still to come, different from the donor's last
+              gift: it becomes the donor's expected renewal
   no_renewal  a person marked an individual's ask Skipped, and they have not given since: Not renewing
   drop        everything else, with the reason
 
@@ -59,7 +59,7 @@ def _decide(t: dict, a: dict, grants: list, gave: dict, f: dict, today: _dt.date
         when = donor_renewal._date(t.get("expected_date"))
         if when and grant_renewals.year_of(when, ent) < yy:
             return "drop", "set by hand for a year that has passed"
-        if amount == donor_renewal.expected(a, s["by"], ent, yy):
+        if amount == donor_renewal.expected(a, s, ent, yy, today):
             return "drop", "set by hand, same as the amount already expected"
         return "expected", "amount set by hand"
     return "drop", "set by hand, nothing left to carry over" if by_hand else COPY

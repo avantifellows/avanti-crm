@@ -113,7 +113,7 @@ function _shLaneRows(lane,grants,gifts,people,briefs,yy){
   // A gift-only donor in Renewals or Lapsed: what they gave, when, and what we expect again.
   var due=function(i,r){
     if(lane==='renewals'){r.v=[_shBy(i,yy-1),_shBy(i,yy),0];r.exp=i.expected||_shBy(i,yy-1);
-      r.stage=i.recurring==='1'?'Gives regularly':'Due to renew';r.tip=(r.exp!==_shBy(i,yy-1)?'Expected: '+money(r.exp,window._shCur)+', set on the account page · ':'')+'Gave '+money(_shBy(i,yy-1),window._shCur)+' last year, nothing yet this year · last gift '+(i.last_date||'—');}
+      r.stage=i.recurring==='1'?'Gives regularly':'Due to renew';r.tip='Expected: '+money(r.exp,window._shCur)+(i.expected_set==='1'?', set on the account page':i.recurring==='1'?', as last year':', the same as their last gift')+' · '+'Gave '+money(_shBy(i,yy-1),window._shCur)+' last year, nothing yet this year · last gift '+(i.last_date||'—');}
     else if(lane==='lapsed'){var l=_shLastGave(i,yy);r.v=[_shBy(i,yy-1),0,0];r.exp=l.v;r.last=l;
       r.stage=i.no_renewal==='1'?'Not renewing':'Lapsed';r.tip='Last gift '+(i.last_date||'—')+(i.no_renewal==='1'?' · marked Not renewing':'');}
     return r;};
@@ -391,7 +391,7 @@ function _shCols(lane,c){
      g:function(R){return R.k==='ren'?'<span class="text-zinc-500 text-xs">'+esc(_shDate(R.g.end_date))+'</span>':'';}};
   var upFor={h:lane==='lapsed'?'Last amount':'Up for renewal',num:1,
      tip:lane==='lapsed'?'What the grant held in its last year, or what the donor gave in the last year they gave':
-       'What we expect to renew: the renewal\u2019s ask once started, else this year\u2019s amount; for a donor, the amount set on their page, else last year\u2019s gifts',
+       'What we expect to renew: the renewal\u2019s ask once started, else this year\u2019s amount; for a donor, the amount set on their page, else their last gift again',
      s:function(A){return A.exp||'';},
      a:function(A){return _shMoney(A.exp,cur,lane==='lapsed'?'text-zinc-600':'font-medium text-amber-800');},
      g:function(R){return R.exp?_shMoney(R.exp,cur,'text-zinc-600'):'';},

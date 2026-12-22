@@ -139,8 +139,8 @@ gave in the last three years. Someone who has given to both AF India and AF USA 
 they gave to most recently:
 
 - **Last gave**: the amount and date of their last gift.
-- **Expected**: what we expect them to give next, and for which year. It is what they gave the year
-  before. Click it to expect something else, and clear it to go back. An amount you set is for that
+- **Expected**: what we expect them to give next, and for which year. It is their last
+  gift again, or for someone who gives regularly, last year's total. Click it to expect something else, and clear it to go back. An amount you set is for that
   year only.
 - Where they stand: **Gave this year**, **Due to renew**, **Lapsed**, or **Gives regularly** (gifts in
   three different months of the last four: nobody needs to chase a renewal).

@@ -16,7 +16,8 @@ Everything else is worked out from the gifts (account_gifts.counts):
                 before that or marked Not renewing
   primary       a donor who has given to both entities belongs to the one they gave to last: it alone
                 renews them, or counts them lapsed. Money in this year still counts where it came in
-  expected      the amount a person set for that entity and year, else what they gave the year before
+  expected      the amount a person set for that entity and year, else their last gift again (for
+                someone who gives regularly, the year's total)
   recurring     gifts in RECURRING_MONTHS different months of the last RECURRING_DAYS: they give on
                 their own schedule, so no renewal is chased
   moves         the donor's next move for next_move.py (the rules are in its docstring)
@@ -77,19 +78,22 @@ def year_end(entity: str, today: _dt.date) -> _dt.date:
 # ── What they gave ──
 def index(donations: list, aids=None) -> dict:
     """{account_id: {entity: {"by": {two-digit year: amount}, "last": date, "last_amount": amount,
-    "dates": [date, …]}}} in the entity's currency. `last`, `last_amount` and `dates` are the donor's own
-    gifts; `by` also counts an employer's match, as every giving total does."""
+    "dates": [date, …], "last_in": {year: (date, amount)}}}} in the entity's currency. All but `by` are the
+    donor's own gifts (`last_in`: the last one of each year); `by` also counts an employer's match, as every giving total does."""
     out: dict = {}
     for d in donations:
         aid, ent, dt = d.get("account_id") or "", d.get("entity") or "", _date(d.get("date"))
         if ent not in ENTITIES or not dt or (aids is not None and aid not in aids) or not account_gifts.counts(d):
             continue
         amt = fx.convert(d.get("amount"), d.get("currency"), currency(ent))
-        s = out.setdefault(aid, {}).setdefault(ent, {"by": {}, "last": None, "last_amount": 0.0, "dates": []})
+        s = out.setdefault(aid, {}).setdefault(ent, {"by": {}, "last": None, "last_amount": 0.0, "dates": [], "last_in": {}})
         yy = grant_renewals.year_of(dt, ent)
         s["by"][yy] = s["by"].get(yy, 0.0) + amt
         if account_gifts.kind(d) == account_gifts.GIFT:
             s["dates"].append(dt)
+            was = s["last_in"].get(yy)
+            if not was or dt >= was[0]:          # two gifts on one day add up
+                s["last_in"][yy] = (dt, amt + (was[1] if was and was[0] == dt else 0.0))
             if s["last"] is None or dt > s["last"]:
                 s["last"], s["last_amount"] = dt, amt
             elif dt == s["last"]:
@@ -144,8 +148,15 @@ def override(acct: dict, entity: str, yy: int) -> float:
         return 0.0
 
 
-def expected(acct: dict, by: dict, entity: str, yy: int) -> float:
-    return override(acct, entity, yy) or by.get(yy - 1, 0.0)
+def expected(acct: dict, s: dict, entity: str, yy: int, today: _dt.date | None = None) -> float:
+    """What we expect the renewal for year yy to be: the amount someone set, else the last gift of the
+    year before again. A regular giver's last gift is one instalment, so theirs is the year's total.
+    s: the entity's entry from index()."""
+    if n := override(acct, entity, yy):
+        return n
+    s = s or {}
+    total, last = s.get("by", {}).get(yy - 1, 0.0), s.get("last_in", {}).get(yy - 1)
+    return total if not last or is_recurring(s["dates"], today or _dt.date.today()) else last[1]
 
 
 def _anniversary(d: _dt.date) -> _dt.date:
@@ -173,7 +184,7 @@ def next_gift(acct: dict, gave: dict, today: _dt.date | None = None) -> dict | N
     if not row or acct.get("no_renewal") == "1":
         return None
     ent, s = row
-    amt = expected(acct, s["by"], ent, target_year(s["by"], ent, today))
+    amt = expected(acct, s, ent, target_year(s["by"], ent, today), today)
     return {"amount": amt, "currency": currency(ent), "month": _anniversary(s["last"]).isoformat()[:7]} if amt > 0 else None
 
 
@@ -191,7 +202,7 @@ def moves(acct: dict, gave: dict, today: _dt.date) -> list[dict]:
     cur, y, last = currency(ent), grant_renewals.year_of(today, ent), s["last"]
     gift = f"{money(s['last_amount'], cur)} on {_fmt(last)}"
     yy = target_year(s["by"], ent, today)
-    exp, ann = expected(acct, s["by"], ent, yy), _anniversary(last)
+    exp, ann = expected(acct, s, ent, yy, today), _anniversary(last)
     ask = f"ask for {money(exp, cur)}" if override(acct, ent, yy) else "ask them to renew"
     when = ann.strftime("%b %Y")
     if yy == y + 1:
@@ -250,7 +261,7 @@ def for_page(acct: dict, grants: list, donations: list, today: _dt.date | None =
         out["box"]["rows"].append({
             "entity": ent, "currency": currency(ent), "state": out["stage"],
             "last_date": s["last"].isoformat(), "last_amount": s["last_amount"],
-            "year": yy, "expected": expected(acct, s["by"], ent, yy), "set": bool(override(acct, ent, yy)),
+            "year": yy, "expected": expected(acct, s, ent, yy, today), "set": bool(override(acct, ent, yy)),
             "around": _anniversary(s["last"]).isoformat(), "recurring": is_recurring(s["dates"], today)})
     return out
 
@@ -258,7 +269,7 @@ def for_page(acct: dict, grants: list, donations: list, today: _dt.date | None =
 # ── Write ──
 def setDonorRenewal(user, account_id, entity, amount=""):
     """Set the amount we expect a donor's next renewal to be, for one entity; '' goes back to the
-    default (what they gave the year before). One amount per account: setting one entity's replaces
+    default (their last gift). One amount per account: setting one entity's replaces
     the other's."""
     import server
     if not server._is_editor(user):

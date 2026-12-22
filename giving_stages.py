@@ -158,7 +158,8 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) ->
 
 def people_years(out: dict, donations: list, accts: list, back: int = 0) -> None:
     """Adds `by_year` ({two-digit year: amount given}), `no_renewal`, `expected` (what we expect them to
-    renew for in the viewed year: donor_renewal.expected) and `recurring` to every individual and gift-only institution row, so the page can place a donor in Committed (gave in Y), Renewals
+    renew for in the viewed year: donor_renewal.expected; `expected_set` = "1" when someone typed it) and `recurring` to every
+    individual and gift-only institution row, so the page can place a donor in Committed (gave in Y), Renewals
     (gave in Y-1, not yet in Y) or Lapsed (last gave in Y-2 or Y-3). `elsewhere` = "1" when the
     donor gave to the OTHER entity more recently (donor_renewal.primary, up to the viewed year): that
     one renews them, or counts them lapsed, and this one does not."""
@@ -174,7 +175,9 @@ def people_years(out: dict, donations: list, accts: list, back: int = 0) -> None
             r["by_year"] = by.get((ent, aid), {})
             a, s = id2acct.get(aid) or {}, gave.get(aid, {}).get(ent, {})
             r["no_renewal"] = a.get("no_renewal") or ""
-            r["expected"] = donor_renewal.expected(a, s.get("by", {}), ent, giving_export.year_of(ent, back))
+            y = giving_export.year_of(ent, back)
+            r["expected"] = donor_renewal.expected(a, s, ent, y, today)
+            r["expected_set"] = "1" if donor_renewal.override(a, ent, y) else ""
             r["recurring"] = "1" if donor_renewal.is_recurring(s.get("dates", []), today) else ""
             r["elsewhere"] = "1" if owner.get(aid, "") not in ("", ent) else ""
 

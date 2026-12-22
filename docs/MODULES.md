@@ -2111,7 +2111,7 @@ status. A past donor with no live grant is worked out from their gifts:
 - `primary`: a donor who has given to both entities belongs to the one they gave to last. It alone
   renews them or counts them lapsed (`elsewhere` = "1" on the other entity's Giving row). Money that
   came in this year still counts as Committed where it came in.
-- `expected`: what they gave the year before (the year's total), unless someone set an amount for that
+- `expected`: their last gift again (for a regular giver, the year's total), unless someone set an amount for that
   entity and year (`accounts.renewal_amount` / `renewal_entity` / `renewal_year`, written by
   `setDonorRenewal`). An amount set for one year does not carry into the next.
 - `is_recurring`: gifts in three different months of the last 120 days. No renewal is chased.

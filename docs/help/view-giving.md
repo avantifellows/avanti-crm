@@ -29,7 +29,7 @@ totals.
   that renew a grant (status *Renewal due*, or linked to the grant they continue) stay here until
   they are won, so Pipeline holds new money only. A donor who gave **last year but not yet this
   year** is here too. The tile adds up **Up for renewal**: the renewal's ask once started, else
-  this year's amount of the ending grant; for a donor, the amount someone set on their account page, else last year's gifts.
+  this year's amount of the ending grant; for a donor, the amount someone set on their account page, else their last gift.
 - **Committed**: money approved or signed for the selected year (organisations + individuals),
   counted at 100%. This **includes organisation gifts that have no grant record** (a foundation
   or company that simply *gave*, e.g. a DAF gift), marked **Gave · no grant**. No double-count:
@@ -545,7 +545,7 @@ the same way.
 A person who gives without a grant moves by what they gave, with nothing to fill in:
 
 - Gave **this year**: **Committed**.
-- Gave **last year, not yet this year**: **Renewals**. The amount is what they gave last year, unless
+- Gave **last year, not yet this year**: **Renewals**. The amount is their last gift, unless
   someone set another on their [account page](page:view-account-detail).
 - Last gave **two or three years ago**, or is marked **Not renewing**: **Lapsed**.
 - No gift for **more than three years**: off the page. Their account and history stay.
