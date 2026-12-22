@@ -8,8 +8,11 @@ outreach** creates a blank *Qualified lead* ask so the chase is tracked from day
 ## Steps
 
 1. Open the **account** (or a **contact** who isn't tracked yet).
-2. Click **Mark for outreach**. A **grant** is created at status *Qualified lead*, for an
-   organisation or a person.
+2. Click **Mark for outreach**.
+   - **An organisation**: a **grant** is created at status *Qualified lead*. Go on to step 3.
+   - **A person**: no grant. Say **India or USA**, pick the stage, add an amount if you know it, and you
+     are done. Change the stage later on Giving or in the **Ask** box on their account. See
+     [Individuals](page:pipeline).
 3. Open the new ask and fill in the likely amount, owner, and notes as you learn them.
 4. Move the **status** forward as it progresses: Outreach made → In conversation → Concept note →
    Sent → Final stages → Approved. The account's funnel stage and the weighted pipeline update

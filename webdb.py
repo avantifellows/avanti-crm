@@ -1619,6 +1619,7 @@ _COLUMN_MIGRATIONS = {
     "donor_notes": ["pinned"],   # one note per account may be the pinned dossier steer
     "contact_notes": ["pinned"],
     "accounts": ["no_renewal", "renewal_amount", "renewal_entity", "renewal_year",   # donor_renewal.py
+                 "ask_stage", "ask_entity", "ask_amount", "ask_since", "ask_stage_on", "ask_grants", "ask_check",   # person_stage.py
                  "discord_channel", "summary", "next_steps", "archived", "legal_name", "institution_id", "location", "geoname_id", "location_note", "loc_review", "priority", "summary_override", "engagement", "engagement_tier", "dossier", "engagement_detail", "champion_override", "folder_link", "report", "report_at",
                  # In HUMAN_DDL but were missing here, so an accounts table predating
                  # them never gained the column (repo rule: new columns go here, not
@@ -2994,7 +2995,10 @@ def merge_account(dup_id: str, keeper_id: str, user: str = "") -> dict:
         # so a merge never loses information — it folds it into the keeper.
         _consolidate_row(c, "accounts", "account_id", keeper_id, dict(dup), dict(keep),
                          fill=("fr_poc", "domain", "legal_name", "institution_id", "summary",
-                               "board_poc", "fc_nfc", "engagement_level", "discord_channel", "next_steps"),
+                               "board_poc", "fc_nfc", "engagement_level", "discord_channel", "next_steps",
+                               # a person's ask (person_stage.py) moves whole, or not at all
+                               *(() if dict(keep).get("ask_stage") else
+                                 ("ask_stage", "ask_entity", "ask_amount", "ask_since", "ask_stage_on", "ask_check"))),
                          provenance=f"merged from {dup_name} ({dup_id})")
         counts = {"donations": c.execute(
             "UPDATE donations SET account_id=?, account_name=? WHERE account_id=?",

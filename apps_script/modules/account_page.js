@@ -151,7 +151,7 @@ function _drawDonor(){
   var nextT=todos[0];var engChip=_engBadge(a.engagement,a.engagement_tier,true)||'';
   var iss=p.issues||{};   // grant_view.getAccountIssues: Needs attention, grouped by grant
   var renRows=(p.renewal&&p.renewal.rows)||[];
-  var addAsk='_grantQuickCreate(\''+aesc(a.account_name||'')+'\',\''+esc((renRows[0]||{}).entity||(lastGift||{}).entity||'')+'\')';
+  var addAsk='_grantQuickCreate(\''+aesc(a.account_name||'')+'\',\''+esc(((p.ask||{}).open||{}).entity||(renRows[0]||{}).entity||(lastGift||{}).entity||'')+'\')';
   var jump=function(k,label,title){return '<a onclick="_pgJump(\''+k+'\')" class="text-teal-700 hover:underline cursor-pointer"'+(title?' title="'+aesc(title)+'"':'')+'>'+label+'</a>';};
 
   // ── Header: name, chips, one meta line, one summary line. Drive / Merge / Unarchive beside it.
@@ -166,7 +166,8 @@ function _drawDonor(){
     jump('giving',G.label+' '+G.big+(G.sub?' <span class="text-zinc-400">('+G.sub+')</span>':''),G.note||'Lifetime giving'));
   if(G.kind==='given'&&lastGift)sum.push(jump('giving','Last gift '+G.lastBig+(G.lastSub?' · '+G.lastSub:'')));
   if(live.length)sum.push(jump('grants',live.length+' live grant'+(live.length===1?'':'s')+(liveAvail?' · '+esc(money(liveAvail,liveCur))+' available in FY27':'')));
-  if(topAsk||_canEdit())sum.push(topAsk?jump('grants','In pipeline '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add a grant</a>');
+  var psSum=_psSummary(a,p.ask);   // person_stage.js: a person's ask, which has no grant
+  if(psSum)sum.push(psSum);else if(topAsk||_canEdit())sum.push(topAsk?jump('grants','In pipeline '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add a grant</a>');
   sum.push(nextT?jump('tasks','Next: '+esc((nextT.text||'').slice(0,60))+(nextT.deadline?' <span class="text-zinc-400">due '+esc(String(nextT.deadline).slice(0,10))+'</span>':'')):'<span class="text-zinc-400">No open tasks</span>');
   var h='<div class="mb-4"><a onclick="_back(\'donors\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Accounts</a>'+
     '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="min-w-0">'+(window._pageKind?_pageKind('account'):'')+   // modules/page_kind.js
@@ -221,7 +222,7 @@ function _drawDonor(){
   // Each cell: [label, value or control, true when it is one control]. FC/NFC is read-only: it is
   // set on each grant (grant_fcra.py).
   var det=_aDetails([
-    ['Stage',_stageSelect(aid,(a.account_name||''),(a.type||''),p.derived_stage)],
+    ['Stage',_stageSelect(aid,(a.account_name||''),(a.type||''),p.derived_stage,p.ask)],
     ['Type',typeCtl,can],
     ['Priority','<span class="acd-2">'+_inlineSelKV('account',aid,'priority',a.priority||'',[{value:'H',label:'High'},{value:'M',label:'Medium'},{value:'L',label:'Low'}])+reason+'</span>'],
     ['FR POC',_inlineSelKV('account',aid,'fr_poc',a.fr_poc,(window.ME&&ME.all_people)||[]),can],
@@ -278,7 +279,7 @@ function _drawDonor(){
   ],gActive):'';
   var grantsSec='<div class="card ring-soft p-5 mb-4">'+_aHead('',gActive.length?'each row opens its grant page':'',can?_aBtn(addAsk,'+ Add grant',true):'');
   if(p.needs_grant_record)grantsSec+='<div class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">⚠ This account has received gifts but has <b>no grant record</b>. The giving still rolls up; add a grant so it\u2019s tracked.</div>';
-  if(!nAsks)grantsSec+='<div class="py-4 text-center text-sm text-zinc-400">No grants yet'+(can?' · <button onclick="'+addAsk+'" class="text-teal-700 hover:underline">add the first grant</button>':'')+'</div>';
+  if(!nAsks)grantsSec+='<div class="py-4 text-center text-sm text-zinc-400">No grants yet'+(isInd?'. A person needs one only for something specific, or an agreement':'')+(can?' · <button onclick="'+addAsk+'" class="text-teal-700 hover:underline">add the first grant</button>':'')+'</div>';
   if(gTable)grantsSec+='<div class="mb-3">'+gTable+'</div>';
   if((p.archived_grants||[]).length){
     grantsSec+='<details class="mt-2"><summary class="text-xs text-zinc-400 hover:text-zinc-600 cursor-pointer select-none">Show archived grants · '+p.archived_grants.length+'</summary>'+
@@ -288,7 +289,7 @@ function _drawDonor(){
   grantsSec+='</div>';
 
   // ── Giving: what came in, and for a donor with no grant, their renewal (donor_renewal.js) ──
-  var givingSec=_corpusCard(p.corpus)+_donorRenewalCard(aid,p.renewal)+'<div class="card ring-soft p-5 mb-4">'+_aHead('',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
+  var givingSec=_corpusCard(p.corpus)+_personAskCard(aid,p.ask)+_donorRenewalCard(aid,p.renewal)+'<div class="card ring-soft p-5 mb-4">'+_aHead('',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
     '<div class="flex flex-wrap gap-x-10 gap-y-2 text-sm"><div><div class="text-xs text-zinc-500">'+G.cardLabel+'</div><div class="text-lg font-semibold num">'+(G.kind==='none'?'<span class="text-zinc-400 font-normal">Not given yet</span>':G.big)+'</div>'+(G.sub?'<div class="text-xs text-zinc-500">'+G.sub+'</div>':'')+'</div>'+
     '<div><div class="text-xs text-zinc-500">'+G.lastLabel+'</div><div class="text-lg font-semibold num">'+G.lastBig+'</div>'+(G.lastSub?'<div class="text-xs text-zinc-500">'+G.lastSub+'</div>':'')+'</div></div></div>';
   var _glCol=_glHasCol(donations,grants);   // which grant each gift pays (gift_link.js)

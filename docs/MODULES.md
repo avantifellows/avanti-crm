@@ -1005,13 +1005,13 @@ read/write off the account; the cultivation stage is also settable inline from t
 account-page rail. The list is `renderOpportunities` (nav: **Opportunities**).
 
 ## The lifecycle (Contact → Donor) — one *derived* funnel on the account
-One spine, computed at read time (`_account_stage` — never stored except the cultivation
-stage), precedence high→low: **Committed > Pipeline > Lapsed > stored stage > Contact.**
+One spine, computed at read time (`account_stage.py` — never stored except a person's ask
+and the cultivation stage), precedence high→low: **Committed > Pipeline > Lapsed > stored stage > Contact.**
 - **Contact** — known, not actively pitched (`stage` blank).
 - **Cultivation** — actively chased, no grant yet (`stage` = Prospect/On hold/Nurture).
 - **Pipeline** — a live Sent / Final-stages grant.
 - **Committed = Donor** — an Approved/Signed grant (or, for individuals, a gift inside the
-  current window). An ask to an individual is a grant like any other.
+  current window). An ask to an individual is a stage on their account (`person_stage.py`), or a grant.
 - **Renewals** — an individual who gave last year and not yet this year (`donor_renewal.standing`).
 - **Lapsed** — *was* committed, nothing current now (org: the most recent committed grant's
   term has ended; individual: last gave before last year, or marked Not renewing). A blank/future grant
@@ -2297,9 +2297,8 @@ Accounts / Contacts / Prospects by **Champion** for outreach.
 ## Donors with no grant: renewal, not an ask (`donor_renewal.py`, Dec 2026)
 Until Dec 2026 every individual donor carried an "ask" (the `target_gifts` table): a machine copy of
 their last gift dated a year on, with its own statuses and task lane. Nearly all were untouched
-copies, so the feature was retired. **An ask to a person is a grant**, like any other: **+ Add grant**
-and **Mark for outreach** both make one, and it shows in Prospecting, Cultivation or Pipeline by its
-status. A past donor with no live grant is worked out from their gifts:
+copies, so the feature was retired. An ask to a person sits on their account (next section), or is a
+grant when they fund something specific or sign an agreement. A past donor with no live grant is worked out from their gifts:
 
 - `index(donations)`: what each account gave each entity, by the entity's own year (AF India Apr to
   Mar, AF USA the calendar year), through `account_gifts.counts`.
@@ -2325,6 +2324,26 @@ status. A past donor with no live grant is worked out from their gifts:
 
 `next_gift` feeds the **Next gift** column on the list views (a live grant wins over it). See
 [DESIGN.md](DESIGN.md#the-shared-relationship-list-spine). Tests: `tests/test_donor_renewal.py`.
+
+### Asking a person with no grant (`person_stage.py`)
+`accounts.ask_stage` / `ask_entity` / `ask_amount` / `ask_since` / `ask_stage_on`, written by
+`setPersonStage` (Individual accounts only) and logged, plus `ask_grants` and `ask_check`, written by `settle`. Each stage counts as a grant status
+(`AS_STATUS`; Asked is Sent), so its lane and weight come from `grant_funnel`. The rules are in the
+module's docstring; the ones that matter:
+
+- **One place.** The ask is on the account or in a grant, never both. `settle()` moves it, from the state of
+  the records: `ask_grants` names the open grants holding it, so when none of them is open any more it
+  knows an ask has to go somewhere (won: over; else back to In conversation, no amount, `ask_check` "1").
+- `server.run_rpc` runs every write through `around_write`, which settles after it and puts any ask that came
+  back on the result as `asks`; the RPC shim opens the question (`_psAsks`). `housekeeping step person_asks`
+  settles nightly, for grants a script or import changed.
+- `saveRecord` passes a new grant through `into_grant`, so it starts with the ask's stage and amount.
+- `open_ask` is worked out on every read. A gift dated after `ask_since` ends it, and an open grant always wins.
+- `getPipeline` seeds the person a row (`on_giving`) and puts `ask` on it (`giving_rows`), current year
+  only. The sheet draws it as a `k:'ask'` row (`modules/person_stage.js`), standing where a grant would.
+- `account_stage.account_stage` takes `position`; `next_move` gets `as_grant`, so the same moves fire.
+
+Tests: `tests/test_person_stage.py`.
 
 **The old table.** A one-shot (`asks_retire.py`, run on prod 22 Dec 2026, then deleted) carried over
 what people had recorded: a first ask became a grant, a skipped ask became Not renewing, and the rest

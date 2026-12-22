@@ -52,7 +52,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                        "setContactInstitution", "makeIndividualAccount", "setContactField", "setAccountType", "setAccountField", "renameAccount", "setGivingVehicle", "setVehiclePerson",
                        "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "setRenewalStatus", "setDonorNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setCommsTag",
                        "setCommsTags", "editStory", "setStoryStudent", "tagPostStudent", "removeStoryPhoto",
-                       "writeGrantFields", "setDonorRenewal", "accountForInstitution",
+                       "writeGrantFields", "setDonorRenewal", "setPersonStage", "accountForInstitution",
                        "resolveQuestion"})),
     "contact_photos": ("Contact photos", "Set or replace one contact's photo (only the photo: no other field "
                        "on the contact changes)",

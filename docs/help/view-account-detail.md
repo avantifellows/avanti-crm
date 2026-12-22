@@ -78,8 +78,8 @@ with no Undo), and **Open** takes you to it. **+ Task on this account** adds one
 Every field of the account, three to a row (one on a phone). Each saves when you leave it. If a value
 can't be saved, the old one comes back with the reason under the field.
 
-- The **stage** (derived; it says *auto*, and on a Contact-stage account it offers
-  **+ Mark for outreach**), the **priority** (H / M / L) and its **reason**, the **engagement**
+- The **stage** (derived; it says *auto*. A person you are not asking yet, or an organisation at
+  Contact, has **+ Mark for outreach**), the **priority** (H / M / L) and its **reason**, the **engagement**
   score (click *why* for what it is made of) and the last contact.
 - The **FR POC** and the **Board POC**.
 - **Type** (Corporate / Foundation / Individual / Other). It decides receipts: a
@@ -152,6 +152,14 @@ Claude reads all of this through the connector before drafting a message to an o
 can also set it from chat ("these seven are Acme Capital's champions"). Claude shows the change
 first and makes it when you confirm. Every change is in the account's history.
 
+## Ask, for a person with no grant
+
+Once you **Mark for outreach** on a person, the **Giving** box opens with their **Ask**: the stage, which
+side is asking (AF India or AF USA) and the amount, if known. Each saves as you change it. Changing the
+side clears the amount, since the currency changes. The box goes when their gift arrives, or when
+you add a grant and the ask moves into it. If that grant is rejected, paused, archived or moved, the box is
+back and asks **Where do they stand now?** See [Individuals and awards](page:pipeline).
+
 ## Renewal, for a donor with no grant
 
 When a person gives without a grant, the **Giving** box opens with their **Renewal**, if they
@@ -172,8 +180,8 @@ even if it gave without a grant: its renewals are on its grants.
 
 ## Grants
 
-Every grant on the account, with **+ Add grant**: name it and pick AF India or AF USA. A new ask, to a
-person or an organisation, is a grant too. Each grant row shows its code and entity, its status, term, total, what it
+Every grant on the account, with **+ Add grant**: name it and pick AF India or AF USA. A new ask to an
+organisation is a grant too. A person needs one only for something specific or an agreement. Each grant row shows its code and entity, its status, term, total, what it
 has available in FY27 (budgeted plus carry forward), **Received** and **Pending** (the same figures
 as the grant's [Committed and received](page:committed-and-received) box; ≈ marks a converted
 amount, — means none), and its **Flags**: a red or teal dot with how many are open, which jumps up

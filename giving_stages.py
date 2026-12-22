@@ -40,6 +40,9 @@ both sides they doubled the renewal figure. They stay on Committed, where they a
 money. Grant rows carry `mirror` = "1" so the browser keeps a mirror's renewal ask out of the
 Renewals lane too.
 
+A person we are asking with no grant (person_stage.py) carries `ask` on their individuals row: the page puts
+them in the stage of that ask. One who is also due to renew stays on Renewals until they give.
+
 A corpus (endowment) is kept apart as well (corpus.py): getPipeline leaves its yearly interest out of
 the grant rows, a corpus donor is never on Renewals or Lapsed, and `corpus` carries the interest to its
 own panel, outside every total.
@@ -63,6 +66,7 @@ import giving_export
 import grant_fcra
 import grant_funnel
 import grant_renewals
+import person_stage
 import webdb
 
 LAPSE_YEARS = 3          # a donor stays on Lapsed this many years after the cycle they missed
@@ -239,6 +243,7 @@ def attach(out: dict, grants: list, accts: list, donations: list, back: int) -> 
     """getPipeline's one call: everything above, in place. Returns `out`."""
     grant_stages(out, grants, accts, back, donations=donations)
     people_years(out, donations, accts, back)
+    person_stage.giving_rows(out, accts, grants, donations, back)
     received_by_grant(out, donations)
     corpus.giving_rows(out, grants, accts, donations, back)
     return out

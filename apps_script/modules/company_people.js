@@ -36,7 +36,7 @@ function _ownAccount(cid){
         '<ul class="list-disc pl-5 space-y-1 text-zinc-600">'+
           (inst?line('It is linked to <b>'+inst+'</b>.'):line('No institution is set, so it is not linked to a company.'))+
           (p.existing?'':line('It takes the FR and Board POC of the contact, or of the company.'))+
-          line('No grant is added. Add one on the account page when there is an ask.')+'</ul>'+
+          line('No stage is set. Use <b>Mark for outreach</b> on their page when you want to ask them; it adds no grant.')+'</ul>'+
         (on?'<label class="flex items-start gap-2 mt-4"><input id="oaKeep" type="checkbox" class="mt-0.5"'+(p.keep?' checked':'')+'><span>Also keep them as a contact on '+on+'<span class="block text-xs text-zinc-500">Tick this if they work with us on its grants.</span></span></label>':'')+
         (ts.length?'<div class="mt-4 mb-1 font-medium">Open tasks to move with them</div>'+ts.map(function(t){
           return '<label class="flex items-start gap-2 py-1"><input type="checkbox" data-task="'+esc(t.task_id)+'" class="mt-0.5" checked><span>'+esc(t.title)+(t.deadline?' <span class="text-xs text-zinc-500">· '+esc(t.deadline)+'</span>':'')+'</span></label>';}).join(''):'')+
@@ -59,7 +59,7 @@ function _ownAccount(cid){
   });
 }
 function _npPick(aid,aname,atype){
-  var go2=function(){_startChasingAsk(aid,aname);};
+  var go2=function(){_startChasingAsk(aid,aname,atype);};
   // A person's own account takes them off the company's (company_people.py).
   if(window._npContact){var cid=window._npContact.cid,own=atype==='Individual'&&window._npType==='Individual';window._npContact=null;
     if(own)runF('makeIndividualAccount',[cid,aname,null,null,true],go2);else run('assignContact',[cid,aname||''],function(){go2();});}
@@ -71,11 +71,11 @@ function _npCreate(){
   var type=window._npType||'Foundation';
   var reset=function(){if(b){b.disabled=false;b.textContent='+ Create new account';}};
   // A refused name (e.g. one with a comma — account_names.py) toasts the server's reason; reset the button.
-  if(window._npContact&&type==='Individual'){runF('makeIndividualAccount',[window._npContact.cid,name,null,null,true],function(r){window._npContact=null;_startChasingAsk(r.account_id,r.account_name);},reset);return;}
+  if(window._npContact&&type==='Individual'){runF('makeIndividualAccount',[window._npContact.cid,name,null,null,true],function(r){window._npContact=null;_startChasingAsk(r.account_id,r.account_name,'Individual');},reset);return;}
   runF('saveRecord',[{table:'Accounts',values:{account_name:name,type:type}}],function(res){
     if(!res||!res.id){reset();_toast('Could not create account.',true);return;}
     var aid=res.id;
-    var done=function(){_startChasingAsk(aid,name);};
+    var done=function(){_startChasingAsk(aid,name,type);};
     if(window._npContact){var cid=window._npContact.cid;window._npContact=null;run('assignContact',[cid,name],function(){done();});}
     else done();
   },reset);

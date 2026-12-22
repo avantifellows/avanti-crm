@@ -48,6 +48,9 @@ the first in RULES order:
                donor_recurring  green   gives regularly: no renewal to chase
   lapsed       donor_lapsed     amber   last gave two or three years ago (MIN_ASK and up)
 
+A person asked with no grant (person_stage.py) raises the pipeline, cultivation and prospecting moves
+like a grant at the same stage, beside their renewal move if one is due.
+
 "Last heard" is last_heard.latest (email or WhatsApp from them, a note, a meeting held); "we
 wrote" is last_heard.latest_sent. A grant marked Not renewing raises no renewal move, and nor does an AF USA mirror grant
 (grant_renewals.is_mirror): its donors renew on the AF USA side. A corpus's yearly interest
@@ -63,6 +66,7 @@ import corpus
 import donor_renewal
 import grant_funnel
 import grant_renewals
+import person_stage
 import task_states
 import webdb
 from donor_renewal import RENEW_RED_DAYS, year_end
@@ -181,10 +185,11 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
         elif dates and dates[0] <= today + _dt.timedelta(days=DECISION_SOON_DAYS):
             add("decision_soon", "amber", "pipeline",
                 f"Decision due {_fmt(dates[0])}: check in before then.", due=dates[0].isoformat())
+        what = "ask" if all(g.get("_person") for g in asks) else "proposal"
         if quiet is None or quiet > QUIET_AMBER:
             add("pipeline_quiet", "amber", "pipeline",
-                "Nothing from them on record: follow up on the proposal." if quiet is None
-                else f"Nothing from them since {_fmt(hd)}: follow up on the proposal.")
+                f"Nothing from them on record: follow up on the {what}." if quiet is None
+                else f"Nothing from them since {_fmt(hd)}: follow up on the {what}.")
 
     # Cultivation (a conversation started) and Prospecting (before one).
     early = [g for g in live if bucket[g.get("grant_id")] == "cultivation"]
@@ -264,6 +269,9 @@ def for_accounts(aids, heard: dict, today: _dt.date | None = None) -> dict:
     for aid in aids:
         h, gs, a = heard.get(aid), grants.get(aid, []), by_id.get(aid) or {}
         donor = donor_renewal.moves(a, gave[aid], today) if aid in gave and donor_renewal.covers(a, gs, f, today) else []
+        ask = person_stage.open_ask(a, gave.get(aid), gs, f)
+        if ask:                                # a person asked with no grant: the same rules, and not lapsed
+            gs, donor = gs + [person_stage.as_grant(a, ask)], [m for m in donor if m["stage"] != "lapsed"]
         moves = account_moves(gs, reports.get(aid, []), h[0] if h else "",
                               sent.get(aid, ""), today, f, donor)
         if corpus.is_donor(aid):

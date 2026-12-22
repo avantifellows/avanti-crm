@@ -68,9 +68,40 @@ the donor already funds us. See [Renewals](page:renewal-due).
   ("why we passed") is recorded on the grant. Move the ask off Deprioritized to bring them back.
 
 ### Individuals and awards
-An ask to a **person** is a grant, with the same stages and weights as any other. Add one with
-**+ Add grant** on their account and pick the entity: someone who gives to AF India can have an AF USA
-ask at the same time. It shows on Giving from the day you add it, before they have given anything.
+An ask to a **person** does not need a grant. Click **Mark for outreach** on their account, say whether
+India or USA is asking, and pick a stage. They show on Giving from that day.
+
+| Their stage | On Giving | Weight |
+|---|---|---|
+| Qualified lead, Outreach made | Prospecting | 0% |
+| In conversation | Cultivation | 20% |
+| Asked | Pipeline | 60% |
+| Not now | Off the page; the account stays | none |
+
+The amount is optional: with one, it counts in the forecast at the weight above. When their gift
+arrives the ask ends by itself, and they move by what they gave.
+
+#### When a person also has a grant
+
+Use a **grant** for a person who is funding something specific or signing an agreement: **+ Add grant**
+on their account. The ask is always in **one place**, on their account or in a grant, so they are
+never counted twice. The CRM moves it for you:
+
+| What happens | Where the ask goes |
+|---|---|
+| You add a grant | Into the grant, with its stage and amount |
+| You add a second grant | Each grant shows at its own stage |
+| The grant is approved or signed | They said yes: **Committed**, and the ask is over |
+| Their last open grant is rejected, paused, archived or moved | Back to their account, and the CRM asks **Where do they stand now?** |
+| You archive a grant that was already closed | Nothing changes |
+| You reopen or unarchive a grant as an open ask | Back into the grant |
+| Their gift arrives | An ask on the account ends. An open grant stays open until someone updates it |
+
+Until someone answers **Where do they stand now?** they are at *In conversation* with no amount, so nobody
+drops off Giving and no old amount goes back into the forecast. If they gave after the ask began, the
+gift ended it and the CRM does not ask.
+
+To stop asking someone, set **Not now** rather than archiving.
 
 A **past donor** needs no ask. The CRM works out when they are due to renew, and for how much, from
 what they gave: see [Renewals due, and lapsed donors](page:view-giving).

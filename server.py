@@ -31,7 +31,9 @@ import webdb
 import list_admin
 import web_security
 import grant_funnel                   # grant-status funnel: buckets, probabilities, phase columns
+import account_stage
 import donor_renewal                  # donors who give without a grant: due to renew, expected amount
+import person_stage                   # a person we are asking, with no grant
 import comms_plan as _comms_plan       # donor comms plan (core/engagement/handles + deliverables)
 import grant_period as _grant_period   # "FY 2025-26 to FY 2027-28 - <name>" (derived, never stored)
 import grant_fields  # allow-listed, change-logged partial grant write (doc_sweep, backfills)
@@ -1184,7 +1186,7 @@ def getPipeline(user, back=0):
     # wired it yet (or whose gifts predate this window), or whom we have only asked so far, has
     # no donation row, so without this they'd have no rollup row to hang the grant on and the
     # money would vanish from the card even though it counts in the headline.
-    for (ent, aid) in list(ind_grant) + list(ind_grant_open):
+    for (ent, aid) in list(ind_grant) + list(ind_grant_open) + person_stage.on_giving(accts, _rows("grants"), _donations(), back):   # and whoever we are asking with no grant
         if id2acct.get(aid):
             ind_rollup.setdefault((ent, aid), {"total": 0.0, "count": 0, "last_date": "",
                                                "prev_fy": 0.0, "cur_fy": 0.0,
@@ -3019,7 +3021,7 @@ def getDonorFull(user, accId):
     _pa = p["account"]
     # Derived funnel position for the stage chip, and the Renewal box of a donor who gives without a grant.
     _dr = donor_renewal.for_page(_pa, p.get("grants", []), _donations())
-    p["derived_stage"], p["renewal"], p["corpus"] = _account_stage(_pa, p.get("grants", []), _dr["stage"]), _dr["box"], corpus.for_account(accId, p.get("grants", []), _donations())
+    p["ask"], p["derived_stage"], p["renewal"], p["corpus"] = _dr["ask"], _account_stage(_pa, p.get("grants", []), _dr["stage"], ask=_dr["position"]), _dr["box"], corpus.for_account(accId, p.get("grants", []), _donations())
     # Funder type for the header chip — rolled up from the account's live grants, exactly
     # as the Accounts list and Giving page do it (funder_type owns the rule).
     p["funder_type"] = funder_type.for_account(
@@ -3371,7 +3373,7 @@ def getContactFull(user, cid):
             # guard the "Mark as prospect" affordance (a donor/pipeline account never
             # gets re-marked a prospect; it gets "Open an ask" instead).
             _agr = [g for g in _rows("grants") if (g.get("account") or "") == acct.get("account_name", "")]
-            p["account_derived_stage"] = _account_stage(acct, _agr, donor_renewal.for_page(acct, _agr, _donations())["stage"]) if acct.get("type") == "Individual" else ""
+            p["account_derived_stage"] = contact_segments.stage_for(acct, _agr, donor_renewal.index(_donations(), {acct["account_id"]}).get(acct["account_id"])) if acct.get("type") == "Individual" else ""
             p["account_id_primary"] = acct.get("account_id", "")
             p["account_type"] = acct.get("type", "")
     return p
@@ -4395,6 +4397,7 @@ def saveRecord(user, payload):
         fields["grant_type"] = funder_type.from_account_type(_gacct.get("type", ""))
 
     if tbl == "grants":
+        fields = person_stage.into_grant(fields)   # a person already being asked: it starts there
         fields = {k: _gg.clean_amount(k, v) for k, v in fields.items()}
         _gg.assert_grant_rules(fields)
         fields["fc_nfc"] = grant_fcra.on_create(fields, _rows("accounts"))   # the pick, else the account's
@@ -7194,52 +7197,7 @@ _STAGE_COMMITTED, _STAGE_PIPELINE = grant_funnel.STAGE_COMMITTED, grant_funnel.S
 _STAGE_CULTIVATION, _funnel = grant_funnel.STAGE_CULTIVATION, grant_funnel.funnel
 
 
-def _account_stage(acc, grants, gave="", today=None):
-    """Derived funnel position for ONE account — never stored, computed at read time
-    so it can't go stale (the internal STAGE-MODEL-PLAN doc, §2.2). Precedence, highest wins:
-      Committed > Pipeline > Cultivation > Renewals > Lapsed > Deprioritized > Contact.
-    `Deprioritized` = we decided not to pursue this funder (a grant with status
-    "Deprioritized"); it outranks Contact so DIV/Dharma/Elevate-type "we passed" funders
-    are visible and filterable, not silently dropped back to Contact. Distinct from a
-    Rejected grant (they declined us), which carries no dedicated account state.
-    `grants` = the account's grant rows. A committed grant counts as current until its end_date is
-    past, so a missing date never reads as Lapsed. `gave` = donor_renewal.standing, what an Individual's gifts say:
-    Committed (gave this year), Renewals (last year, not yet this year) or Lapsed (before that,
-    or Not renewing). A live ask outranks the last two: they are being worked. `Corpus donor`
-    (corpus.py) replaces those two for whoever gave an endowment; its interest is no commitment."""
-    from datetime import date
-    today = today or date.today().isoformat()
-    is_ind = (acc.get("type") or "") == "Individual"
-
-    def _st(g):
-        return (g.get("status") or "").strip().lower()
-
-    def _ended(g):
-        e = str(g.get("end_date") or "")[:10]
-        return bool(e) and e < today
-    f = _funnel()
-    active = [g for g in grants if not str(g.get("archived") or "").strip() and not corpus.is_interest(g)]
-    approved = [g for g in active if _st(g) in f["committed"]]
-    pipeline = [g for g in active if _st(g) in f["pipeline"]]
-    cultivation = [g for g in active if _st(g) in f["cultivation"]]
-    committed_now = [g for g in approved if not _ended(g)]   # blank end_date = still current
-    if committed_now or (gave == "Committed" and (is_ind or corpus.is_donor(acc.get("account_id")))):
-        return "Committed"
-    if pipeline:                            # live proposal
-        return "Pipeline"
-    if cultivation:                         # early ask = being worked
-        return "Cultivation"
-    if is_ind or gave == corpus.STAGE:
-        if gave:
-            return gave
-    elif approved:                          # org had committed grant(s), all now ended
-        return "Lapsed"
-    # An 'out'-with-label status (e.g. Deprioritized = "we passed") surfaces as its own
-    # chip, above Contact — visible + filterable. The label comes from the list mapping.
-    out = [g for g in active if _st(g) in f["out_labels"]]
-    if out:
-        return f["out_labels"][_st(out[0])]
-    return "Contact"   # stored posture retired — pre-ask chase is a 'Qualified lead' ask now
+_account_stage = account_stage.account_stage   # the derived funnel position
 
 
 def _is_cultivation(a, gst):
@@ -7785,7 +7743,7 @@ RPC = {f.__name__: f for f in [
     declineCalendar, ingestCalendar, revokeGmail, tokenScopes, bulkSetGrantStatus,
     getLists, saveListOption, setListOptionActive, reorderList,
     recomputeEngagement, grant_fields.writeGrantFields,
-    donor_renewal.setDonorRenewal, corpus.addCorpusGift,
+    donor_renewal.setDonorRenewal, person_stage.setPersonStage, corpus.addCorpusGift,
     bulkSetInlineField, mergeHighConfidenceDuplicates,
     migrateGrantFunnel, getHostOptions, morningPreview, sendTestDMs,
     getDriveTree, getCommsEngagements, detectCommsEngagements, assistantChat,
@@ -8751,7 +8709,10 @@ async def run_rpc(method, args, user):
         # doesn't block the single event loop and freeze every other user's request and the co-hosted
         # bot. Safe without extra locking: webdb opens + closes a connection per call (WAL + busy_timeout).
         import asyncio
-        return {"result": await asyncio.to_thread(rpc_profile.timed, method, user, fn, *args)}
+        call = (rpc_profile.timed, method, user, fn, *args)
+        if method not in _READ_OK:   # a write may move a person's ask between their account and a grant
+            call = (person_stage.around_write, lambda u, *a: rpc_profile.timed(method, u, fn, *a), user, *args)
+        return {"result": await asyncio.to_thread(*call)}
     except _apierrors.UserError as e:
         # A deliberate refusal: its message IS the point. Only this marked type (apierrors.py).
         return JSONResponse({"error": str(e)}, status_code=403 if isinstance(e, PermissionError) else 400)

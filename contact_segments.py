@@ -35,6 +35,7 @@ from __future__ import annotations
 import account_gifts
 import corpus
 import donor_renewal
+import person_stage
 import email_common
 import giving_vehicle
 
@@ -84,7 +85,8 @@ def live_grants(grants: list) -> dict:
 def stage_for(acct: dict, grants: list, gave: dict | None) -> str:
     """server._account_stage for one account. `gave` = its entry in donor_renewal.index()."""
     import server
-    return server._account_stage(acct, grants, donor_renewal.stage(acct, gave or {}))
+    return server._account_stage(acct, grants, donor_renewal.stage(acct, gave or {}),
+                                 ask=person_stage.position(acct, gave, grants))
 
 
 # --- the rule -----------------------------------------------------------------------------
@@ -166,7 +168,7 @@ def compute(*, contacts: list, accounts: list, donations: list, contact_lists: l
         name = a.get("account_name") or ""
         ag = by_name.get(name, [])
         ents = ([e for _, e in sorted(acct_gifts.get(aid, []))[-1:]]
-                or [(g.get("entity") or "").strip() for g in ag])
+                or [(g.get("entity") or "").strip() for g in ag] or [(a.get("ask_entity") or "").strip()])
         acct_side[aid] = _side(ents)
         if not str(a.get("archived") or "").strip() and \
                 stage_for(a, ag, gave.get(aid)) in FUNNEL_STAGES:

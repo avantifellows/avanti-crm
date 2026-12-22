@@ -149,8 +149,8 @@
     var c=P.contact||{},can=_canEdit(),st=P.account_derived_stage||'';
     // A donor / live-pipeline / lapsed account is never "marked for outreach" (the funnel overrides
     // it, or it makes a duplicate account): it gets "Open an ask", on the account page.
-    var donorish=['Committed','Pipeline','Renewals','Lapsed','Corpus donor'].indexOf(st)>=0;
-    var b=donorish?'<button type="button" class="ct-btn go" data-go="'+aesc('donor/'+(P.account_id_primary||''))+'" title="Already '+(st==='Pipeline'?'in the pipeline':(st==='Lapsed'?'a lapsed donor':'a donor'))+': open this cycle’s ask on the account page">Open an ask →</button>'
+    var donorish=['Committed','Pipeline','Cultivation','Renewals','Lapsed','Corpus donor'].indexOf(st)>=0;
+    var b=donorish?'<button type="button" class="ct-btn go" data-go="'+aesc('donor/'+(P.account_id_primary||''))+'" title="Already '+(st==='Pipeline'||st==='Cultivation'?'being asked':(st==='Lapsed'?'a lapsed donor':'a donor'))+': their stage is on the account page">Open their account →</button>'
       :(can?'<button type="button" class="ct-btn go" data-act="outreach">Mark for outreach</button>':'');
     // At a company, with no account of their own yet: company_people.js moves them to one.
     var xs=P.accounts||[],own=xs.some(function(a){return a.type==='Individual';});

@@ -58,6 +58,8 @@ import briefs
 import compliance
 import datastore
 import llm_utils
+import donor_renewal
+import person_stage
 import webdb
 from llm_utils import strip_fences
 from constants import GRANT_STATUS_ENDED
@@ -347,6 +349,12 @@ def scope_grants(d: Data) -> list[str]:
                        or d.reporting_by_grant.get(gid)))
 
 
+def _person_ask(d: Data, aid: str) -> dict | None:
+    """The open ask on a person's account, which has no grant (person_stage.py)."""
+    return person_stage.open_ask(d.accounts[aid], donor_renewal.index(d.gifts.get(aid, [])).get(aid),
+                                 d.grants_by_acc.get(aid, [])) if d.accounts[aid].get("ask_stage") else None
+
+
 def scope_accounts(d: Data) -> list[str]:
     s = _server()
     cut = (date.fromisoformat(d.today) - timedelta(days=365 * GIFT_YEARS)).isoformat()
@@ -356,7 +364,8 @@ def scope_accounts(d: Data) -> list[str]:
             continue
         grants = d.grants_by_acc.get(aid, [])
         phases = {s._grant_phase(g.get("status")) for g in grants}
-        stage = s._account_stage(a, grants, today=d.today)   # gifts are the next test
+        stage = s._account_stage(a, grants, today=d.today,   # gifts are the next test
+                                 ask="Pipeline" if _person_ask(d, aid) else "")
         if ("committed" in phases or "proposal" in phases or stage in ("Cultivation", "Pipeline")
                 or any(_d(g.get("date")) >= cut for g in d.gifts.get(aid, []))
                 or d.meetings.get(aid) or aid in d.events):
@@ -486,6 +495,10 @@ def _account_ctx(d: Data, aid: str) -> dict:
                           if (g.get("mou_summary") or "").strip()), 4000)
     ev = d.events.get(aid)
     move = d.moves.get(aid)
+    ask = _person_ask(d, aid)
+    if ask:
+        g_lines.append(f"- An ask to this person, tracked without a grant: {ask['stage']} since {ask['stage_since']}, "
+                       f"{ask['entity']}" + (f", {ask['currency']} {ask['amount']:.0f}" if ask["amount"] else ""))
     about_ok = concern_subjects(grants, gifts, d.today)
     prior_txt = "\n".join(f"[{i['id']}] (since {i.get('since', '')}, last mentioned "
                           f"{i.get('last_seen', '')}) {i['text']}"
@@ -521,7 +534,8 @@ def _account_ctx(d: Data, aid: str) -> dict:
                 "mou": sorted((g["grant_id"], (g.get("mou_summary") or "").strip()) for g in grants),
                 # a new move gets new words: the line names dates, so it changes only with the facts
                 "move": move["line"] if move else "",
-                "overrides": ov}
+                "overrides": ov,
+                **({"ask": [ask["stage"], ask["entity"], ask["amount"]]} if ask else {})}   # absent when none: no fingerprint moves
     active = ev is not None and not ev[ev["ts"].astype(str).str[:10] >=
                                        (date.fromisoformat(d.today) - timedelta(days=7)).isoformat()].empty
     # Pro whenever there is a log to read: on the staging sample Flash answered "no recent

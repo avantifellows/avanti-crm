@@ -96,10 +96,12 @@ function _dashView(d){
   var _noGrant=function(i){return !((i.grant_cur||0)>0)&&!((i.grant_open||0)>0);};
   var _pl=function(arr,l){return arr.filter(function(i){return _noGrant(i)&&_shPersonLane(i,yy)===l;});};
   var indCmtAll=people.filter(function(i){return _indCmtVal(i)>0;});
-  var indRenAll=_pl(people,'renewals'),indLapAll=_pl(people,'lapsed');
+  // Someone being asked is not Lapsed; one due to renew stays on Renewals too, until they give.
+  var indRenAll=_pl(people,'renewals'),indLapAll=_pl(people,'lapsed').filter(function(i){return !i.ask;});
+  // People asked with no grant, by the stage of the ask (person_stage.js).
+  var askAll={},asks={};['prospecting','cultivation','pipeline'].forEach(function(l){askAll[l]=_psIn(people,l);asks[l]=_indFilt(askAll[l]);});
   var instRenAll=_pl(insts,'renewals'),instLapAll=_pl(insts,'lapsed');
-  // An ask to a person is a grant like any other, so Pipeline has no rows of its own for people. A
-  // past donor is in Renewals or Lapsed, and drops off once three years have passed with no gift.
+  // A past donor is in Renewals or Lapsed, and drops off once three years have passed with no gift.
   var indCmt=_indFilt(indCmtAll), indRen=_indFilt(indRenAll), indLap=_indFilt(indLapAll);
   // Institutional gifts with no grant that landed this year count in Committed (no double
   // count: these accounts hold no grant in this entity).
@@ -109,7 +111,7 @@ function _dashView(d){
   // a tile and its lane's total row always agree: every grant once, a donor's gifts only where
   // the donor holds no grant in that lane.
   var _laneSum=function(rows,k){return rows.reduce(function(s,r){return s+(k?(r[k]||0):(r.v[1]||0));},0);};
-  var pipeTotal=_laneSum(_shLaneRows('pipeline',aAll.pipeline,[],[],[],yy));
+  var pipeTotal=_laneSum(_shLaneRows('pipeline',aAll.pipeline,[],askAll.pipeline,[],yy));
   var cmtTotal=_laneSum(_shLaneRows('committed',aAll.committed,instCmtAll,indCmtAll,[],yy));
   var renRows=_shLaneRows('renewals',aAll.renewals,instRenAll,indRenAll,bRen,yy);
   var lapRows=_shLaneRows('lapsed',[],instLapAll,indLapAll,bLap,yy);
@@ -117,16 +119,17 @@ function _dashView(d){
   // Weighted pipeline: each open ask's Budgeted × its stage's probability, weighed on the server
   // (giving_stages.weight) and added up for the lane's own rows.
   var _w=function(list){return list.reduce(function(s,g){return s+(g.w||0);},0);};
-  var pipeWeighted=(gAny.some(function(g){return g.w!=null;})?_w(aAll.pipeline):(entData.weighted||0));
-  var cultWeighted=_w(aAll.cultivation);   // renewals under way weigh at least 70% here too
+  var _aw=function(l){return askAll[l].reduce(function(s,i){return s+(i.ask.w||0);},0);};
+  var pipeWeighted=(!gAny.length||gAny.some(function(g){return g.w!=null;})?_w(aAll.pipeline)+_aw('pipeline'):(entData.weighted||0));
+  var cultWeighted=_w(aAll.cultivation)+_aw('cultivation');   // renewals under way weigh at least 70% here too
   var _nA=function(list){var o={};list.forEach(function(r){o[r.account_id||r.aid||r.account||r.acct]=1;});return Object.keys(o).length;};
   // A tile's "N orgs · N people" splits its lane as the sheet does: a person is a person with or
   // without a grant, and counts once.
-  var nPipePeople=_nA(aAll.pipeline.filter(_shIsPerson));
+  var nPipePeople=_nA(aAll.pipeline.filter(_shIsPerson).concat(askAll.pipeline));
   var nRenPeople=_nA(bRen.filter(_shIsPerson).concat(indRenAll));
   var nStarted=bRen.filter(function(b){return b.state==='started';}).length;
   var nCmtPeople=_nA(aAll.committed.filter(_shIsPerson).concat(indCmtAll)),nLapPeople=_nA(bLap.filter(_shIsPerson).concat(indLapAll));
-  var prosT=_cultSplit(aAll.prospecting);
+  var prosT=_cultSplit(aAll.prospecting.concat(askAll.prospecting.map(function(i){return {account_id:i.account_id,status:i.ask.stage};})));
 
   // ── Header: entity + year, then the stage tiles ──
   // -1 = NEXT year (FY28 for AF India, 2027 for AF USA): gifts already committed for next year.
@@ -147,7 +150,7 @@ function _dashView(d){
   var nPeople=function(n){return n+' '+(n===1?'person':'people');},nAcc=function(n){return n+' account'+(n===1?'':'s');};
   h+='<div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2 mb-4">'+
     subBtn('prospecting','Prospecting', nAcc(prosT.worked+prosT.leads), prosT.worked+' reached out · '+prosT.leads+' lead'+(prosT.leads===1?'':'s'),'Qualified leads, and those we have reached out to: no conversation yet')+
-    subBtn('cultivation','Cultivation', nAcc(_nA(aAll.cultivation)), (cultWeighted?money(cultWeighted,cur)+' weighted · ':'')+'in conversation or a concept note','In conversation, or working on a concept note. The money is each ask at its chance of landing: 20% or 40% by stage, and at least 70% when it renews an earlier grant.')+
+    subBtn('cultivation','Cultivation', nAcc(_nA(aAll.cultivation.concat(askAll.cultivation))), (cultWeighted?money(cultWeighted,cur)+' weighted · ':'')+'in conversation or a concept note','In conversation, or working on a concept note. The money is each ask at its chance of landing: 20% or 40% by stage, and at least 70% when it renews an earlier grant.')+
     subBtn('pipeline','Pipeline', money(pipeWeighted,cur)+' weighted', 'raw '+money(pipeTotal,cur)+' · '+_nAccts(_grpByAcct(aAll.pipeline.filter(_noInd)))+' orgs'+(nPipePeople?' · '+nPeople(nPipePeople):''),'Open asks, new or renewing: proposal sent or final approval')+
     subBtn('committed','Committed', money(cmtTotal,cur), (_nAccts(_grpByAcct(aAll.committed.filter(_noInd)))+instCmtAll.length)+' orgs · '+nPeople(nCmtPeople))+
     subBtn('lapsed','Lapsed', _nA(bLap.concat(instLapAll,indLapAll))+' donor'+(_nA(bLap.concat(instLapAll,indLapAll))===1?'':'s'), money(lapTotal,cur)+' last time · '+nPeople(nLapPeople),'Grants that ended in the last three years with no renewal and nothing else live with the donor, and donors who have missed a year or more')+
@@ -213,9 +216,9 @@ function _dashView(d){
       return true;});
   var lane={committed:{lane:'committed',rows:_shLaneRows('committed',aL.committed,gifts,indCmt,[],yy)},
             renewals:{lane:'renewals',rows:_shLaneRows('renewals',aL.renewals,_indFilt(instRenAll),indRen,nRen,yy)},
-            pipeline:{lane:'pipeline',rows:_shLaneRows('pipeline',aL.pipeline,[],[],[],yy)},
-            cultivation:{lane:'cultivation',rows:_shLaneRows('cultivation',aL.cultivation,[],[],[],yy)},
-            prospecting:{lane:'prospecting',rows:_shLaneRows('prospecting',aL.prospecting,[],[],[],yy)},
+            pipeline:{lane:'pipeline',rows:_shLaneRows('pipeline',aL.pipeline,[],asks.pipeline,[],yy)},
+            cultivation:{lane:'cultivation',rows:_shLaneRows('cultivation',aL.cultivation,[],asks.cultivation,[],yy)},
+            prospecting:{lane:'prospecting',rows:_shLaneRows('prospecting',aL.prospecting,[],asks.prospecting,[],yy)},
             lapsed:{lane:'lapsed',rows:_shLaneRows('lapsed',[],_indFilt(instLapAll),indLap,nLap,yy)}};
   // One table per lane, one row per account (giving_sheet.js); All stages stacks them, the money first.
   h+=_givingSheet({ent:ent,cur:cur,back:_back,counts:counts,sel:!!window.CUR_GSEL,d:d,

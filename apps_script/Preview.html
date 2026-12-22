@@ -290,7 +290,7 @@ Object.defineProperty(google.script,'run',{get:function(){
     return function(){var a=[].slice.call(arguments);
       fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:prop,args:a})})
         .then(function(r){return r.text().then(function(t){try{return JSON.parse(t);}catch(_){throw new Error(r.status>=500?"The CRM didn't answer ("+r.status+") — it may be restarting. Try again in a minute.":'Unexpected reply from the CRM ('+r.status+')');}});})
-        .then(function(j){if(j&&j.error){(f||function(e){_toast(e.message||e,true);})({message:j.error});}else{(s||function(){})(j&&j.result);}})
+        .then(function(j){if(j&&j.error){(f||function(e){_toast(e.message||e,true);})({message:j.error});}else{(s||function(){})(j&&j.result);if(j&&j.result&&j.result.asks)_psAsks(j.result.asks);}})
         .catch(function(e){(f||function(){})({message:String(e)});});
       return p;};
   }});
@@ -703,19 +703,8 @@ function _askProb(s){var k=(s||'').trim().toLowerCase(),P=(window.ME&&ME.funnel&
 // the server does — a status added in Admin → Lists lands everywhere at once.
 var _GF_FALLBACK={'qualified lead':'cultivation','outreach made':'cultivation','in conversation':'cultivation','concept note':'cultivation','sent':'pipeline','renewal due':'pipeline','final stages of approval':'pipeline','submitted':'pipeline','shortlisted':'pipeline','proposal':'pipeline','proposal stage':'pipeline','approved':'committed','signed':'committed','awarded':'committed'};
 function _gfBucket(s){var k=String(s||'').trim().toLowerCase(),B=(window.ME&&ME.funnel&&ME.funnel.bucket)||_GF_FALLBACK;return B[k]||'';}
-// Stage model: derived funnel-position chip + a setter for the stored cultivation stage.
+// The derived funnel-position chip. The Stage line that uses it (_stageSelect): modules/person_stage.js.
 function _stageChip(s){if(!s)return '';var C={Committed:'bg-emerald-100 text-emerald-800',Pipeline:'bg-teal-100 text-teal-800',Cultivation:'bg-sky-100 text-sky-800',Renewals:'bg-amber-100 text-amber-800',Lapsed:'bg-zinc-100 text-zinc-600','Corpus donor':'bg-indigo-100 text-indigo-800',Deprioritized:'bg-rose-100 text-rose-700',Prospect:'bg-sky-100 text-sky-800','On hold':'bg-violet-100 text-violet-800',Nurture:'bg-zinc-100 text-zinc-600',Contact:'bg-zinc-100 text-zinc-400'};return '<span class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full font-medium '+(C[s]||C.Contact)+'" title="Funnel position (derived)">'+esc(s)+'</span>';}
-function _stageSelect(aid,name,type,derived){
-  // Funnel position is fully derived from gifts / grants / open asks. Once an ask exists the
-  // account is auto-placed (Committed/Pipeline/Cultivation/Renewals/Lapsed) — show that chip. In the
-  // Contact zone there's no ask yet; an editor starts the chase by creating a blank
-  // 'Qualified lead' ask (→ Cultivation). No manual posture any more.
-  if(/^(Committed|Pipeline|Cultivation|Renewals|Lapsed|Corpus donor)$/.test(derived||''))
-    return _stageChip(derived)+' <span class="text-xs text-zinc-400" title="Funnel position is derived from gifts and grants">auto</span>';
-  if(!_canEdit())return _stageChip('Contact');
-  // JSON.stringify+aesc each arg: a name with an apostrophe (e.g. "St Xavier's")
-  // used to break out of the \'...\' JS-string wrapper and kill the button.
-  return _stageChip('Contact')+' <button onclick="_startChasingAsk('+aesc(JSON.stringify(aid))+','+aesc(JSON.stringify(name))+')" class="ml-2 text-xs text-teal-700 hover:underline">+ Mark for outreach</button>';}
 function setView(html){document.getElementById('view').innerHTML=html;if(!(window._keepPlace&&_keepPlace()))window.scrollTo(0,0);   /* _keepPlace: modules/keep_place.js */
   try{_autoSortable();}catch(e){}}
 
@@ -2918,7 +2907,7 @@ function renderDonors(){
       {id:'poc', label:'Owner (POC)', type:'select', allLabel:'All POCs',
        optionsFrom:function(l){return distinctOptions(l,'fr_poc',{map:_who});},
        match:function(d,v){return d.fr_poc===v;}, chip:function(v){return 'Owner · '+_who(v);}},
-      {id:'stage', label:'Stage', type:'select', options:[{value:'',label:'All stages'},'Cultivation','Pipeline','Committed','Renewals','Lapsed','Corpus donor','Deprioritized','Contact'],
+      {id:'stage', label:'Stage', type:'select', options:[{value:'',label:'All stages'},'Cultivation','Pipeline','Committed','Renewals','Lapsed','Corpus donor','Deprioritized','Not now','Contact'],
        match:function(d,v){return (d.derived_stage||'')===v;}, chip:function(v){return 'Stage · '+v;}},
       {id:'type', label:'Account type', type:'select', options:[{value:'',label:'All types'},'Corporate','Foundation','Individual','Other'],
        match:function(d,v){return (d.type||'')===v;}, chip:function(v){return 'Account type · '+v;}},
@@ -5353,7 +5342,6 @@ function renderBin(){busy();run('getArchived',[],function(d){
   else h+=sec(cts,'<th>Contact</th><th>Account</th>',function(c){return '<tr class="click" onclick="go(\'contact\',\''+esc(c.id)+'\')"><td class="font-medium">'+esc(c.name)+'</td><td class="text-zinc-600">'+esc(c.account)+'</td><td class="text-right">'+rb('Contacts',c.id)+'</td></tr>';});
   setView(h);
 });}
-// (prospect form retired — cultivation is now a blank "Qualified lead" ask, see _startChasingAsk)
 function _newProspect(prefill,contact,newType){
   window._npContact=contact||null;window._npType=newType||'Foundation';
   var ov=document.createElement('div');ov.id='npOverlay';ov.className='fixed inset-0 bg-black/40 flex items-start justify-center p-4 z-[80]';
@@ -5380,17 +5368,7 @@ function _npSearch(){
     box.innerHTML=h;
   });
 }
-// Start the chase = create a blank 'Qualified lead' ask (a grant, for a person or an organisation),
-// then land on the account. No posture write: the ask IS the pre-ask chase; amount and detail get
-// filled on the ask itself. grant_code is required on create, so the one-click chase takes the
-// server's suggestion (<DONOR>-CUL) rather than asking — this flow has no form to ask in.
-function _startChasingAsk(aid,name){
-  run('suggestGrantCode',[name,'Cultivation','AF India'],function(sc){
-    runF('saveRecord',[{table:'Grants',values:{account:name,grant_name:'Cultivation',
-      grant_code:(sc&&sc.code)||'',status:'Qualified lead',entity:'AF India',currency:'INR'}}],function(r){
-        if(!r||!r.id){_toast((r&&r.error)||'Could not mark for outreach',true);return;}
-        var ov=document.getElementById('npOverlay');if(ov)ov.remove();_toast('Marked for outreach');go('donor',aid);});});
-}
+// The last step, _startChasingAsk: modules/person_stage.js.
 // Mark a contact (person) as a prospect — ask whether to track the person or their org.
 function _contactToProspect(cid,name,org){
   var ov=document.createElement('div');ov.id='ctpOverlay';ov.className='fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[80]';

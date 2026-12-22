@@ -60,5 +60,5 @@ def test_set_widths_leave_the_phone_cards_alone():
 
 
 def test_widths_are_defined_in_one_place():
-    sheet = (MODS / "giving_sheet.js").read_text()
+    sheet = (MODS / "giving_sheet.js").read_text() + "\n" + (MODS / "person_stage.js").read_text()
     assert not re.search(r"td\.(?:gname|c\w+)\{[^}]*(?:min|max)-width", sheet)

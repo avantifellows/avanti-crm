@@ -582,8 +582,16 @@ Someone who gave a **corpus** (an endowment) is never on Renewals or Lapsed, and
 is in its own **Corpus interest** panel under Committed, outside the totals: see
 [Corpus gifts](page:corpus-gifts).
 
-**Pipeline** holds new asks only. To ask a person for the first time, use **+ Add grant** on their
-account: it is a grant like any other.
+### People you are asking
+
+Someone marked with **Mark for outreach** shows in the **Individuals** group with no grant: *Qualified
+lead* and *Outreach made* in **Prospecting**, *In conversation* in **Cultivation**, *Asked* in
+**Pipeline**. Click the stage or the amount to change it. *Not now* takes them off the page.
+
+They stay on the current year until they give, and then move to **Committed** by themselves. Someone who
+is due to renew stays on **Renewals** as well, with the stage of the ask under **Renewal stage**. If the grant
+of someone you are asking falls through, they come back at *In conversation* with **Where do they stand now?**
+under the stage: click it to answer. A person signing an agreement gets a grant instead: see [Individuals and awards](page:pipeline).
 
 ## When to use it
 

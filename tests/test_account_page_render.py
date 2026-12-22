@@ -31,7 +31,7 @@ PAGE = (MODS / "corpus.js").read_text() + "\n" + (MODS / "account_page.js").read
 # see where a card landed without running it.
 _STUB_NAMES = (
     "_taskOpen _addTaskFor _routeKeep _notesCard _acctMeetingsCard _eventsCard _reportingCard _acctCommsPlanCard _commsCard "
-    "_feedCard _summaryCard _stageSelect _inlineSel _inlineSelKV _inlineArea _inlineGeo "
+    "_feedCard _summaryCard _inlineSel _inlineSelKV _inlineArea _inlineGeo "
     "_engBadge _engRows _stageChip _archBadge statusPill _gbChips _gtypeCell _frTabBody _frCameVia "
     "_acctRoleChips _acctRoleCell _acctPeopleCard _unarchiveBtn _giftPlatform _giftTag _giftReceiptCell _donTarget "
     "_pendingSuffix aiBadge _boardOpts"
@@ -64,7 +64,7 @@ var document={getElementById:function(){return null;},querySelector:function(){r
 var GBOXES=[['documents','Documents','delivery'],['reporting','Reporting','delivery'],['budget','Budget and utilisation','money']];
 """
 
-_REAL = ("account_edit.js", "gift_link.js", "issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js", "donor_renewal.js")
+_REAL = ("account_edit.js", "gift_link.js", "issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js", "donor_renewal.js", "person_stage.js")
 
 
 def _stubs() -> str:
