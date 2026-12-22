@@ -7,7 +7,8 @@ Every person the team knows, across all funders — kept separate from the accou
 ## What it's for
 
 The people layer. A contact has a name, organisation, role, email, location, and the account it's
-attached to. **Admins** also see a **Phone** on the contact page, marked *admins only*: nobody else
+attached to. A contact's page has a blue **Contact** label above the name, and the browser tab reads
+*Meera Sample (Contact)*. **Admins** also see a **Phone** on the contact page, marked *admins only*: nobody else
 can see it, and it never appears in lists, exports or the Claude connector. Type in the box to add
 one, as the person gave it ("+91 90000 00080"); separate several numbers with commas. **Call**, beside the
 label, starts the call on a phone. Most contacts arrive **automatically**: the nightly job discovers them from your

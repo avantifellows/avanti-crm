@@ -11,7 +11,12 @@ the grant page.
 
 ## The header
 
-- **The name** with its **derived stage chip** (Committed / Pipeline / Cultivation / Lapsed /
+- **The green Account label** above the name tells you this is the account, not one of its grants,
+  which are often named after it (a grant page has a purple **Grant** label). The browser tab says
+  it too: *Example Foundation (Account)*.
+- **The name**. Click it to rename the account, then press Enter (Escape cancels). The account's
+  grants, contacts, tasks and comms move to the new name with it, and the message says how many. A
+  name another account already has is refused, and the old name comes back. Beside it, the **derived stage chip** (Committed / Pipeline / Cultivation / Lapsed /
   Contact, worked out from the asks, not set by hand) and its engagement score.
 - **One line about the account**: its type, the funder type, the **FR POC** and the **Board POC**,
   the location and the last contact.
@@ -19,9 +24,13 @@ the grant page.
   *What counts as given* below), its **live
   grants** and what they have available in FY27, the biggest **open ask** (or **+ Add an ask** if
   there is none), and the **next task** with its due date.
-- **Edit account** opens the full account form: the name, website and every other field (shown
-  to anyone who can edit). Then **📁 Drive**, **Merge…** (irreversible, so it is quiet) and, on an
-  archived account, **Unarchive**.
+- **📁 Drive** opens the account's folder. **Merge…** is irreversible, so it is quiet. **Archive**
+  takes the account out of the active lists after asking you, and an archived account shows
+  **Unarchive** in its place (see [Archive and restore](page:how-archive-restore)).
+
+There is no **Edit account** button since 22 December 2026: every field is on the page, and the
+form is only for adding a new account. If you have read-only access you see the values and
+📁 Drive, without the controls.
 
 **On this page**, a list on the left, holds every box under Money, Delivery and Relationship and
 stays in view as you scroll. Click a name to jump to its box. **Needs attention** and **Tasks**
@@ -66,33 +75,38 @@ with no Undo), and **Open** takes you to it. **+ Task on this account** adds one
 
 ## Details
 
-What used to be the right-hand column, as label and value rows. Every field saves as soon as you
-change it. **All fields…** opens the full account form too, the same as **Edit account** in the
-header.
+Every field of the account, three to a row (one on a phone). Each saves when you leave it. If a value
+can't be saved, the old one comes back with the reason under the field.
 
-- **Status**: the **stage** (derived; it says *auto*, and on a Contact-stage account it offers
+- The **stage** (derived; it says *auto*, and on a Contact-stage account it offers
   **+ Mark for outreach**), the **priority** (H / M / L) and its **reason**, the **engagement**
   score (click *why* for what it is made of) and the last contact.
-- **Ownership**: the **FR POC** and the **Board POC**.
-- **Profile**:
-  - **Type** (Corporate / Foundation / Individual / Other). It decides receipts: a
-    **Foundation** account's direct gifts get the [confirmation letter](page:receipts) instead
-    of a tax receipt.
-  - **Giving vehicle**, on an organisation (see [Giving vehicles](page:giving-vehicles)).
-  - **Funder type** (CSR / Corporate / Foundation / Individual / Award). It is *not* the same
-    field as Type: it is the **grant type**, rolled up from this account's grants, and it is
-    what [Giving](page:view-giving) and the [Accounts](page:view-accounts) list group on. The
-    account type is what the funder **is**; the funder type is what the **money** is (a Corporate
-    account's grant reads Corporate until finance confirms it as CSR). Set it on the grant.
-    **Mixed** means the grants carry different types.
-  - **Location**.
-  - **FC / NFC**, read from the grants: each grant sets its own, and the account shows
-    **FC + NFC** when they differ.
-  - **Institution**: the parent institution, with **Change** and **Remove**, or **Map…**.
-  - **Cost centres funded**, read from the grants.
-- **Cultivation**: **Introduced by** (who brought us to them) and **Funder interests** (what
-  they fund: geography, theme, grade, ticket size). Each saves when you leave the box. The
-  [Giving](page:view-giving) Cultivation tile shows them on every ask.
+- The **FR POC** and the **Board POC**.
+- **Type** (Corporate / Foundation / Individual / Other). It decides receipts: a
+  **Foundation** account's direct gifts get the [confirmation letter](page:receipts) instead
+  of a tax receipt.
+- **Giving vehicle**, on an organisation (see [Giving vehicles](page:giving-vehicles)).
+- **Funder type** (CSR / Corporate / Foundation / Individual / Award). It is *not* the same
+  field as Type: it is the **grant type**, rolled up from this account's grants, and it is
+  what [Giving](page:view-giving) and the [Accounts](page:view-accounts) list group on. The
+  account type is what the funder **is**; the funder type is what the **money** is (a Corporate
+  account's grant reads Corporate until finance confirms it as CSR). Set it on the grant.
+  **Mixed** means the grants carry different types.
+- **Location**, picked from the list of places, and **Location note**, free text for anything
+  the place doesn't say ("second office in Pune").
+- **Website domain**, such as `example.org`. Paste a full web address or an email address and
+  it keeps only the domain. Shared mail domains such as gmail.com are refused, because everyone
+  who writes from one would be filed under this account.
+- **Drive folder link**, the folder **📁 Drive** opens. It has to be a web link. For a few
+  accounts the folder is fixed in the CRM's own settings, and the page says so if you try.
+- **FC or NFC**, read from the grants: each grant sets its own, and the account shows
+  **FC + NFC** when they differ.
+- **Institution**: the parent institution, with **Change** and **Remove**, or **Map…**.
+- **Cost centres funded**, read from the grants.
+- **Show 3 more fields** opens the ones used least, and says how many are filled in:
+  **Introduced by** (who brought us to them), **Funder interests** (what they fund: geography,
+  theme, grade, ticket size) and **Discord handle or channel**. The [Giving](page:view-giving)
+  Cultivation tile shows the first two on every ask.
 
 ## People
 
@@ -201,7 +215,9 @@ with their AF USA and AF India gifts and receipt downloads.
   events its contacts were invited to or attended.
 - **Comms**: the comms plan for this funder and its deliverables (visits, fireside chats, student
   stories), with suggested posts. See [Comms engagement](page:view-comms-engagement).
-- **Notes**: the team's notes. A **pinned note** steers the AI summary.
+- **Notes**: the team's notes. A **pinned note** steers the AI summary. Under them, **Show
+  imported notes** opens the notes saved on the account itself, such as the ones it was imported
+  with. They edit in place like any other field.
 - **Summary**: the account's AI summary, **Where things stand**: the relationship, the
   open items carried from night to night, next moves, dates, sensitivities. Each line cites the
   messages, notes or gifts behind it, and **✓ resolved** on an item beats the AI. The pinned note

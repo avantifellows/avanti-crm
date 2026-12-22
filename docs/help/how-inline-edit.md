@@ -15,13 +15,15 @@ after a record exists.
 
 ## Where it works
 
-- **Account page** — priority, location, **owner (FR POC)**, **Board POC**, champion, notes, and more.
+- **Account page** — every field, including the **name** (click the heading), website domain, Drive
+  folder link and imported notes. There is no account edit form; the form is for adding an account.
 - **Contact page** — every field, name included. The boxes are always open: change one and click
   away. See [Contacts](page:view-contacts).
 - **Accounts & Contacts lists** — the **Owner** column is a dropdown; reassign right from the list.
   The owner picker lists the whole team, so anyone can be assigned.
-- **Grant page** — status, amounts per year, term dates, owners, document links, cost centres
-  (the whole grant is edited this way — there's no grant edit form).
+- **Grant page** — every field: status, amounts per year, term dates, owners, document links, cost
+  centres. There is no grant edit form. Two changes ask you to confirm first: moving the grant to
+  [another account](page:view-grant-detail), and changing its code once won.
 - **List views** — some columns (status, priority) edit straight from the row via a dropdown.
 
 ## Why lookups, not free text

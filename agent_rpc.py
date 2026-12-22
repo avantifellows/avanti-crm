@@ -80,6 +80,7 @@ from fastapi import APIRouter, Request   # module scope: FastAPI resolves the st
 from fastapi.responses import JSONResponse
 
 import agent_permissions
+import grant_move
 import webdb
 from apierrors import UserError
 
@@ -360,6 +361,8 @@ def agentPatch(user, table, row_id, patch, confirm=False, if_unchanged="", money
     ops_poc, assignee) take a name, first name, initials or email; links to other records
     (a contact's or task's account, a task's grant / contact, comms_poc) take an id or exact name;
     dates are YYYY-MM-DD. Renaming an account or grant carries its links along.
+    A grant's account carries its tasks, reports, meetings and linked gifts (the preview's `move`
+    lists them), or is refused with the reason.
     A task's status is Open, Doing, Done or Cancelled: Cancelled undoes a wrong task without
     counting it as done (task_states.py); there is no delete. A reporting row is cancelled with
     setReportingStatus(id, "cancelled", "", "", reason).
@@ -428,10 +431,18 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
         renamed = next((d for d in diff if (table, d["field"]) == ("Grants", "grant_name")), None)
         if renamed:
             carried = _grant_tasks(c, row, renamed["old"])
+        # A grant's account carries what hangs off it, or refuses (grant_move.py, as on the website).
+        to = next((d["new"] for d in diff if (table, d["field"]) == ("Grants", "account")), "")
+        move = grant_move.plan(row, grant_move._account_named(to), clean.get("grant_name", "")) if to else None
+        if move:
+            grant_move.refuse(move)
+            fp = _fp({"cur": cur, "new": clean, "move": grant_move.fingerprint(move)})
         phrase = _money_phrase(table, f"{name} ({row_id})", dict(row, **{k: v for k, v in clean.items()
                                                                           if k == "currency"}), diff)
         if not confirm:
             extra = {"tasks_carried": len(carried)} if renamed else {}
+            if move:
+                extra["move"] = {k: v for k, v in grant_move.describe(move).items() if k in ("moves", "stays", "after")}
             if phrase:
                 extra.update(money=True, money_confirmation=phrase, ask=MONEY_ASK)
             return {"preview": True, "record": name, "diff": diff, **extra, "if_unchanged": fp}
@@ -448,8 +459,13 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
             c.execute(f'UPDATE "{tbl}" SET {sets} WHERE "{key}" = ?', [d["new"] for d in diff] + [row_id])
         for tid in carried:   # tasks name their grant: carry them to the new name in the same write
             c.execute('UPDATE tasks SET "grant" = ? WHERE task_id = ?', (renamed["new"], tid))
-    if diff:
-        webdb.log_change(tbl, str(row_id), "edit", user, diff)
+        if move:
+            grant_move.apply(c, move, user)
+    edits = [d for d in diff if not (move and d["field"] == "account")]   # grant_move.log writes that one
+    if edits:
+        webdb.log_change(tbl, str(row_id), "edit", user, edits)
+    if move:
+        grant_move.log(move, user)
     for tid in carried:
         webdb.log_change("tasks", tid, "rename-cascade", user,
                          [{"field": "grant", "old": renamed["old"], "new": renamed["new"]}])
@@ -464,6 +480,8 @@ def _patch(user, table, row_id, patch, confirm, if_unchanged, allowed: set, mone
         out["links_carried"] = n
     if renamed:
         out["tasks_carried"] = len(carried)
+    if move:
+        out["moved_with_it"] = grant_move.carried(move)
     return out
 
 

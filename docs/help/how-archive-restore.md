@@ -8,8 +8,8 @@ recoverable in the Bin. This keeps history intact while letting you clear clutte
 ## Archive
 
 1. Open the record (account, contact, or grant) — or select rows and use a list's bulk actions.
-2. Choose **Archive**. It drops out of the normal views immediately. On a contact, **Archive** is a
-   button at the top of the page, and it asks you to confirm.
+2. Choose **Archive**. On an account it is a button under the name, and on a contact a button at the
+   top of the page; both ask you to confirm. The record drops out of the normal views immediately.
 
 ## Restore
 

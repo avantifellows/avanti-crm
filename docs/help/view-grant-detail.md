@@ -11,13 +11,18 @@ The page is one column of boxes, read top to bottom, with **On this page** besid
 is open and every field edits in place. How the boxes show flags, and how to switch a flag off
 with a note, is in [Flags on the grant page](page:grant-flags).
 
-- **Getting to the account.** Above the grant's name is *← Back | Account: <name> › this grant*,
-  and beside the name an **Open account: <name> →** button. Either opens the donor's account page.
-  **← Back** goes to wherever you came from.
-- **Edit grant**, beside **Open account**, opens the full grant form with every field (shown to
-  anyone who can edit). **Merge…**, **📁 Drive** and **Archive** follow it.
+- **This is a grant.** A purple **Grant** label sits above the name, because a grant is often named
+  after its account. [Account pages](page:view-account-detail) have a green **Account** label and
+  [contact pages](page:view-contacts) a blue **Contact** one. The browser tab says it too:
+  *Scholarships (Grant)*.
+- **Getting to the account.** Beside the label is *in <account>*: click the name, or the
+  **Open account →** button, to open the donor's account page. **← Back** goes to wherever you came
+  from.
+- **Merge…**, **📁 Drive** and **Archive** are beside **Open account**. There is no Edit button: every
+  field edits where you see it. Two changes ask first, both in **Details**: *Move to another account*
+  and *Change code* (see below).
 - **The line under the name** gives the status (a menu in its stage's colour, and the only place
-  the status shows), account, entity, grant code, the money committed (and over which years) and
+  the status shows), entity, grant code, the money committed (and over which years) and
   the end date. The line below gives the **FR POC**, **Ops POC** and **Board POC**; the Board POC
   is the account's, changed on the account page.
 - **On this page.** A list on the left of every box, grouped Money, Delivery and Relationship,
@@ -54,9 +59,9 @@ Details shows the fields that matter at the grant's stage and folds the rest awa
 |---|---|---|---|
 | **Cultivation** (lead to concept note) | Likelihood, submission deadline, FR POC, Board POC, grant code, donor type, currency, entity | | |
 | **Pipeline** (Renewal due, Sent, final stages) | Likelihood, decision date, term, FR POC, Board POC, grant code, donor type, FC / NFC, currency, entity, renewal | | |
-| **Committed** (Approved, Signed) | Term, FR POC, Board POC, Ops POC, donor type, FC / NFC, currency, entity, renewal, the money terms (cost centres, flexibility, line-item adherence, utilisation rule, reserves and surplus, Budget app link) | Grant code: the Budget app joins on it, so change it from **Edit** | Meeting cadence → **Meetings**; MoU status → **Documents** |
-| **Ended** | Renewal | Term, the people, the classification and the money terms | MoU status → **Documents** |
-| **Rejected, deprioritised or paused** | The reason we lost or passed | FR POC, Board POC, grant code, donor type, currency, entity | |
+| **Committed** (Approved, Signed) | Term, FR POC, Board POC, Ops POC, donor type, FC / NFC, currency, entity, renewal, the money terms (cost centres, flexibility, line-item adherence, utilisation rule, reserves and surplus, Budget app link) | Grant code: the Budget app joins on it, so **Change code** beside it asks first | Meeting cadence → **Meetings**; MoU status → **Documents** |
+| **Ended** | Term, Ops POC, donor type, FC / NFC, currency, entity, renewal, the money terms | Grant code (**Change code**); FR POC and Board POC, set on the account | MoU status → **Documents** |
+| **Rejected, deprioritised or paused** | The reason we lost or passed, donor type, currency, entity | Grant code (**Change code**); FR POC and Board POC, set on the account | |
 
 An AF USA grant never shows the money terms: they belong to the Budget app, which carries AF
 India grants only. A grant with no status shows every field.
@@ -65,6 +70,40 @@ India grants only. A grant with no status shows every field.
   one of them is **kept**: hiding a field only changes what the page shows, never what is saved.
   The fields there still edit in place.
 - The **status** is not in Details: it shows once, in the header.
+
+## Move a grant to another account
+
+Use this when a grant was put under the wrong donor. In **Details**, beside **Account**, click
+**Move to another account** and pick the account. Nothing moves yet: the next screen names the grant
+and both accounts and lists what will happen. **Move grant** does it.
+
+- **Moves with it:** the grant's tasks (open and closed), the gifts linked to it, its reports,
+  meetings, comms items, donor files and switched-off flags. The gifts then count as the new
+  account's giving; the screen gives their number and total.
+- **Stays:** the old account's contacts, notes and other gifts. The grant keeps its code, amounts,
+  payout schedule, dates, documents and Drive folder, so the Budget app still matches it.
+- **Changes by itself:** the FR POC and Board POC, which belong to the account, and both accounts'
+  stages.
+
+Sometimes the screen says the grant **cannot move yet**, and why:
+
+- A linked gift already has a **receipt** made out to the old donor. A receipt cannot change donor, so
+  take the gift off the grant under **Committed and received** first.
+- It **renews**, or is renewed by, a grant that would stay behind. Undo the link in **Renewal** first.
+- The new account already has a grant of the **same name**, or the old one has two: their tasks would
+  mix. Rename one first.
+- A linked gift sits on a third account, or either the grant or the new account is **archived**.
+
+The activity log keeps the move, with the old account and what went along. To undo it, move the grant
+back. A gift whose contact is not on the new account loses that contact, and moving back does not
+restore it.
+
+## Change a grant's code
+
+Until a grant is won, its code edits in place like any field. Once won, click **Change code** beside it.
+The Budget app joins on this code: it is how the grant finds its actuals, projections and line items.
+The confirmation says whether the Budget app holds the old code or the new one, so you can see if the
+figures would go missing. A code another live grant uses is refused. See [Grant codes](page:grant-codes).
 
 ## Documents: Needed or Not needed
 
@@ -93,8 +132,8 @@ the grant's **MoU status** (the MoU summary stays in its own box).
   Rejected and On hold.
   This single field drives the account's funnel position and the weighted pipeline.
 - **Grant code** — a short, human-readable key (e.g. `SMC-ALM`) the budget tool matches on. Required
-  when the grant is created, **unique** among live grants, and editable inline under Classification.
-  (The internal id in the URL never changes, so renaming the code is safe.) A committed grant with no
+  when the grant is created, **unique** among live grants, and editable under Classification: in
+  place until the grant is won, then through **Change code**, because the Budget app joins on it. A committed grant with no
   budget behind its code gets a banner on this page. See [Grant codes](page:grant-codes).
 - **Amounts per year** (`fy26_amount`, `fy27_amount`, …) — what's booked in each year. **What that
   year MEANS depends on the entity:** AF India books on the fiscal year (`fy27` = FY 2026-27), AF
@@ -159,8 +198,8 @@ the grant's **MoU status** (the MoU summary stays in its own box).
   | **% Overspend / Underspend** | That difference as a % of the Committed Budget: *12% over*, *8% under*, or *On budget* when it rounds to 0%. A dash when the line has no committed budget. |
 
   The **Total** row at the bottom is the grant's own total from the Budget app, the same actuals and
-  projection as the summary above the table. On a few grants the Budget app lists spend that is tied
-  to no line on two rows, so the rows add up to more than the Total; a note under the table says so.
+  projection as the summary above the table. The rows should add up to it.
+  If they ever do not, a note under the table says so, and the Total is the figure to use.
 
   When the last column says *over*, it and the difference beside it are in red.
 
@@ -187,8 +226,8 @@ The last box on the page. It shows the latest eight changes, with **Show all** f
 - **Notes** added, edited or deleted, with the words, and what they replaced.
 - **Flags** switched off (**Don't flag**, **Not needed**) or turned back on, with the note.
 - **Tasks** added, closed with their note, done, reopened or deleted.
-- **Changes to the grant**: status, amounts, dates, people, document links, and renewals linked or
-  unlinked.
+- **Changes to the grant**: status, amounts, dates, people, document links, its code, a move to
+  another account, and renewals linked or unlinked.
 - **Reports, meetings, payouts, linked gifts and comms items** added, changed or removed.
 
 Each line has the date and the person. *Through Claude* means Claude made the change for them, and
@@ -256,8 +295,8 @@ A renewal made before December 2026 has no link yet: set **Renews** on it once.
 
 ## Watch out
 
-- A grant links to its account **by name** — don't rename the funder on the account without
-  reason, or the grant can come unlinked.
+- A grant links to its account **by name**. Renaming the account carries its grants along; putting a
+  grant under a different account is **Move to another account** (above).
 - Tagging a cost centre that isn't a real budget line shows up as **Unmatched** in Cost Centres
   and won't count — always pick from the picker.
 

@@ -243,8 +243,8 @@ An action sits in the section it acts on, not in a bar at the top. New detail pa
 this shape.
 
 **The grant page is one column (18 Dec 2026)** (`renderGrant`, `apps_script/modules/grant_page.js`):
-header (breadcrumb *← Back | Account: <name> › this grant*, the name inline-editable, a meta line
-with status, account, entity, code, money and end date, and an **Open account →** button) → jump
+header (*← Back*, the **Grant** label with *in <account>*, the name inline-editable, a meta line
+with status, entity, code, money and end date, and an **Open account →** button) → jump
 chips → **Issues and tasks** → **Details** (Status · Term and people · Classification · Renewal,
 two groups to a row on a wide screen; this was the right rail) → Funds · Budget by year · Line items
 · Projection → Documents · Reporting · Meetings · Comms plan · Notes · AI read → **MoU summary** last.
@@ -255,9 +255,9 @@ in Renewal), not in a bar at the top.
 `apps_script/modules/account_page.js`): header (name, stage and engagement chips, a meta line
 with type · funder type · FR POC · Board POC · location · last contact, and **one summary line of
 links**, *Given · live grants and FY27 available · open ask · next task*, that replaced the five KPI
-tiles; Drive / Merge / Unarchive beside the name) → **Needs attention** (grouped by grant, below) →
-**Tasks** (the task card `id="dTasks"`) → **Details** (Status · Ownership · Profile · Cultivation;
-this was the rail) → **People** (the contacts table with the Role dropdown, + Contact and Assign
+tiles; Drive / Merge / Archive or Unarchive beside the name, which is itself click-to-edit) → **Needs attention** (grouped by grant, below) →
+**Tasks** (the task card `id="dTasks"`) → **Details** (a three-column grid,
+each label above its control, one column on a phone; the rare fields under *Show 3 more fields*) → **People** (the contacts table with the Role dropdown, + Contact and Assign
 existing, then the *Who to talk to* card) → **Grants** (+ Add grant; a `ui_table.js` table
 whose rows link to their grant, with a Flags column and an **Open grant →** button) → **Giving**
 (for a donor with no live grant, their Renewal box first; Giving page ↗, donations, workplace matches) → Fundraisers · Reporting · Meetings and events ·
@@ -281,9 +281,18 @@ into a `<details>` with their notes. The counts are the server's, equal to Givin
 
 - **Inline edit on the view, not a form.** Both pages edit their fields in place
   (`setInlineField`, whitelisted in `_INLINE_EDIT`; the account's type, giving vehicle and
-  cultivation fields through their own RPCs). Each header still has a bordered **Edit account** /
-  **Edit grant** button that opens the full form for the name and the rarer fields (the account's
-  **All fields…** link in Details opens the same form).
+  cultivation fields through their own RPCs; its name, domain, Drive folder, location note, Discord
+  channel and imported notes through `account_edit.py`). Neither page has an Edit button: every form
+  field has a place on the page (`tests/test_field_stages.py` and `tests/test_account_page_render.py` fail
+  when one does not), and the forms only add records.
+- **A change with side effects asks first, and the server writes the words.** Moving a grant to
+  another account and changing a won grant's code open a dialog (`grant_move.js`): a preview RPC
+  returns what moves, stays and changes, the dialog prints it, and the write takes the preview's
+  fingerprint, so what was confirmed is what is written. A refusal lists every reason at once, with no
+  button to go on. Errors show inside the dialog, not as a toast behind its cover.
+- **The page says what it is.** Above the h1, `_pageKind(kind, extra)` (`page_kind.js`) draws the
+  type label: Grant purple `#5b2a6e`, Account green `#115e59`, Contact blue `#1e3a5f`. These three
+  colours mean the record type and nothing else; the same chip (`_kindChip`) marks search results.
 - **A fact lives in one place.** The engagement score is in Details, not repeated in a section.
 
 ### The client-side engine (no refetch on redraw)

@@ -156,7 +156,7 @@
       '<button type="button" class="ct-btn" data-act="archive">'+(_arch(c.archived)?'Unarchive':'Archive')+'</button>';
     return '<div class="mb-6"><a onclick="_back(\'contacts\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Back</a>'+
       '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="flex items-start gap-4 min-w-0" style="flex:1 1 18rem">'+(window._ctcPhoto?_ctcPhoto(c):'')+
-      '<div class="min-w-0"><div class="flex items-center gap-3 flex-wrap" data-field="full_name"><h1 class="text-2xl md:text-3xl font-semibold" style="overflow-wrap:anywhere">'+nameSpan(c.full_name||'')+'</h1>'+_archBadge(c.archived)+'<div class="ct-err" role="alert" hidden></div></div>'+
+      '<div class="min-w-0">'+(window._pageKind?_pageKind('contact'):'')+'<div class="flex items-center gap-3 flex-wrap" data-field="full_name"><h1 class="text-2xl md:text-3xl font-semibold" style="overflow-wrap:anywhere">'+nameSpan(c.full_name||'')+'</h1>'+_archBadge(c.archived)+'<div class="ct-err" role="alert" hidden></div></div>'+
       '<div id="ctMeta" class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500 ct-meta">'+meta()+'</div></div></div>'+
       '<div class="flex flex-wrap gap-2">'+b+'</div></div></div>';
   }
@@ -217,7 +217,7 @@
     h+=_notesCard('Contact_Profile','contact_id',CID,P.notes)+_tasksCard(P.todos,P.account_name)+
       _feedCard(_contactFeed(P))+_eventsCard(P.events)+money_()+   // Activity: their own email + the account's timeline (contact_activity.js)
       '<datalist id="ctAccts"></datalist><datalist id="ctInsts"></datalist></div>';
-    setView(h);fillChoices();wire($('ctPage'));
+    setView(h);if(window._pageTitle)_pageTitle('contact',c.full_name);fillChoices();wire($('ctPage'));
     _ensureMailCatalog(function(){_mlRefresh(CID);});   // the "add to list" picker, once the catalog is loaded
     loadPhone();
   }
@@ -307,7 +307,7 @@
     if(el.hasAttribute('data-geo')){if(!el.value.trim())pick(el,'','');return;}   // a typed place counts only once picked
     if(el.hasAttribute('data-acct')){putAccounts((P.accounts||[]).map(function(a){return a.name;}).concat(el.value.trim()),el);return;}
     if(el.hasAttribute('data-phone')){savePhone(el);return;}
-    if(el.dataset.f==='full_name'){put('full_name',el.value,el,false,function(r){el.dataset.was=el.value=r.value;endName(el);});return;}
+    if(el.dataset.f==='full_name'){put('full_name',el.value,el,false,function(r){el.dataset.was=el.value=r.value;endName(el);if(window._pageTitle)_pageTitle('contact',r.value);});return;}
     put(el.dataset.f,el.value,el);
   }
 

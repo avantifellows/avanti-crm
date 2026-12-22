@@ -48,8 +48,9 @@ def test_status_shows_once_in_the_header_and_board_poc_beside_it():
 
 def test_grant_page_links_clearly_to_its_account():
     src = _render_grant()
-    assert "Open account: " in src and "Account: " in src
-    assert src.count("go(\\'donor\\'") >= 3, "breadcrumb, button and the account name all open the account"
+    # Since 22 Dec 2026: the name beside the Grant label, and a button. Rendered in test_page_kind.py.
+    assert "Open account →" in src and "'in <a " in src
+    assert src.count("go(\\'donor\\'") == 2, "the account name beside the label, and the button"
 
 
 def test_details_holds_the_old_rail_and_renewal_buttons():
