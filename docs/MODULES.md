@@ -2111,6 +2111,10 @@ status. A past donor with no live grant is worked out from their gifts:
 - `primary`: a donor who has given to both entities belongs to the one they gave to last. It alone
   renews them or counts them lapsed (`elsewhere` = "1" on the other entity's Giving row). Money that
   came in this year still counts as Committed where it came in.
+- `is_pool`: an anonymous-gifts account (`ACC-ANON…`) is Committed when it brings money in and nothing
+  else: no renewal, no lapse, no next move, no box.
+- A person's ended grant leaves Renewals and Lapsed once they give again
+  (`giving_stages._gave_again`; a gift linked to that grant is a late payment and does not count).
 - `expected`: their last gift again (for a regular giver, the year's total), unless someone set an amount for that
   entity and year (`accounts.renewal_amount` / `renewal_entity` / `renewal_year`, written by
   `setDonorRenewal`). An amount set for one year does not carry into the next.

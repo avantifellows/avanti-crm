@@ -88,6 +88,13 @@ def test_a_donor_to_both_entities_belongs_to_the_one_they_gave_to_last():
     assert dr.primary(_gave(_g("2026-06-10"), _g("2026-06-10", 5, US))) == IN and dr.primary({}) == ""
 
 
+def test_an_anonymous_pool_is_never_due_to_renew():
+    pool, last_year = {"account_id": "ACC-ANON-X", "type": "Individual"}, _gave(_g("2026-03-01"))
+    assert dr.stage(pool, last_year, T) == "" and dr.stage(pool, _gave(_g("2026-05-01")), T) == "Committed"
+    assert dr.stage({"account_id": "A"}, last_year, T) == "Renewals"
+    assert not dr.covers(pool, [], {}, T)
+
+
 def test_lines_name_dates_and_the_amount_someone_set():
     a = {"renewal_amount": "250000", "renewal_entity": IN, "renewal_year": "27"}
     line = dr.moves(a, _gave(_g("2026-01-10")), T)[0]["line"]
@@ -173,6 +180,8 @@ def test_the_box_renders():
     assert "Due to renew" in h and "INR 50000" in h and "same as last gift" in h and "around Feb 2027" in h and "_drNoRenewal('A',true)" in h
     assert "set by hand" in _card({"no_renewal": "", "rows": [dict(row, set=True)]})
     assert "Gives regularly" in _card({"no_renewal": "", "rows": [dict(row, recurring=True)]})
+    lapsed = _card({"no_renewal": "", "rows": [dict(row, state="Lapsed", expected=0)]})
+    assert "Lapsed" in lapsed and "expected for" not in lapsed and "Not renewing" in lapsed
     no = _card({"no_renewal": "1", "rows": [dict(row, state="Lapsed")]})
     assert "Not renewing" in no and "Undo" in no and "_drEdit(" not in no
     ro = _card({"no_renewal": "", "rows": [row]}, edit=False)

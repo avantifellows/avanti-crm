@@ -87,6 +87,7 @@ def test_a_gift_only_donor_stands_in_one_stage_a_year():
     assert lane({"23": 5}) == "", "three years with no gift: off the page"
     assert lane({"25": 5}, elsewhere="1") == "", "gave to the other entity more recently"
     assert lane({"26": 5}, elsewhere="1") == "" and lane({"27": 5}, elsewhere="1") == "committed", "it renews them; money in still counts"
+    assert lane({"26": 5}, pool="1") == "" and lane({"27": 5}, pool="1") == "committed", "anonymous gifts: nobody to ask"
     assert _run("_shPersonLane({cur_fy:0},27)") == "", "an older server sends no by_year"
 
 

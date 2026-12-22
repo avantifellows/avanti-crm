@@ -126,6 +126,18 @@ def standing(gave: dict, no_renewal="", today: _dt.date | None = None) -> str:
     return "Renewals" if last_year and no_renewal != "1" else "Lapsed"
 
 
+def is_pool(acct: dict) -> bool:
+    """An anonymous-gifts account (ACC-ANON…): many unknown people, so nobody to ask again."""
+    return (acct.get("account_id") or "").startswith("ACC-ANON")
+
+
+def stage(acct: dict, gave: dict, today: _dt.date | None = None) -> str:
+    """standing() for one account. An anonymous pool is Committed in a year it brought money in, and
+    never due to renew or lapsed."""
+    st = standing(gave, acct.get("no_renewal") or "", today)
+    return "" if is_pool(acct) and st != "Committed" else st
+
+
 def is_recurring(dates: list, today: _dt.date) -> bool:
     cut = today - _dt.timedelta(days=RECURRING_DAYS)
     return len({(d.year, d.month) for d in dates if cut <= d <= today}) >= RECURRING_MONTHS
@@ -239,8 +251,8 @@ def _live_grant(grants: list, f: dict, today: _dt.date) -> bool:
 
 def covers(acct: dict, grants: list, f: dict, today: _dt.date) -> bool:
     """Does the donor's giving, rather than a grant, say when they renew? True for an individual with
-    no live grant, and for an organisation that never held a won one."""
-    if _live_grant(grants, f, today):
+    no live grant, and for an organisation that never held a won one; never for an anonymous pool."""
+    if is_pool(acct) or _live_grant(grants, f, today):
         return False
     return (acct.get("type") or "") == "Individual" or not any(
         grant_renewals.won(g.get("status"), f) for g in grants if not (g.get("archived") or "").strip())
@@ -252,7 +264,7 @@ def for_page(acct: dict, grants: list, donations: list, today: _dt.date | None =
     today = today or _dt.date.today()
     gave = index(donations, {acct.get("account_id")}).get(acct.get("account_id"), {})
     no = acct.get("no_renewal") or ""
-    out = {"stage": standing(gave, no, today), "box": {"no_renewal": no, "rows": []}}
+    out = {"stage": stage(acct, gave, today), "box": {"no_renewal": no, "rows": []}}
     if not covers(acct, grants, grant_funnel.funnel(), today):
         return out
     if row := _renewing(gave, today):

@@ -57,7 +57,7 @@ def excluded_account(acct: dict) -> bool:
     """Accounts whose money is nobody's own giving: platforms, AF USA, the anonymous pools."""
     aid = acct.get("account_id") or ""
     return ((acct.get("type") or "") == "Platform" or aid == "ACC-AFUSA"
-            or aid.startswith("ACC-ANON"))
+            or donor_renewal.is_pool(acct))
 
 
 def active_lists(contact_lists: list) -> dict:
@@ -83,7 +83,7 @@ def live_grants(grants: list) -> dict:
 def stage_for(acct: dict, grants: list, gave: dict | None) -> str:
     """server._account_stage for one account. `gave` = its entry in donor_renewal.index()."""
     import server
-    return server._account_stage(acct, grants, donor_renewal.standing(gave or {}, acct.get("no_renewal") or ""))
+    return server._account_stage(acct, grants, donor_renewal.stage(acct, gave or {}))
 
 
 # --- the rule -----------------------------------------------------------------------------

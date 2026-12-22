@@ -12,13 +12,15 @@ THE RULES (the code decides; the page only draws):
   Renewals, viewed year Y
     * every grant we won (committed, or ended) whose term ENDS in Y, unless it is marked
       Not renewing. Its renewal is Not started, or Started (a live grant renews it:
-      grant_renewals.renewals_by_id) and then shows that grant's stage and ask.
+      grant_renewals.renewals_by_id) and then shows that grant's stage and ask. A person's ended
+      grant is left out once they have given again (_gave_again): their gift is the renewal.
     * the asks that ARE renewals (status Renewal due, or linked with renews_grant_id) stay in
       this lane until they are won, so Pipeline holds new money only. That half is decided in
       the browser (giving_sheet.js _shLane) because a stage edit moves a row at once.
     * a gift-only donor (an individual, or an organisation that gave with no grant) who gave
       in Y-1 and not yet in Y, unless the account is marked Not renewing. One who has given to both
-      entities renews, or lapses, only with the one they gave to last (donor_renewal.primary).
+      entities renews, or lapses, only with the one they gave to last (donor_renewal.primary). An anonymous pool (`pool`)
+      is nobody to ask: it shows on Committed only.
   Lapsed, viewed year Y
     * a grant we won that ended in one of the three years before Y with no renewal, when its
       account has nothing live in Y in either entity (no grant in any lane of the year, no live
@@ -106,7 +108,20 @@ def _brief(g, ent, acct, renewals, y, today) -> dict:
             "last_amount": giving_export.funds_total(g, grant_renewals.year_of(end, ent))}
 
 
-def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) -> None:
+def _gave_again(donations: list, id2acct: dict):
+    """-> f(account_id, grant_id, end): did this INDIVIDUAL give after the grant ended? Then their gift
+    says when they renew (donor_renewal), and the old grant is not waiting for a renewal. A gift
+    linked to that same grant is a late payment on it, not a new one."""
+    by: dict = {}
+    for d in donations:
+        aid, dt = d.get("account_id") or "", _date(d.get("date"))
+        if dt and (id2acct.get(aid) or {}).get("type") == "Individual" and account_gifts.counts(d) \
+                and account_gifts.kind(d) == account_gifts.GIFT:
+            by.setdefault(aid, []).append((dt, d.get("grant_id") or ""))
+    return lambda aid, gid, end: any(dt > end and g != gid for dt, g in by.get(aid, ()))
+
+
+def grant_stages(out: dict, grants: list, accts: list, back: int, today=None, donations=()) -> None:
     """Adds `renewals` and `lapsed` (grant briefs) to each entity of a getPipeline payload."""
     today = today or _dt.date.today()
     f = grant_funnel.funnel()
@@ -114,6 +129,7 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) ->
     renewals = grant_renewals.renewals_by_id(live)
     name2id = {a.get("account_name"): a.get("account_id") for a in accts}
     id2acct = {a.get("account_id"): a for a in accts}
+    gave_again = _gave_again(donations, id2acct)
     # Accounts with something live in the year, in EITHER entity: a grant in any lane of the view,
     # or an open or won grant that runs into the year. A donor who moved from giving to AF India to
     # giving through AF USA (or back) has not lapsed.
@@ -144,6 +160,8 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None) ->
                 continue
             acct = id2acct.get(aid) or {}
             st, ey = _state(g, renewals), grant_renewals.year_of(end, ent)
+            if st == grant_renewals.NOT_STARTED and gave_again(aid, g.get("grant_id") or "", end):
+                continue
             if ey == y and st != grant_renewals.NOT_RENEWING:
                 E["renewals"].append(_brief(g, ent, acct, renewals, y, today))
             elif y - LAPSE_YEARS <= ey < y and st != grant_renewals.STARTED and aid not in active:
@@ -175,6 +193,7 @@ def people_years(out: dict, donations: list, accts: list, back: int = 0) -> None
             r["by_year"] = by.get((ent, aid), {})
             a, s = id2acct.get(aid) or {}, gave.get(aid, {}).get(ent, {})
             r["no_renewal"] = a.get("no_renewal") or ""
+            r["pool"] = "1" if donor_renewal.is_pool(a) else ""
             y = giving_export.year_of(ent, back)
             r["expected"] = donor_renewal.expected(a, s, ent, y, today)
             r["expected_set"] = "1" if donor_renewal.override(a, ent, y) else ""
@@ -207,7 +226,7 @@ def received_by_grant(out: dict, donations: list) -> None:
 
 def attach(out: dict, grants: list, accts: list, donations: list, back: int) -> dict:
     """getPipeline's one call: everything above, in place. Returns `out`."""
-    grant_stages(out, grants, accts, back)
+    grant_stages(out, grants, accts, back, donations=donations)
     people_years(out, donations, accts, back)
     received_by_grant(out, donations)
     return out

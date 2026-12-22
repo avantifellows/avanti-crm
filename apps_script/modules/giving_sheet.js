@@ -88,7 +88,7 @@ function _shBy(i,yy){var b=i&&i.by_year;return (b&&+b[String(yy)])||0;}
 function _shPersonLane(i,yy){
   if((i.cur_fy||0)>0||_shBy(i,yy)>0)return 'committed';
   if(!i.by_year)return '';
-  if(i.elsewhere==='1')return '';
+  if(i.elsewhere==='1'||i.pool==='1')return '';   // pool: the anonymous gifts, nobody to ask again
   var last=_shBy(i,yy-1)>0,before=_shBy(i,yy-2)>0||_shBy(i,yy-3)>0;
   if(last)return i.no_renewal==='1'?'lapsed':'renewals';
   return before?'lapsed':'';}

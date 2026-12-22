@@ -549,6 +549,8 @@ A person who gives without a grant moves by what they gave, with nothing to fill
   someone set another on their [account page](page:view-account-detail).
 - Last gave **two or three years ago**, or is marked **Not renewing**: **Lapsed**.
 - No gift for **more than three years**: off the page. Their account and history stay.
+- Had a grant that has ended, and **gave again since**: the new gift is the renewal, so the old grant
+  is not listed as *Not started*.
 
 Someone who has given to **both AF India and AF USA** belongs to the one they gave to most recently:
 only that view lists them under Renewals or Lapsed. Money that came in this year still counts under

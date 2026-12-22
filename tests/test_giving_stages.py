@@ -140,3 +140,29 @@ def test_the_af_usa_mirror_stays_out_of_renewals_and_lapsed():
     assert not E["lapsed"]
     assert {r["grant_id"]: r.get("mirror", "") for r in E["grants"]} == {"U2": "1", "A1": ""}, \
         "the browser keeps the mirror's renewal ask off Renewals"
+
+
+def test_a_persons_ended_grant_is_not_waiting_for_a_renewal_once_they_gave_again():
+    accts = [{"account_id": "ACC-P", "account_name": "Asha Example", "type": "Individual"},
+             {"account_id": "ACC-F", "account_name": "Acme", "type": "Foundation"}]
+    ended = [_g("P1", "P", "Grant Complete / Ended", "2026-06-30"), _g("P0", "P", "Grant Complete / Ended", "2025-06-30"),
+             _g("F1", "F", "Grant Complete / Ended", "2026-06-30")]
+
+    def run(*dons):
+        out = {"AF India": {"currency": "INR", "grants": [], "individuals": [], "institutions": []}}
+        giving_stages.grant_stages(out, ended, accts, 0, today=TODAY, donations=[
+            {"account_id": a, "entity": "AF India", "date": "2026-08-18", "amount": "5", "currency": "INR", "grant_id": g}
+            for a, g in dons])
+        return [r["grant_id"] for r in out["AF India"]["renewals"]], [r["grant_id"] for r in out["AF India"]["lapsed"]]
+
+    assert run() == (["P1", "F1"], ["P0"])
+    assert run(("ACC-P", "")) == (["F1"], []), "a new gift is the renewal"
+    assert run(("ACC-P", "P1")) == (["P1", "F1"], []), "a late payment on the grant is not, for that grant"
+    assert run(("ACC-F", "")) == (["P1", "F1"], ["P0"]), "an organisation renews by grant"
+
+
+def test_an_anonymous_pool_is_marked():
+    out = {"AF India": {"currency": "INR", "grants": [], "individuals": [{"account_id": "ACC-ANON-X"}, {"account_id": "ACC-P"}],
+                        "institutions": []}}
+    giving_stages.people_years(out, [], [{"account_id": "ACC-ANON-X"}, {"account_id": "ACC-P"}])
+    assert [r["pool"] for r in out["AF India"]["individuals"]] == ["1", ""]

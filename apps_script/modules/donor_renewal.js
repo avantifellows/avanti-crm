@@ -20,7 +20,8 @@ function _donorRenewalCard(aid,rn){
     return '<div class="flex items-start justify-between gap-4 py-2 border-b border-zinc-100 last:border-0"><div><div class="text-sm font-medium">'+esc(r.entity)+
       ' <span class="ml-1 inline-flex text-xs px-2 py-0.5 rounded-full font-medium '+st[1]+'">'+esc(st[0])+'</span></div>'+
       '<div class="text-xs text-zinc-500 mt-0.5">Last gave '+esc(money(r.last_amount,r.currency))+' on '+esc(r.last_date)+'</div></div>'+
-      (no?'':'<div class="text-right"><div class="text-sm font-semibold num">'+val+'</div><div class="text-xs text-zinc-500">expected for '+esc(_yLabel(r.entity,r.year))+' · '+(r.set?'set by hand':r.recurring?'as last year':'same as last gift')+
+      // Lapsed: nothing is expected of them, so say nothing rather than "— expected".
+      (no||!r.expected?'':'<div class="text-right"><div class="text-sm font-semibold num">'+val+'</div><div class="text-xs text-zinc-500">expected for '+esc(_yLabel(r.entity,r.year))+' · '+(r.set?'set by hand':r.recurring?'as last year':'same as last gift')+
         (r.recurring?'':' · around '+_drMonth(r.around))+'</div></div>')+'</div>';}).join('');
   var foot=no?'<div class="text-xs text-zinc-500 mt-2">Marked as not renewing: off Renewals, and no reminders.'+(can?' <a class="text-teal-700 hover:underline cursor-pointer" onclick="_drNoRenewal(\''+esc(aid)+'\',false)">Undo</a>':'')+'</div>':
     (can?'<div class="mt-2"><button onclick="_drNoRenewal(\''+esc(aid)+'\',true)" class="px-3 py-1.5 rounded-lg border border-zinc-300 text-sm text-zinc-700 hover:bg-zinc-50" title="Do not ask them to renew: they leave Renewals and raise no reminder">Not renewing</button></div>':'');
