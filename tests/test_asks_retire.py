@@ -51,6 +51,7 @@ def _seed(db):
     _acct(db, "NO", "2024-03-01"); _ask(db, "NO", "skipped")
     _acct(db, "BACK", this); _ask(db, "BACK", "skipped", updated="2020-01-01")
     _acct(db, "STALE", last); _ask(db, "STALE", amount="9000", when="2020-01-01")
+    _acct(db, "OLD", f"{TODAY.year - 2}-06-01"); _ask(db, "OLD", "asked", amount="200", when=f"{TODAY.year}-12-31")
     _acct(db, "HAS"); _ask(db, "HAS", "asked")
     db.insert("grants", {"grant_id": "G-1", "grant_code": "HAS-X", "account": "HAS Example", "grant_name": "X",
                          "status": "Sent", "entity": US, "currency": "USD"})
@@ -64,7 +65,7 @@ def _moves():
 def test_the_plan_and_a_dry_run_writes_nothing(db, capsys):
     _seed(db)
     assert _moves() == {"NEW": "grant", "MEET": "grant", "MORE": "expected", "SAME": "drop", "COPY": "drop",
-                        "NO": "no_renewal", "BACK": "drop", "STALE": "drop", "HAS": "drop", "GONE": "drop"}
+                        "NO": "no_renewal", "BACK": "drop", "STALE": "drop", "HAS": "drop", "GONE": "drop", "OLD": "drop"}
     assert ar.main(["--user", USER]) == 0
     assert "Dry run" in capsys.readouterr().out
     assert len(db.rows("grants")) == 1
@@ -82,4 +83,4 @@ def test_apply_writes_each_move_once(db):
     a = {x["account_id"]: x for x in db.rows("accounts")}
     assert a["MORE"]["renewal_amount"] == "2500" and a["NO"]["no_renewal"] == "1"
     assert set(_moves().values()) == {"drop"}, "a second run finds nothing left to do"
-    assert len(db.rows("target_gifts")) == 10, "the old rows stay"
+    assert len(db.rows("target_gifts")) == 11, "the old rows stay"
