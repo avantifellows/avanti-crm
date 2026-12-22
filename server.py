@@ -31,7 +31,7 @@ import webdb
 import list_admin
 import web_security
 import grant_funnel                   # grant-status funnel: buckets, probabilities, phase columns (Renewal due)
-import target_gifts as _target_gifts   # ask removal + status; its RPCs register by __name__
+import donor_renewal                  # donors who give without a grant: due to renew, expected amount
 import comms_plan as _comms_plan       # donor comms plan (core/engagement/handles + deliverables)
 import grant_period as _grant_period   # "FY 2025-26 to FY 2027-28 - <name>" (derived, never stored)
 import grant_fields  # allow-listed, change-logged partial grant write (doc_sweep, backfills)
@@ -992,9 +992,9 @@ def getPipeline(user, back=0):
       - phase totals Sent / Renewal / Final / Approved / Signed (grant_funnel.PHASE_COLUMNS).
       - grants: list of those grant rows (excludes Individual-type accounts).
       - individuals: per-Individual-account rollup (name, total, count, last
-        gift date, current-FY giving, and the entity's target ask), sorted by
-        total desc. The dashboard splits these committed (gave this FY) vs
-        pipeline (renewal due) client-side.
+        gift date, current-FY giving, any grant money they hold), sorted by
+        total desc. The page places each in Committed, Renewals, Pipeline or
+        Lapsed (giving_stages, giving_sheet.js).
 
     The dashboard renders the Grants pipeline + an Individuals section
     below it so 'grants' vs 'donations' isn't a wall between the same
@@ -1033,7 +1033,7 @@ def getPipeline(user, back=0):
     out = {"AF India": dict(_phz(), currency="INR"), "AF USA": dict(_phz(), currency="USD")}
     # Grant money held by INDIVIDUAL donors, (entity, account_id) → amount, split committed
     # vs open ask. It rides on the individuals card rather than the institutions table, and
-    # it takes precedence over that donor's gifts/target ask so neither is counted twice.
+    # it takes precedence over that donor's gifts so neither is counted twice.
     ind_grant: dict = {}
     ind_grant_open: dict = {}
     # Grants — keep Institutional types separate, individuals roll up below.
@@ -1154,7 +1154,6 @@ def getPipeline(user, back=0):
     for e in out:
         (_, _, pl), (_, _, cl) = fy_win[e]
         out[e]["fy_prev_label"], out[e]["fy_cur_label"] = pl, cl
-    targets = {(t.get("account_id"), (t.get("entity") or "")): t for t in webdb.rows("target_gifts")}
 
     ind_rollup: dict = {}
     for d in _donations():
@@ -1182,26 +1181,10 @@ def getPipeline(user, back=0):
             s["prev_fy"] += amt
         if clo <= dt <= chi:
             s["cur_fy"] += amt
-    # Seed ask-only individuals: someone we've made (or intend to make) an ask to but
-    # who has no donation yet still belongs in the pipeline. Without this the dashboard
-    # is donation-gated and never shows a met-but-not-yet-given prospect — even though the detail-page stage chip already promotes them via
-    # _account_stage's ind_ask. A zero-value rollup entry lets the append loop below
-    # attach the target ask and place them in Cultivation/Pipeline. Current-year only
-    # (target_gifts carry no history, so past-year views stay donation-driven).
-    if not back:
-        for (aid, ent), tg in targets.items():
-            if ent not in out or (tg.get("status") or "") not in ("open", "asked"):
-                continue                       # only live asks; skip given/skipped/blank-entity
-            a = id2acct.get(aid)
-            if not a or (a.get("type") or "") != "Individual":
-                continue
-            ind_rollup.setdefault((ent, aid), {"total": 0.0, "count": 0, "last_date": "",
-                                               "prev_fy": 0.0, "cur_fy": 0.0,
-                                               "currency": out[ent]["currency"]})
     # Seed individuals whose money is a GRANT: an individual who signed a grant but has not
-    # wired it yet (or whose gifts predate this window) has no donation row and no target
-    # gift, so without this they'd have no rollup row to hang the grant on and the money
-    # would vanish from the card even though it counts in the headline.
+    # wired it yet (or whose gifts predate this window), or whom we have only asked so far, has
+    # no donation row, so without this they'd have no rollup row to hang the grant on and the
+    # money would vanish from the card even though it counts in the headline.
     for (ent, aid) in list(ind_grant) + list(ind_grant_open):
         if id2acct.get(aid):
             ind_rollup.setdefault((ent, aid), {"total": 0.0, "count": 0, "last_date": "",
@@ -1213,14 +1196,6 @@ def getPipeline(user, back=0):
         _anm = a.get("account_name", "")
         _lvi = gazetteer.view(a.get("geoname_id") or name2gid.get(_anm) or "",
                               a.get("location_note") or name2note.get(_anm) or "", loc)
-        # target_gifts only has current-year renewal asks — no historical targets
-        # exist, so suppress pipeline fields when viewing a past year (back > 0)
-        if back:
-            tg, tdate = {}, ""
-        else:
-            tg = targets.get((aid, ent)) or {}
-            tdate = (tg.get("expected_date") or "")[:10]
-        _chi = fy_win[ent][1][1]              # end of this entity's current window
         out[ent]["individuals"].append({"account_id": aid, "account_name": a.get("account_name", ""),
                                         "fr_poc": a.get("fr_poc", ""),
                                         # An individual's account type and funder type are both
@@ -1238,19 +1213,11 @@ def getPipeline(user, back=0):
                                         "prev_fy": s["prev_fy"], "cur_fy": s["cur_fy"],
                                         # Grant money this individual holds for the viewed
                                         # year — committed, and as an open ask. Where these
-                                        # are non-zero they SUPERSEDE cur_fy / target_amount
+                                        # are non-zero they SUPERSEDE cur_fy
                                         # for this donor's totals (the gift is payment
                                         # against the grant, not a second commitment).
                                         "grant_cur": ind_grant.get((ent, aid), 0.0),
-                                        "grant_open": ind_grant_open.get((ent, aid), 0.0),
-                                        "target_id": tg.get("target_id") or "",
-                                        "target_amount": float(tg.get("amount") or 0),
-                                        "target_date": tdate,
-                                        # Pipeline = ask DUE (dated by window end; overdue stays) and still
-                                        # live (open/asked) and not already met: a gift this window puts them
-                                        # in Committed, not both — a hand-made ask is never rolled forward.
-                                        "ask_due": bool(tdate and tdate <= _chi and not s["cur_fy"] and (tg.get("status") or "open") in ("open", "asked")),
-                                        "target_status": tg.get("status") or ""})
+                                        "grant_open": ind_grant_open.get((ent, aid), 0.0)})
     # Institution giving rollup — received donations for NON-Individual accounts that have NO
     # grant in that entity. A grant already surfaces the account in the grants section; this
     # catches institutions/foundations that GAVE without a grant record (e.g. a DAF gift like
@@ -1838,18 +1805,19 @@ def _open_tasks_by_account(name2id):
 
 
 def _next_gift_map():
-    """account_id -> {label, usd} for the forward-looking 'next gift' column:
-    an individual's target gift, else the account's largest live (non-rejected)
-    grant. Individuals' target gift takes precedence over any grant."""
-    out = {}
-    for t in webdb.rows("target_gifts"):
-        if (t.get("status") or "open") not in ("open", "asked"):
+    """account_id -> {label, usd} for the forward-looking 'next gift' column: an individual's
+    expected renewal (donor_renewal.next_gift) unless they hold a live grant, else the account's
+    largest live (non-rejected) grant."""
+    from datetime import date
+    out, gave, f, by_name = {}, donor_renewal.index(_donations()), _funnel(), contact_segments.live_grants(_rows("grants"))
+    for a in _rows("accounts"):
+        if a.get("type") != "Individual" or a["account_id"] not in gave \
+                or not donor_renewal.covers(a, by_name.get(a.get("account_name") or "", []), f, date.today()):
             continue
-        amt = float(t.get("amount") or 0)
-        cur = t.get("currency") or "USD"
-        mon = (t.get("expected_date") or "")[:7] or "Annual"
-        out[t["account_id"]] = {"label": _fmt_money(amt, cur) + " · " + mon,
-                                "usd": amt * (_ENG_USD_PER_INR if cur == "INR" else 1.0)}
+        nx = donor_renewal.next_gift(a, gave[a["account_id"]])
+        if nx:
+            out[a["account_id"]] = {"label": _fmt_money(nx["amount"], nx["currency"]) + " · " + nx["month"],
+                                    "usd": nx["amount"] * (_ENG_USD_PER_INR if nx["currency"] == "INR" else 1.0)}
     name2id = {a["account_name"]: a["account_id"] for a in _rows("accounts")}
     best = {}
     for g in _rows("grants"):
@@ -1875,7 +1843,7 @@ def _next_gift_map():
             parts = [p for p in (_fmt_money(amt, cur) if amt else "", stage, fy) if p]
             best[aid] = {"label": " · ".join(parts), "usd": usd}
     for aid, v in best.items():
-        out.setdefault(aid, v)  # target gift wins over grant
+        out.setdefault(aid, v)  # the expected renewal wins over a grant that is not live
     return out
 
 
@@ -1971,15 +1939,14 @@ def listDonors(user):
     def _contact(name: str) -> dict:
         return contact_by_account.get((name or "").strip().lower(), {})
     # Derived funnel stage per account (for the Stage filter / column). Prebuild maps once:
-    # the account's non-archived grants, and its highest open target-gift stage.
-    grants_by_name, ind_ask = contact_segments.stage_inputs(_rows("grants"), webdb.rows("target_gifts"))
+    # the account's non-archived grants, and what it gave by year.
+    grants_by_name, _gave = contact_segments.live_grants(_rows("grants")), donor_renewal.index(_donations())
     out = []
     for a in _rows("accounts"):
         c = _contact(a.get("account_name") or "")
         _gmi = _gm.get(a["account_id"], {})
         _agrants = grants_by_name.get(a.get("account_name", ""), [])
-        # RECEIVED cash this window, not the giving alias (see contact_segments.stage_for).
-        _derived = contact_segments.stage_for(a, _agrants, _gmi, ind_ask.get(a["account_id"], ""))
+        _derived = contact_segments.stage_for(a, _agrants, _gave.get(a["account_id"]))
         # Structured location, borrowed contact-first like the legacy string was: the account's
         # own geoname_id, else its contact's; the old free-text `location` is the fallback for a
         # row not yet backfilled. gazetteer.view resolves display + region in one shot.
@@ -2148,7 +2115,7 @@ def listContacts(user):
     _cl = webdb.rows("contact_lists")
     cid2lists, _seg = contact_segments.active_lists(_cl), contact_segments.compute(
         contacts=contacts, accounts=accts, donations=dons, contact_lists=_cl, account_people=webdb.rows("account_people"),
-        team=_rows("team"), grants=_rows("grants"), target_gifts=webdb.rows("target_gifts"), giving_maps=_gm)
+        team=_rows("team"), grants=_rows("grants"))
 
     # Contact "kind" — the shared classifier (webdb.contact_kinds); a filter, and
     # the definition of a "real" contact (everything but 'imported'). One source of
@@ -2569,203 +2536,6 @@ def _grants_for_account(accId):
 _ASK_STAGE_PROB, _ask_probability = grant_funnel.ASK_STAGE_PROB, grant_funnel.ask_probability
 
 
-def _asks(accId):
-    """One per-account pipeline of **asks** — grants and individual target gifts in a
-    single normalised shape, so the account page lists them together (the read-unify
-    half of Option A in the internal PIPELINE-MODEL-PLAN doc: one read path, two storage tables;
-    writes still route by `kind`). `raw` carries the full source row so the UI renders
-    each kind richly (FY columns for a grant, status buttons for a gift). Live asks first."""
-    out = []
-    _apoc = (webdb.one("accounts", "account_id", accId) or {}).get("fr_poc") or ""
-    for g in _grants_for_account(accId):
-        st = g.get("status") or ""
-        out.append({"kind": "grant", "id": g.get("grant_id") or "",
-                    "label": g.get("grant_name") or "Grant", "entity": g.get("entity") or "",
-                    "stage": st, "probability": _ask_probability(st),
-                    "grant_type": g.get("grant_type") or "",
-                    "owner": _apoc, "raw": g})
-    for t in webdb.rows("target_gifts", "account_id=?", (accId,)):
-        st = t.get("status") or "open"
-        out.append({"kind": "gift", "id": t.get("target_id") or "", "label": "Annual gift",
-                    "entity": t.get("entity") or "", "stage": st, "probability": _ask_probability(st),
-                    "owner": t.get("owner") or "", "raw": t})
-    out.sort(key=lambda a: 0 if grant_funnel.is_open_ask(a.get("stage")) else 1)
-    return out
-
-
-# ===== Target gifts (annual individual renewal asks) =====
-# For each individual donor: "ask them again, same time, same amount as last
-# year." Generated from giving history; surfaced as a task ~a month before.
-_TG_LEAD_DAYS = 35
-
-
-def _plus_one_year(basis_iso):
-    """The renewal ask date — exactly 12 months after the last gift (kept fixed,
-    so an overdue ask stays in its real window rather than jumping a year ahead)."""
-    from datetime import date
-    try:
-        y, m, d = [int(x) for x in basis_iso[:10].split("-")]
-        return date(y + 1, m, min(d, 28)).isoformat()
-    except Exception:
-        return None
-
-
-def recomputeTargetGifts(user="system"):
-    """Renewal target ask for every account with giving history and NO live grant
-    (a live grant IS the ask). Individuals → last gift amount, ask dated **12
-    months later**. Institutions → last grant amount, cadence 'Annual' (blank date)."""
-    accts = {a["account_id"]: a for a in _rows("accounts") if not str(a.get("archived") or "").strip()}
-    name2id = {a.get("account_name"): aid for aid, a in accts.items()}
-    live, grant_amt = set(), {}
-    for g in _rows("grants"):
-        if str(g.get("archived") or "").strip():
-            continue
-        aid = g.get("account_id") or name2id.get(g.get("account") or "")
-        if not aid:
-            continue
-        if (g.get("status") or "").strip().lower() in _LIVE_GRANT_STATUS:
-            live.add(aid)
-        amtf = 0.0
-        for fld in ("fy27_amount", "fy26_amount"):
-            try:
-                amtf = max(amtf, float(re.sub(r"[^\d.\-]", "", str(g.get(fld) or "0")) or 0))
-            except ValueError:
-                pass
-        if amtf and (aid not in grant_amt or amtf > grant_amt[aid][0]):
-            grant_amt[aid] = (amtf, (g.get("currency") or "USD").strip() or "USD", (g.get("entity") or "").strip())
-    def _ent_of(dn):
-        e = (dn.get("entity") or "").strip()
-        return e or ("AF USA" if (dn.get("currency") or "USD") == "USD" else "AF India")
-    # Latest gift per (account, entity) — a two-entity donor yields a target in each.
-    latest_don_ent = {}
-    for dn in _donations():
-        aid = dn.get("account_id")
-        # The donor's own gift, in the bank: not an employer's match, not money still on its way.
-        if aid not in accts or account_gifts.kind(dn) != account_gifts.GIFT:
-            continue
-        dt = (dn.get("date") or "")[:10]
-        if not dt:
-            continue
-        k = (aid, _ent_of(dn))
-        if k not in latest_don_ent or dt > latest_don_ent[k]["_dt"]:
-            latest_don_ent[k] = dict(dn, _dt=dt)
-    # Desired target per (aid, ent): (amount, expected_date, basis_date).
-    desired = {}
-    for aid, a in accts.items():
-        if aid in live:
-            continue
-        # Renewal-ask targets are for INDIVIDUAL donors only — one per entity they
-        # gave in, dated to the anniversary. Institutions/companies don't get an
-        # auto target: they go through the prospect → grant-application flow, so a
-        # standing "renewal ask" would be noise. (The GC loop below removes any
-        # institutional targets that were auto-created before this rule.)
-        if a.get("type") != "Individual":
-            continue
-        for (kaid, ent), dn in latest_don_ent.items():
-            if kaid != aid:
-                continue
-            amt = float(dn.get("amount") or 0)
-            if amt > 0:
-                desired[(aid, ent)] = (amt, _plus_one_year(dn["_dt"]) or "", dn["_dt"])
-    existing = {(t.get("account_id"), (t.get("entity") or "")): t for t in webdb.rows("target_gifts")}
-    # Drop auto targets no longer wanted (live grant, or entity no longer given to).
-    with webdb._conn() as c:
-        for (aid, ent), t in existing.items():
-            if str(t.get("manual") or "") == "1":
-                continue
-            if aid in live or (aid, ent) not in desired:
-                c.execute("DELETE FROM target_gifts WHERE target_id=?", (t.get("target_id") or (aid + ":" + ent),))
-    n = 0
-    # Asks someone removed. Deleting the row is not enough on its own: this job recreates an ask for
-    # any donor who has given and has no live grant, so a deleted ask reappeared the same night.
-    deleted = _target_gifts.deleted_since()
-    for (aid, ent), (amt, exp, basis_date) in desired.items():
-        prev = existing.get((aid, ent))
-        if prev and str(prev.get("manual") or "") == "1":
-            continue  # manually edited — leave it alone
-        # Suppressed only for the gift it was based on: a donation that arrives AFTER the deletion
-        # justifies a genuinely new ask, so the removal expires rather than silencing the donor.
-        if _target_gifts.suppressed(deleted, aid, ent, basis_date):
-            continue
-        cur = "INR" if ent == "AF India" else "USD"   # currency follows entity
-        owner = _token_for("VDP" if ent == "AF USA" else "SA")   # AF USA lead / India FR lead
-        status = prev.get("status") if (prev and prev.get("expected_date") == exp
-                                        and (prev.get("status") or "open") != "open") else "open"
-        tid = aid + ":" + ent
-        dn = latest_don_ent.get((aid, ent), {})
-        row = {"target_id": tid, "account_id": aid, "contact_id": dn.get("contact_id") or "",
-               "amount": amt, "currency": cur, "entity": ent, "expected_date": exp,
-               "basis_date": basis_date, "basis_amount": amt, "status": status or "open",
-               "owner": owner, "manual": "0", "updated_by": "system", "updated_at": webdb.now_iso()}
-        webdb.update_fields("target_gifts", "target_id", tid, row) if prev else webdb.insert("target_gifts", row)
-        n += 1
-    return {"accounts": len(accts), "targets": n}
-
-
-def _target_gift_items(accId=None):
-    """Open target gifts as todo items. An ask beyond the lead window (~a month before)
-    is returned marked `near_term=False` rather than dropped — see _todo_item."""
-    from datetime import date, timedelta
-    today = date.today()
-    soon = today + timedelta(days=_TG_LEAD_DAYS)
-    id2name = {a["account_id"]: a.get("account_name", "") for a in _rows("accounts")}
-    out = []
-    for t in webdb.rows("target_gifts"):
-        if (t.get("status") or "open") != "open":
-            continue
-        if accId and t.get("account_id") != accId:
-            continue
-        exp = (t.get("expected_date") or "")[:10]
-        try:
-            ed = date.fromisoformat(exp)
-        except Exception:
-            continue
-        cur = t.get("currency") or "USD"
-        out.append({"store": "target_gift", "task_id": "TG-" + (t.get("target_id") or t["account_id"]),
-                    "account_id": t["account_id"], "account_name": id2name.get(t["account_id"], ""),
-                    "owner": t.get("owner", ""),
-                    "amount": float(t.get("amount") or 0), "currency": cur,
-                    "text": (f"Annual ask: target {_fmt_money(float(t.get('amount') or 0), cur)} "
-                             f"by {ed.strftime('%b %Y')} (gave {_fmt_money(float(t.get('basis_amount') or 0), cur)} "
-                             f"on {t.get('basis_date','')})"),
-                    "deadline": exp, "evidence": "", "source": "target_gift", "status": "open",
-                    "near_term": ed <= soon})
-    return out
-
-
-def saveTargetGift(user, accId, entity="", amount=None, expected_date=None, owner=None):
-    """Add or edit a target ask for one (account, entity). One row per entity, so a
-    two-entity donor can carry both an AF India and an AF USA target. Currency
-    follows entity (India→INR, US→USD); a manual row survives the nightly recompute."""
-    ent = (entity or "").strip()
-    if not ent:                                         # infer from the latest gift
-        last_don = max((d for d in _donations() if d.get("account_id") == accId),
-                       key=lambda d: str(d.get("date") or ""), default={})
-        ent = last_don.get("entity") or ("AF India" if last_don.get("currency") == "INR" else "AF USA")
-    ent = "AF India" if "india" in ent.lower() else "AF USA"
-    ccy = "INR" if ent == "AF India" else "USD"
-    tid = accId + ":" + ent
-    prev = webdb.one("target_gifts", "target_id", tid)
-    fields = {"manual": "1", "updated_by": user, "updated_at": webdb.now_iso()}
-    if amount not in (None, ""):
-        fields["amount"] = float(re.sub(r"[^\d.\-]", "", str(amount)) or 0)
-    if expected_date is not None:                       # "" clears the date → Annual cadence
-        fields["expected_date"] = str(expected_date)[:10] if expected_date else ""
-    if owner:
-        fields["owner"] = owner
-    if prev:
-        webdb.update_fields("target_gifts", "target_id", tid, fields)
-    else:
-        amt = fields.get("amount", 0.0)
-        webdb.insert("target_gifts", {
-            "target_id": tid, "account_id": accId, "contact_id": "", "amount": amt,
-            "currency": ccy, "entity": ent, "expected_date": fields.get("expected_date", ""),
-            "basis_date": "", "basis_amount": amt, "status": "open", "manual": "1",
-            "owner": fields.get("owner") or _token_for("VDP" if ent == "AF USA" else "SA"),
-            "updated_by": user, "updated_at": webdb.now_iso()})
-    return {"ok": True, "target_id": tid}
-
-
 def _todo_item(store, *, task_id, account_id="", account_name="", owner="",
                text="", deadline="", evidence="", source="", status="open",
                near_term=True, **extra):
@@ -2774,7 +2544,7 @@ def _todo_item(store, *, task_id, account_id="", account_name="", owner="",
     keys (question_id, grant_id).
 
     `near_term` marks the items that are due, overdue, or undated — the ones a task list
-    should lead with. Lanes with a horizon (target gifts, grant submission deadlines,
+    should lead with. Lanes with a horizon (grant submission deadlines,
     scheduled meetings) set it False for anything further out. Those used to be DROPPED
     from the global list, which meant an account page could show a task the Tasks page
     never did, and there was no single place to see everything pending. They are returned
@@ -2902,14 +2672,12 @@ def _build_todos(accId=""):
         nm = acc["account_name"] if acc else ""
         items = [t for t in items
                  if t.get("account_id") == accId or (nm and t.get("account_name") == nm)]
-        items += _target_gift_items(accId)            # this account's renewal target (always)
         items += _grant_deadline_items(accId)         # this account's grant submission deadlines
         items += _meeting_items(accId)                # this account's update meetings (prep / review)
     else:
         # Tagging tasks (unlinked -fr channels + attribution questions) only show
         # in the global list — they have no account yet (that's what they resolve).
         items += task_tagging.items()
-        items += _target_gift_items(None)             # renewals due within the lead window
         items += _grant_deadline_items(None)          # submission deadlines within the lead window
         items += _meeting_items(None)                 # meeting prep (≤7d) + overdue reviews
     # Closest deadline first across every view that renders todos; undated last.
@@ -2987,7 +2755,7 @@ def resolveQuestion(user, questionId, note=""):
 
 def bulkTaskAction(user, action, items, value=""):
     """One bulk dispatcher for the task list views. action ∈
-      done     → complete each (tasks/followup/target_gift/L4; reporting SKIPPED: proof is per item)
+      done     → complete each (tasks/followup/L4; reporting SKIPPED: proof is per item)
       cancel   → close manual / L4 tasks as Cancelled (not done; reporting is cancelled singly)
       reassign → set assignee=value on manual tasks
       due      → set deadline=value on manual tasks / reporting rows
@@ -3007,8 +2775,6 @@ def bulkTaskAction(user, action, items, value=""):
                     continue
                 elif store == "followup":
                     resolveQuestion(user, tid, "")
-                elif store == "target_gift":
-                    _target_gifts.setTargetGiftStatus(user, tid.replace("TG-", ""), "asked")
                 elif store == "tasks":
                     setTaskStatus(user, tid, "Done")
                 elif store == "concern":
@@ -3027,7 +2793,7 @@ def bulkTaskAction(user, action, items, value=""):
                 elif store == "account_tasks":
                     setAccountTaskOwner(user, tid, v)
                 else:
-                    continue  # followup/reporting/target_gift owners aren't directly assignable
+                    continue  # followup/reporting owners aren't directly assignable
             elif action == "due":
                 v = (value or "").strip()
                 if store == "tasks":
@@ -3281,12 +3047,9 @@ def getDonorFull(user, accId):
     p["feed"], p["people"], p["fundraisers"] = _activity_feed(accId), account_people.for_account(accId), fundraiser_links.for_account(accId, {c.get("contact_id") for c in p["contacts"]})   # people: who to talk to (account_people.py); fundraisers: fundraiser_links.py
     p["institution"] = _institution_rollup(p["account"])
     _pa = p["account"]
-    # Derived funnel position for the stage chip (Committed/Pipeline/Lapsed/stored/Contact).
-    _cf, _pf = _acct_giving_windows((p.get("donations") or {}).get("rows") or [])
-    _tgs = [t for t in webdb.rows("target_gifts") if t.get("account_id") == accId]
-    _ind_ask = "asked" if any((t.get("status") or "") == "asked" for t in _tgs) \
-        else ("open" if any((t.get("status") or "") == "open" for t in _tgs) else "")
-    p["derived_stage"] = _account_stage(_pa, p.get("grants", []), _cf, _pf, ind_ask=_ind_ask)
+    # Derived funnel position for the stage chip, and the Renewal box of a donor who gives without a grant.
+    _dr = donor_renewal.for_page(_pa, p.get("grants", []), _donations())
+    p["derived_stage"], p["renewal"] = _account_stage(_pa, p.get("grants", []), _dr["stage"]), _dr["box"]
     # Funder type for the header chip — rolled up from the account's live grants, exactly
     # as the Accounts list and Giving page do it (funder_type owns the rule).
     p["funder_type"] = funder_type.for_account(
@@ -3294,11 +3057,6 @@ def getDonorFull(user, accId):
     # Needs attention, grouped by grant: the flags Giving counts, each with its grant page box.
     p["issues"] = grant_view.getAccountIssues(user, accId)
     p["cost_centres"] = _account_cost_centres(p["account"].get("account_name", ""))
-    # All target asks for this account — one per entity (AF India / AF USA).
-    p["target_gifts"] = sorted((t for t in webdb.rows("target_gifts") if t.get("account_id") == accId),
-                               key=lambda t: t.get("entity") or "")
-    # Unified asks (grants + target gifts) for the account's "Asks" tab.
-    p["asks"] = _asks(accId)
     # Flag: an institution/foundation/company that GAVE money but has NO grant record. The
     # gift still rolls up on Giving, but a grant should be created so it's tracked properly.
     # (Individuals give gifts, not grants, so they're never flagged.)
@@ -3643,11 +3401,7 @@ def getContactFull(user, cid):
             # guard the "Mark as prospect" affordance (a donor/pipeline account never
             # gets re-marked a prospect; it gets "Open an ask" instead).
             _agr = [g for g in _rows("grants") if (g.get("account") or "") == acct.get("account_name", "")]
-            _acf, _apf = _acct_giving_windows((getDonations(user, acct.get("account_id", "")) or {}).get("rows") or [])
-            _atgs = [t for t in webdb.rows("target_gifts") if t.get("account_id") == acct.get("account_id", "")]
-            _aia = "asked" if any((t.get("status") or "") == "asked" for t in _atgs) \
-                else ("open" if any((t.get("status") or "") == "open" for t in _atgs) else "")
-            p["account_derived_stage"] = _account_stage(acct, _agr, _acf, _apf, ind_ask=_aia) if acct.get("type") == "Individual" else ""
+            p["account_derived_stage"] = _account_stage(acct, _agr, donor_renewal.for_page(acct, _agr, _donations())["stage"]) if acct.get("type") == "Individual" else ""
             p["account_id_primary"] = acct.get("account_id", "")
             p["account_type"] = acct.get("type", "")
     return p
@@ -4139,15 +3893,6 @@ def getMyTasks(user):
                     "title": d["text"], "account": d["account_name"],
                     "account_id": d["account_id"], "grant": d["grant_name"],
                     "grant_id": d["grant_id"], "deadline": d["deadline"], "status": "open"})
-    # Renewal asks (target gifts) within the lead window, owned by me.
-    for t in _target_gift_items(None):
-        owners = [x.strip().upper() for x in str(t.get("owner", "")).split(",") if x.strip()]
-        if me and me.upper() not in owners:
-            continue
-        out.append({"store": "target_gift", "task_id": t.get("task_id"),
-                    "title": t.get("text", ""), "account": t.get("account_name", ""),
-                    "account_id": t.get("account_id"), "grant": "",
-                    "deadline": t.get("deadline", ""), "status": "open"})
     # Closest deadline first; undated tasks sink to the bottom.
     out.sort(key=lambda t: (not (t.get("deadline") or ""), str(t.get("deadline") or "")))
     _attach_events(out)
@@ -7476,28 +7221,23 @@ def promoteDiscoveries(user, limit=400):
 
 
 # Funnel sets (code defaults, overlaid by the Lists admin) live in grant_funnel.
-_LIVE_GRANT_STATUS = grant_funnel.LIVE_GRANT_STATUS
 _STAGE_COMMITTED, _STAGE_PIPELINE = grant_funnel.STAGE_COMMITTED, grant_funnel.STAGE_PIPELINE
 _STAGE_CULTIVATION, _funnel = grant_funnel.STAGE_CULTIVATION, grant_funnel.funnel
 
 
-def _account_stage(acc, grants, cur_fy=0.0, prev_fy=0.0, today=None, ind_ask=""):
+def _account_stage(acc, grants, gave="", today=None):
     """Derived funnel position for ONE account — never stored, computed at read time
     so it can't go stale (the internal STAGE-MODEL-PLAN doc, §2.2). Precedence, highest wins:
-      Committed > Pipeline > Cultivation > Lapsed > Deprioritized > Contact.
+      Committed > Pipeline > Cultivation > Renewals > Lapsed > Deprioritized > Contact.
     `Deprioritized` = we decided not to pursue this funder (a grant with status
     "Deprioritized"); it outranks Contact so DIV/Dharma/Elevate-type "we passed" funders
     are visible and filterable, not silently dropped back to Contact. Distinct from a
     Rejected grant (they declined us), which carries no dedicated account state.
-    `grants` = the account's grant rows; `cur_fy`/`prev_fy` = its giving in the current
-    / previous window (Individuals only). A committed grant with a blank or future
-    end_date counts as current; only a *past* end_date (or, for Individuals, prev>0 &
-    cur==0) reads as Lapsed — so missing dates never produce a false 'Lapsed'.
-    `ind_ask` = the individual's highest open target-gift stage: ``"asked"`` (actively
-    solicited → **Pipeline**, the individual equivalent of a live proposal) or ``"open"``
-    (intend to ask → **Cultivation**). Either outranks Lapsed — a lapsed donor we're
-    re-soliciting is being worked, not dormant. (Stored posture fully retired — the pre-ask
-    chase is a 'Qualified lead' ask now.)"""
+    `grants` = the account's grant rows. A committed grant with a blank or future end_date
+    counts as current; only a *past* end_date reads as Lapsed, so a missing date never
+    produces a false 'Lapsed'. `gave` = donor_renewal.standing, what an Individual's gifts say:
+    Committed (gave this year), Renewals (last year, not yet this year) or Lapsed (before that,
+    or Not renewing). A live ask outranks the last two: they are being worked."""
     from datetime import date
     today = today or date.today().isoformat()
     is_ind = (acc.get("type") or "") == "Individual"
@@ -7514,15 +7254,15 @@ def _account_stage(acc, grants, cur_fy=0.0, prev_fy=0.0, today=None, ind_ask="")
     pipeline = [g for g in active if _st(g) in f["pipeline"]]
     cultivation = [g for g in active if _st(g) in f["cultivation"]]
     committed_now = [g for g in approved if not _ended(g)]   # blank end_date = still current
-    if committed_now or (is_ind and cur_fy > 0):
+    if committed_now or (is_ind and gave == "Committed"):
         return "Committed"
-    if pipeline or (is_ind and ind_ask == "asked"):          # live proposal / actively solicited
+    if pipeline:                            # live proposal
         return "Pipeline"
-    if cultivation or (is_ind and ind_ask == "open"):        # early ask = being worked
+    if cultivation:                         # early ask = being worked
         return "Cultivation"
     if is_ind:
-        if prev_fy > 0 and cur_fy == 0:
-            return "Lapsed"
+        if gave:
+            return gave
     elif approved:                          # org had committed grant(s), all now ended
         return "Lapsed"
     # An 'out'-with-label status (e.g. Deprioritized = "we passed") surfaces as its own
@@ -7531,36 +7271,6 @@ def _account_stage(acc, grants, cur_fy=0.0, prev_fy=0.0, today=None, ind_ask="")
     if out:
         return f["out_labels"][_st(out[0])]
     return "Contact"   # stored posture retired — pre-ask chase is a 'Qualified lead' ask now
-
-
-def _fy_window_bounds(ent, today=None):
-    """((prev_lo, prev_hi), (cur_lo, cur_hi)) giving windows — AF USA on the calendar
-    year, AF India on the Apr-Mar fiscal year. Dates-only mirror of
-    getPipeline._fy_windows; used for the derived Committed/Lapsed signal."""
-    from datetime import date
-    t = today or date.today()
-    y = t.year
-    if ent == "AF USA":
-        return ((f"{y-1}-01-01", f"{y-1}-12-31"), (f"{y}-01-01", f"{y}-12-31"))
-    cs = y if t.month >= 4 else y - 1
-    return ((f"{cs-1}-04-01", f"{cs}-03-31"), (f"{cs}-04-01", f"{cs+1}-03-31"))
-
-
-def _acct_giving_windows(donations):
-    """(cur_fy, prev_fy) total giving across an account's donations, each scored in
-    its own entity's window — the Individual Committed/Lapsed input to _account_stage."""
-    cur = prev = 0.0
-    for d in (donations or []):
-        dt = str(d.get("date") or "")[:10]
-        if not dt:
-            continue
-        (plo, phi), (clo, chi) = _fy_window_bounds(d.get("entity") or "")
-        amt = float(d.get("amount") or 0)
-        if clo <= dt <= chi:
-            cur += amt
-        if plo <= dt <= phi:
-            prev += amt
-    return cur, prev
 
 
 def _is_cultivation(a, gst):
@@ -8107,7 +7817,7 @@ RPC = {f.__name__: f for f in [
     declineCalendar, ingestCalendar, revokeGmail, tokenScopes, bulkSetGrantStatus,
     getLists, saveListOption, setListOptionActive, reorderList,
     recomputeEngagement, grant_fields.writeGrantFields,
-    recomputeTargetGifts, _target_gifts.setTargetGiftStatus, _target_gifts.deleteTargetGift, saveTargetGift,
+    donor_renewal.setDonorRenewal,
     bulkSetInlineField, mergeHighConfidenceDuplicates,
     migrateGrantFunnel, getHostOptions, morningPreview, sendTestDMs,
     getDriveTree, getCommsEngagements, detectCommsEngagements, assistantChat,

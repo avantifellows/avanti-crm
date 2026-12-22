@@ -184,7 +184,7 @@ phases of one relationship, so they share one column spine in the same order:
 
 - **Heat** = the engagement badge (accounts/contacts) or the **cultivation Stage**
   (Opportunities) — same slot.
-- **Next gift** = the forward-looking ask: a target gift (individuals), the top
+- **Next gift** = the forward-looking ask: the expected renewal (`donor_renewal.py`, individuals), the top
   live grant + stage + FY (institutions), or potential + timeline (cultivation).
 - **Giving to date** = actuals (donors only).
 - Entity-specific detail beyond the spine lives on the detail page, not the table.
@@ -260,7 +260,7 @@ tiles; Drive / Merge / Unarchive beside the name) → **Needs attention** (group
 this was the rail) → **People** (the contacts table with the Role dropdown, + Contact and Assign
 existing, then the *Who to talk to* card) → **Asks and grants** (+ Add ask; a `ui_table.js` table
 whose rows link to their grant, with a Flags column and an **Open grant →** button) → **Giving**
-(Giving page ↗, donations, workplace matches) → Fundraisers · Reporting · Meetings and events ·
+(for a donor with no live grant, their Renewal box first; Giving page ↗, donations, workplace matches) → Fundraisers · Reporting · Meetings and events ·
 Comms · Notes → **Summary** and **Activity**. An individual's page puts Giving before Asks and drops
 People, Reporting and Comms when empty.
 

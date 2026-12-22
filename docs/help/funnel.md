@@ -6,7 +6,7 @@ you ever setting a "stage" by hand.
 ## The flow
 
 > **A person** (contact) → tied to **a funder** (account) → you **Mark for outreach** →
-> an **ask** (grant or target gift) climbs the stages → **Approved** → the account reads
+> an **ask** (a grant) climbs the stages → **Approved** → the account reads
 > **Committed** → money lands → tagged in **Bank Recon** → counts as **giving**.
 
 ## Step by step

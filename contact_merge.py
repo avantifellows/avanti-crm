@@ -7,7 +7,7 @@ Every table with a `contact_id` column, and what a merge does with it:
   contact_phones        UNION — the dup's numbers join the keeper's (one row per contact,
                         deduped on the last ten digits by contact_phones.normalize), then the
                         dup's row goes. Before this, a merge orphaned the dup's phone.
-  target_gifts          REPOINT — a gift target set on the dup now belongs to the keeper.
+  target_gifts          REPOINT — retired (donor_renewal.py), kept until the table goes.
   donation_aliases      REPOINT — so the next import of that alias attributes to the keeper.
   google_contact_links  REPOINT per owner where the keeper has no link of its own, with the
                         push hash cleared so the next push rewrites that Google person as the

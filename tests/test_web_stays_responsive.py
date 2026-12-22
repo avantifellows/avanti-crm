@@ -75,7 +75,7 @@ def test_a_derived_table_missing_from_sqlite_is_imported_even_if_unchanged(tmp_p
 
 def test_startup_and_daily_work_runs_in_a_niced_child_not_in_the_web_process():
     src = inspect.getsource(server._daily_loop)
-    for heavy in ("refresh_derived", "recomputeEngagement", "recomputeTargetGifts",
+    for heavy in ("refresh_derived", "recomputeEngagement",
                   "recomputeDossiers", "classifyCommsPosts", "stripe_api_import", "post_boot_refresh"):
         assert heavy not in src, f"{heavy} is back in the web process"
     assert 'run_child("startup")' in src and 'run_child("daily")' not in src   # cron owns daily work
@@ -102,12 +102,11 @@ def test_giving_can_load_without_the_needs_counts(monkeypatch):
 
 
 def test_a_restart_skips_the_slow_recomputes():
-    """Engagement (114 s) and target gifts (35 s) kept pages slow for four minutes after every
-    deploy on the swapping 1 GB VM (Nov 2026). They are nightly-chain steps only."""
+    """Engagement (114 s) kept pages slow for four minutes after every
+    deploy on the swapping 1 GB VM (Nov 2026). It is a nightly-chain step only."""
     start = inspect.getsource(housekeeping.startup)
-    for slow in ("recomputeEngagement", "recomputeTargetGifts"):
-        assert slow not in start.split('"""')[-1]
-    assert {"engagement", "target_gifts"} <= set(housekeeping.STEPS)
+    assert "recomputeEngagement" not in start.split('"""')[-1]
+    assert "engagement" in housekeeping.STEPS
     assert "post_boot_refresh" in start
 
 

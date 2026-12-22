@@ -48,7 +48,7 @@ any data file. Git history is forever: a leaked line cannot be taken back by a l
 ## Read these, in order
 1. **[README.md](README.md)** — what it is, how to run it locally, the one big idea (the web app's
    SQLite database is the source of truth).
-2. **[docs/MODULES.md](docs/MODULES.md)** — accounts, contacts, grants, target gifts, champions,
+2. **[docs/MODULES.md](docs/MODULES.md)** — accounts, contacts, grants, donor renewals, champions,
    dossier, recon, the lifecycle (a *derived* funnel on `accounts.stage`: Contact → Cultivation →
    Pipeline → Committed=Donor → Lapsed).
 3. **[docs/DESIGN.md](docs/DESIGN.md)** — the UI: three-area toolbar (search · Filters popover ·

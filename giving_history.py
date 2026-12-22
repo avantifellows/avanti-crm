@@ -61,7 +61,7 @@ def _worded(move: dict | None, body: dict) -> dict | None:
 
 
 def entity_currency(entity: str) -> str:
-    return "INR" if entity == "AF India" else "USD"   # the rule server.py uses for target gifts
+    return "INR" if entity == "AF India" else "USD"   # as donor_renewal.currency
 
 
 def _days(iso: str, today: date) -> int | None:

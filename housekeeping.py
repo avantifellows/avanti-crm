@@ -61,10 +61,10 @@ def _refresh():
 def startup():
     """After a restart: pick up the newest pipeline tables and the live budget-app feeds.
 
-    Only the cheap, time-sensitive steps. Engagement (114 s) and target gifts (35 s) used to
+    Only the cheap, time-sensitive steps. Engagement (114 s) used to
     run here too, and on a 1 GB VM already deep in swap they kept every page 10-40x slow for
     the first four minutes after each deploy (Nov 2026). They run in `daily` at 05:30 IST; a
-    deploy that changes their scoring can run `recomputeEngagement` / `recomputeTargetGifts`
+    deploy that changes their scoring can run `recomputeEngagement`
     by hand. The budget pull is here, not in the web process, for the same reason: it took
     ~45 s of the web app's interpreter. server._daily_loop clears the budget caches after."""
     import budget_api
@@ -95,7 +95,7 @@ def _stories():
 #   money chain:   80g_receipts (after razorpay, so an RP receipt finds its Razorpay gift),
 #                  fundraiser_digest (after razorpay and stripe; the 13:00 UTC run sends the summaries)
 #   nightly chain: refresh, instructions, calendar, comms_classify -> (promote, media, ...) ->
-#                  engagement, target_gifts, student_stories, summaries
+#                  engagement, student_stories, summaries
 # calendar and comms_classify run before promote/media_library/signature so that night's new
 # contacts and tagged posts are seen by them (they ran at 05:30 IST, after, until Nov 2026).
 STEPS = {
@@ -110,7 +110,6 @@ STEPS = {
     "calendar": lambda: _server().ingestCalendar("system"),
     "comms_classify": lambda: _server().classifyCommsPosts("system", 300),
     "engagement": lambda: _server().recomputeEngagement()["tiers"],
-    "target_gifts": lambda: _server().recomputeTargetGifts(),
     "student_stories": _stories,   # after comms_classify, so a story post's donor tag is there
     "summaries": lambda: __import__("summaries").run(nightly=True),
     # Mondays only (the nightly chain gates it): each person's overdue tasks + reports, by email.

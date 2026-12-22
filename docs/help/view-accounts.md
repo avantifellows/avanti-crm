@@ -7,7 +7,7 @@ for most work: find a funder, open it, act.
 
 ## What it's for
 
-One scannable list of accounts with their derived **Stage** (Committed / Pipeline / Cultivation /
+One scannable list of accounts with their derived **Stage** (Committed / Pipeline / Cultivation / Renewals /
 Lapsed / Contact), **Funder type**, owner (FR POC), engagement score, lifetime received, location, and
 the next action. The **Institutional / Individual** tabs split organisations from individual donors.
 

@@ -33,20 +33,20 @@ def test_account_stage_derivation():
     # or (Individual) gave in the current window.
     assert server._account_stage(F, [{"status": "Approved", "end_date": "2027-03-31"}], today=T) == "Committed"
     assert server._account_stage(F, [{"status": "Approved", "end_date": ""}], today=T) == "Committed"
-    assert server._account_stage(I, [], cur_fy=5000, today=T) == "Committed"
-    # Pipeline: live but uncommitted (a live proposal, or an individual actively solicited).
+    assert server._account_stage(I, [], "Committed", today=T) == "Committed"
+    # Pipeline: live but uncommitted (a live proposal, whoever it is to).
     assert server._account_stage(F, [{"status": "Sent"}], today=T) == "Pipeline"
-    assert server._account_stage(I, [], today=T, ind_ask="asked") == "Pipeline"
-    # Cultivation: an early-stage ask is being worked (outreach/conversation/concept), or an
-    # individual we intend to ask (open target gift). Outranks Lapsed — being re-worked.
+    assert server._account_stage(I, [{"status": "Sent"}], "Lapsed", today=T) == "Pipeline"
+    # Cultivation: an early-stage ask is being worked (outreach/conversation/concept).
+    # Outranks Renewals and Lapsed — being re-worked.
     assert server._account_stage(F, [{"status": "Qualified lead"}], today=T) == "Cultivation"
     assert server._account_stage(F, [{"status": "In conversation"}], today=T) == "Cultivation"
-    assert server._account_stage(I, [], today=T, ind_ask="open") == "Cultivation"
-    assert server._account_stage(I, [], prev_fy=3000, cur_fy=0, today=T, ind_ask="open") == "Cultivation"
-    # Lapsed: org whose committed grant's term has ended; individual who gave last
-    # window but not this one.
+    assert server._account_stage(I, [{"status": "Qualified lead"}], "Renewals", today=T) == "Cultivation"
+    # Lapsed: org whose committed grant's term has ended. An individual follows their gifts
+    # (donor_renewal.standing): Renewals the year after one, Lapsed after that.
     assert server._account_stage(F, [{"status": "Signed", "end_date": "2024-03-31"}], today=T) == "Lapsed"
-    assert server._account_stage(I, [], prev_fy=3000, cur_fy=0, today=T) == "Lapsed"
+    assert server._account_stage(I, [], "Renewals", today=T) == "Renewals"
+    assert server._account_stage(I, [], "Lapsed", today=T) == "Lapsed"
     # Stored posture retired — with nothing live/lapsed/cultivation it's a plain Contact.
     assert server._account_stage({"type": "Foundation", "stage": "Prospect"}, [], today=T) == "Contact"
     assert server._account_stage({"type": "Foundation", "stage": "Nurture"}, [], today=T) == "Contact"

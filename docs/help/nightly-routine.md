@@ -30,7 +30,7 @@ Here's what it does, in plain English.
   and the run won't guess a name or organisation it can't read from the address. See
   [Contacts](page:view-contacts).
 - **Activity feed** — the recent email/meeting history shown on each account and contact.
-- **Dated tasks** — report deadlines, annual asks, grant submission deadlines and meeting prep
+- **Dated tasks** — report deadlines, grant submission deadlines and meeting prep
   all surface on [Tasks](page:view-tasks) as their date approaches, and clear themselves when
   resolved. (The old "awaiting reply" items — one per unanswered inbound email — were retired in
   September 2026: they never appeared on the Tasks page, and most weren't donor mail at all.)

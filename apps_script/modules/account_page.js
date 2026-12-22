@@ -19,8 +19,8 @@
 // Giving page in Giving, KB in Summary). Every field still edits in place, through the same RPCs
 // as before: nothing new is stored.
 
-// Old tab names still arrive from elsewhere (window._dTab='comms' from the Comms plan grid,
-// 'giving' when a target gift is opened from Tasks): each now jumps to its section.
+// Old tab names still arrive from elsewhere (window._dTab='comms' from the Comms plan grid):
+// each now jumps to its section.
 // The 18 Dec keys (atasks, agrants…) still arrive from old links: each maps to its box.
 var _A_TAB={overview:'attention',tasks:'tasks',giving:'grants',reporting:'reporting',events:'meetings',
   comms:'comms',contacts:'people',activity:'activity',fundraisers:'fundraisers',
@@ -30,9 +30,7 @@ var _A_TAB={overview:'attention',tasks:'tasks',giving:'grants',reporting:'report
 function renderDonor(aid){busy();run('getDonorFull',[aid],function(p){
   p._aid=aid;window._dP=p;
   if(window._scrollToActivity){window._scrollToActivity=false;window._dTab='activity';}
-  if(window._openTg)window._dTab='giving';
   _drawDonor();
-  if(window._openTg){var _tg=window._openTg;window._openTg=null;_tgEditScroll(_tg,aid);}
 });}
 // Kept for callers of the old tabs: opens and scrolls to that section.
 function _dTabSet(t){var k=_A_TAB[t]||t;if(window._pgJump)_pgJump(k);}
@@ -150,7 +148,8 @@ function _drawDonor(){
   todos.sort(function(x,y){var xd=x.deadline||'9999',yd=y.deadline||'9999';return xd<yd?-1:xd>yd?1:0;});
   var nextT=todos[0];var engChip=_engBadge(a.engagement,a.engagement_tier,true)||'';
   var iss=p.issues||{};   // grant_view.getAccountIssues: Needs attention, grouped by grant
-  var addAsk='_addAskFor(\''+aesc(a.account_name||'')+'\',\''+esc(aid)+'\',\''+esc(a.account_type||a.type||'')+'\')';
+  var renRows=(p.renewal&&p.renewal.rows)||[];
+  var addAsk='_grantQuickCreate(\''+aesc(a.account_name||'')+'\',\''+esc((renRows[0]||{}).entity||'')+'\')';
   var jump=function(k,label,title){return '<a onclick="_pgJump(\''+k+'\')" class="text-teal-700 hover:underline cursor-pointer"'+(title?' title="'+aesc(title)+'"':'')+'>'+label+'</a>';};
 
   // ── Header: name, chips, one meta line, one summary line. Drive / Merge / Unarchive beside it.
@@ -256,7 +255,7 @@ function _drawDonor(){
     '</div><div class="mb-4">'+_acctPeopleCard()+'</div>';
 
   // ── Asks and grants: every row opens its grant page ──
-  var _tgs=p.target_gifts||[];var nAsks=gActive.length+_tgs.length;
+  var nAsks=gActive.length;
   // ui_table.js: on a phone each grant stacks into a card. Flags: its open count from Needs attention.
   var gTable=gActive.length?table([
     {label:'Grant',kind:'lead',cell:function(g){var sub=[esc(g.grant_code||''),esc(g.entity||'')].filter(Boolean).join(' · ');
@@ -277,7 +276,6 @@ function _drawDonor(){
   if(p.needs_grant_record)grantsSec+='<div class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">⚠ This account has received gifts but has <b>no grant record</b>. The giving still rolls up; add a grant so it\u2019s tracked.</div>';
   if(!nAsks)grantsSec+='<div class="py-4 text-center text-sm text-zinc-400">No asks yet'+(can?' · <button onclick="'+addAsk+'" class="text-teal-700 hover:underline">add the first ask</button>':'')+'</div>';
   if(gTable)grantsSec+='<div class="mb-3">'+gTable+'</div>';
-  grantsSec+=_targetGiftsBlock(a,_tgs,true);   // individual gift targets (the + Add ask chooser owns adds)
   if((p.archived_grants||[]).length){
     grantsSec+='<details class="mt-2"><summary class="text-xs text-zinc-400 hover:text-zinc-600 cursor-pointer select-none">Show archived grants · '+p.archived_grants.length+'</summary>'+
       '<div class="overflow-x-auto scroll-thin mt-2"><table class="modern"><thead><tr><th>Grant</th><th>Code</th><th>Status</th><th>Entity</th></tr></thead><tbody>'+
@@ -285,8 +283,8 @@ function _drawDonor(){
       '</tbody></table></div></details>';}
   grantsSec+='</div>';
 
-  // ── Giving: what came in ──
-  var givingSec='<div class="card ring-soft p-5 mb-4">'+_aHead('',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
+  // ── Giving: what came in, and for a donor with no grant, their renewal (donor_renewal.js) ──
+  var givingSec=_donorRenewalCard(aid,p.renewal)+'<div class="card ring-soft p-5 mb-4">'+_aHead('',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
     '<div class="flex flex-wrap gap-x-10 gap-y-2 text-sm"><div><div class="text-xs text-zinc-500">'+G.cardLabel+'</div><div class="text-lg font-semibold num">'+(G.kind==='none'?'<span class="text-zinc-400 font-normal">Not given yet</span>':G.big)+'</div>'+(G.sub?'<div class="text-xs text-zinc-500">'+G.sub+'</div>':'')+'</div>'+
     '<div><div class="text-xs text-zinc-500">'+G.lastLabel+'</div><div class="text-lg font-semibold num">'+G.lastBig+'</div>'+(G.lastSub?'<div class="text-xs text-zinc-500">'+G.lastSub+'</div>':'')+'</div></div></div>';
   if(donations.length){givingSec+='<div class="card ring-soft mb-4 overflow-hidden"><div class="px-5 py-4 flex items-center justify-between border-b border-zinc-100"><div class="font-semibold">Donations <span class="text-zinc-400 font-normal">· '+(p.donations.total_rows||donations.length)+'</span></div><div class="text-sm text-zinc-500">'+esc(lifetimeStr)+'</div></div><div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Date</th><th>Platform</th><th>Entity</th><th>Legal entity</th><th>Tag</th><th class="text-right">Amount</th><th>Receipt</th></tr></thead><tbody>';

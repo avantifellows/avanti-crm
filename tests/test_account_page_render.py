@@ -30,7 +30,7 @@ PAGE = (MODS / "account_page.js").read_text()
 # see where a card landed without running it.
 _STUB_NAMES = (
     "_taskOpen _addTaskFor _routeKeep _notesCard _acctMeetingsCard _eventsCard _reportingCard _acctCommsPlanCard _commsCard "
-    "_feedCard _summaryCard _targetGiftsBlock _stageSelect _inlineSel _inlineSelKV _inlineArea _inlineGeo "
+    "_feedCard _summaryCard _stageSelect _inlineSel _inlineSelKV _inlineArea _inlineGeo "
     "_engBadge _engRows _stageChip _archBadge statusPill _gbChips _gtypeCell _frTabBody _frCameVia "
     "_acctRoleChips _acctRoleCell _acctPeopleCard _unarchiveBtn _giftPlatform _giftTag _giftReceiptCell _donTarget "
     "_pendingSuffix aiBadge _boardOpts"
@@ -63,7 +63,7 @@ var document={getElementById:function(){return null;},querySelector:function(){r
 var GBOXES=[['documents','Documents','delivery'],['reporting','Reporting','delivery'],['budget','Budget and utilisation','money']];
 """
 
-_REAL = ("issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js")
+_REAL = ("issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js", "donor_renewal.js")
 
 
 def _stubs() -> str:
@@ -118,7 +118,7 @@ ORG = {
                  {"contact_id": "C-TEST02", "full_name": "Ravi Test"}],
     "people": [], "todos": {"items": [{"text": "Send the Q3 report", "deadline": "2026-12-20", "status": "open"}]},
     "issues": ISSUES,
-    "target_gifts": [], "archived_grants": [], "reporting": [{"x": 1}], "meetings": [], "events": [],
+    "archived_grants": [], "reporting": [{"x": 1}], "meetings": [], "events": [],
     "comms": [], "notes": [], "kb": {}, "feed": [], "derived_stage": "Committed",
 }
 
@@ -130,7 +130,10 @@ IND = {
     "contacts": [{"contact_id": "C-TEST03", "full_name": "Test Donor"}], "people": [],
     "todos": {"items": []}, "issues": {"total": 0, "groups": [], "account": {"issues": []}, "clear": [],
                                         "switched_off": []},
-    "target_gifts": [], "archived_grants": [], "reporting": [], "meetings": [],
+    "archived_grants": [], "reporting": [], "meetings": [],
+    "renewal": {"no_renewal": "", "rows": [{"entity": "AF USA", "currency": "USD", "state": "Committed",
+        "last_date": "2026-11-01", "last_amount": 100, "year": 27, "expected": 100, "set": False,
+        "around": "2027-11-01", "recurring": False}]},
     "events": [], "comms": [], "notes": [], "kb": {}, "feed": [],
 }
 
@@ -209,7 +212,7 @@ def test_board_poc_sits_beside_fr_poc():
 def test_actions_sit_in_their_boxes():
     v = _render(ORG)["view"]
     grants = _box(v, "grants")
-    assert "_addAskFor(" in grants and "+ Add ask" in grants
+    assert "_grantQuickCreate(" in grants and "+ Add ask" in grants
     people = v[v.index('id="gsec-people"'):v.index('id="gsec-grants"')]
     assert "_addContactFor(" in people and "_openAssignContact(" in people
     assert "[_acctPeopleCard]" in people, "tags with notes, the thank-you list and How to reach them"

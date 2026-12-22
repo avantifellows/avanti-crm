@@ -132,10 +132,26 @@ Claude reads all of this through the connector before drafting a message to an o
 can also set it from chat ("these seven are Acme Capital's champions"). Claude shows the change
 first and makes it when you confirm. Every change is in the account's history.
 
+## Renewal, for a donor with no grant
+
+When someone gives without a grant, the **Giving** box opens with their **Renewal**, one line per
+entity they gave to in the last three years:
+
+- **Last gave**: the amount and date of their last gift.
+- **Expected**: what we expect them to give next, and for which year. It is what they gave the year
+  before. Click it to expect something else, and clear it to go back. An amount you set is for that
+  year only.
+- Where they stand: **Gave this year**, **Due to renew**, **Lapsed**, or **Gives regularly** (gifts in
+  three different months of the last four: nobody needs to chase a renewal).
+- **Not renewing** takes them off Renewals and stops the reminders. **Undo** puts them back.
+
+There is no Renewal line while they have a live grant: the
+[grant page](page:view-grant-detail) says where that renewal stands.
+
 ## Asks and grants
 
-Every grant and target gift on the account, with **+ Add ask** (a grant, or an individual gift
-to AF India or AF USA). Each grant row shows its code and entity, its status, term, total, what it
+Every grant on the account, with **+ Add ask**: name it and pick AF India or AF USA. An ask to a
+person is a grant too. Each grant row shows its code and entity, its status, term, total, what it
 has available in FY27 (budgeted plus carry forward), **Received** and **Pending** (the same figures
 as the grant's [Committed and received](page:committed-and-received) box; ≈ marks a converted
 amount, — means none), and its **Flags**: a red or teal dot with how many are open, which jumps up

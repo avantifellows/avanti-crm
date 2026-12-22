@@ -33,6 +33,7 @@ not membership), so a Mailchimp tag pushed into the CRM moves a contact at once.
 from __future__ import annotations
 
 import account_gifts
+import donor_renewal
 import email_common
 import giving_vehicle
 
@@ -70,31 +71,19 @@ def active_lists(contact_lists: list) -> dict:
 
 
 # --- the funnel stage, shared with the Accounts list --------------------------------------
-def stage_inputs(grants: list, target_gifts: list) -> tuple[dict, dict]:
-    """(account name → its live grants, account_id → highest open ask 'asked'|'open') — the
-    inputs server._account_stage takes, built once per request."""
+def live_grants(grants: list) -> dict:
+    """{account name: its non-archived grants}, built once per request for stage_for."""
     by_name: dict = {}
     for g in grants:
-        if str(g.get("archived") or "").strip():
-            continue
-        by_name.setdefault(g.get("account") or "", []).append(g)
-    ind_ask: dict = {}
-    for tg in target_gifts:
-        aid, st = tg.get("account_id"), (tg.get("status") or "")
-        if st == "asked":
-            ind_ask[aid] = "asked"
-        elif st == "open" and ind_ask.get(aid) != "asked":
-            ind_ask.setdefault(aid, "open")
-    return by_name, ind_ask
+        if not str(g.get("archived") or "").strip():
+            by_name.setdefault(g.get("account") or "", []).append(g)
+    return by_name
 
 
-def stage_for(acct: dict, grants: list, giving: dict, ind_ask: str = "") -> str:
-    """server._account_stage for one account, fed from its _giving_maps row: RECEIVED cash in
-    the current window, and anything given before it as the Lapsed signal."""
+def stage_for(acct: dict, grants: list, gave: dict | None) -> str:
+    """server._account_stage for one account. `gave` = its entry in donor_renewal.index()."""
     import server
-    cur = giving.get("received_usd", 0) or 0
-    prev = max(0.0, (giving.get("total_giving_usd", 0) or 0) - cur)
-    return server._account_stage(acct, grants, cur, prev, ind_ask=ind_ask)
+    return server._account_stage(acct, grants, donor_renewal.standing(gave or {}, acct.get("no_renewal") or ""))
 
 
 # --- the rule -----------------------------------------------------------------------------
@@ -150,10 +139,9 @@ def _side(entities) -> str:
 
 
 def compute(*, contacts: list, accounts: list, donations: list, contact_lists: list,
-            account_people: list, team: list, grants: list, target_gifts: list,
-            giving_maps: dict) -> dict:
+            account_people: list, team: list, grants: list) -> dict:
     """{contact_id: segment_for(...)} for every contact. Rows are passed in (each table read
-    once by the caller); giving_maps is server._giving_maps(accounts, donations)."""
+    once by the caller)."""
     by_id = {a["account_id"]: a for a in accounts}
     name2id = {a.get("account_name") or "": a["account_id"] for a in accounts}
     keep = {aid for aid, a in by_id.items() if not excluded_account(a)}
@@ -169,10 +157,7 @@ def compute(*, contacts: list, accounts: list, donations: list, contact_lists: l
         if d.get("contact_id"):
             cid_gifts.setdefault(d["contact_id"], []).append(g)
 
-    by_name, ind_ask = stage_inputs(grants, target_gifts)
-    tg_ents: dict = {}
-    for t in target_gifts:
-        tg_ents.setdefault(t.get("account_id") or "", []).append((t.get("entity") or "").strip())
+    by_name, gave = live_grants(grants), donor_renewal.index(donations, keep)
     acct_side: dict = {}
     funnel: dict = {}
     for aid in keep:
@@ -180,11 +165,10 @@ def compute(*, contacts: list, accounts: list, donations: list, contact_lists: l
         name = a.get("account_name") or ""
         ag = by_name.get(name, [])
         ents = ([e for _, e in sorted(acct_gifts.get(aid, []))[-1:]]
-                or [(g.get("entity") or "").strip() for g in ag]
-                or tg_ents.get(aid, []))
+                or [(g.get("entity") or "").strip() for g in ag])
         acct_side[aid] = _side(ents)
         if not str(a.get("archived") or "").strip() and \
-                stage_for(a, ag, giving_maps.get(aid, {}), ind_ask.get(aid, "")) in FUNNEL_STAGES:
+                stage_for(a, ag, gave.get(aid)) in FUNNEL_STAGES:
             funnel[aid] = acct_side[aid]
 
     people: dict = {}

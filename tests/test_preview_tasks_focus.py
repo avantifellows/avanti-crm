@@ -37,10 +37,9 @@ def test_lane_is_the_servers_and_unknown_is_a_suggestion():
     assert out == {"focus": "focus", "sugg": "suggestion", "none": "suggestion"}
 
 
-def test_sections_are_reporting_then_actions_then_asks():
+def test_sections_are_reporting_then_actions():
     out = _run("""var s=function(st){var g=_ndSection({store:st});return [g.order,g.label];};
       console.log(JSON.stringify({rep:s('reporting'), task:s('tasks'), mtg:s('meeting'),
-        gd:s('grant_deadline'), ask:s('target_gift')}));""")
+        gd:s('grant_deadline')}));""")
     assert out == {"rep": [0, "Reporting due"], "task": [1, "My action items"],
-                   "mtg": [1, "My action items"], "gd": [1, "My action items"],
-                   "ask": [2, "Asks due"]}
+                   "mtg": [1, "My action items"], "gd": [1, "My action items"]}

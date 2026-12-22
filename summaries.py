@@ -289,11 +289,6 @@ class Data:
             e = events.get(a.get("event_id"))
             if e and a.get("contact_id"):
                 self.attendance[a["contact_id"]].append({**a, "event": e})
-        self.asks = defaultdict(str)
-        for tg in webdb.rows("target_gifts"):
-            st = tg.get("status") or ""
-            if st == "asked" or (st == "open" and self.asks[tg.get("account_id")] != "asked"):
-                self.asks[tg.get("account_id")] = st
         self.events = self._load_events()
         self.stored = {(r["kind"], r["entity_id"]): r for r in webdb.rows("summaries")}
         self.moves = self._moves()
@@ -361,7 +356,7 @@ def scope_accounts(d: Data) -> list[str]:
             continue
         grants = d.grants_by_acc.get(aid, [])
         phases = {s._grant_phase(g.get("status")) for g in grants}
-        stage = s._account_stage(a, grants, 0.0, 0.0, today=d.today, ind_ask=d.asks.get(aid, ""))
+        stage = s._account_stage(a, grants, today=d.today)   # gifts are the next test
         if ("committed" in phases or "proposal" in phases or stage in ("Cultivation", "Pipeline")
                 or any(_d(g.get("date")) >= cut for g in d.gifts.get(aid, []))
                 or d.meetings.get(aid) or aid in d.events):

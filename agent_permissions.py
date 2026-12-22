@@ -44,7 +44,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                   "setMeetingStatus", "setMeetingDismissed", "addReporting", "addReportingSeries",
                   "updateReporting", "updateReportingSeries", "setReportingInputs", "setReportingStatus",
                   "setArchived", "setEventAttendance"})),
-    "more_edits": ("Other website edits", "Inline and grid edits, notes the website way, target asks, "
+    "more_edits": ("Other website edits", "Inline and grid edits, notes the website way, expected renewals, "
                    "institutions, account type, giving vehicle, comms and story tags, grant doc fields",
                    frozenset({E, A}), frozenset({
                        "addNote", "editNote", "pinNote", "setInlineField", "setInlineFields", "setInlineCells",
@@ -52,7 +52,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                        "setContactInstitution", "setAccountType", "setGivingVehicle", "setVehiclePerson",
                        "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "setDonorNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setCommsTag",
                        "setCommsTags", "editStory", "setStoryStudent", "tagPostStudent", "removeStoryPhoto",
-                       "writeGrantFields", "saveTargetGift", "setTargetGiftStatus", "accountForInstitution",
+                       "writeGrantFields", "setDonorRenewal", "accountForInstitution",
                        "resolveQuestion"})),
     "contact_photos": ("Contact photos", "Set or replace one contact's photo (only the photo: no other field "
                        "on the contact changes)",
@@ -86,7 +86,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                     "mergeAccount", "mergeContact", "mergeGrant", "mergeInstitution", "ignoreDuplicate",
                     "declineContacts", "bulkSetContactList", "bulkSetGrantStatus", "bulkSetInlineField",
                     "bulkTaskAction", "deleteNote", "deleteReporting", "deleteReportingSeries",
-                    "deleteTargetGift", "removeStory", "markDuplicateFiles"})),
+                    "removeStory", "markDuplicateFiles"})),
     "outbound": ("Outbound", "Calendar invites, Mailchimp, mailing lists, donor-page links, the Google "
                  "Contacts push, Google Tasks, fundraiser pages (approve, publish, pitch, photos)",
                  frozenset({E, A}), frozenset({
@@ -101,7 +101,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                     "generateSummary", "assistantChat", "helpChat",
                     "classifyCommsPosts", "detectCommsEngagements",
                     "ingestCalendar", "ingestContactProfile",
-                    "recomputeEngagement", "recomputeTargetGifts", "startEmailSearch",
+                    "recomputeEngagement", "startEmailSearch",
                     "syncStudentStories", "addInstruction", "rereadStoryPhotos", "promoteDiscoveries",
                     "reclassifyDonorFiles", "rescreenRejectedContacts", "mergeHighConfidenceDuplicates",
                     "migrateGrantFunnel", "migrateLocationsToGeoname",

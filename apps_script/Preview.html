@@ -580,7 +580,7 @@ function _lvRun(K,key){var a=((window._lvActs||{})[K]||{})[key];if(!a)return;
 function _taskBulkActions(){return [
   // Report items are left out: each needs its own proof of submission (server skips them too).
   {key:'done',label:'✓ Mark done',toast:'Marked done',confirm:'Mark {n} task(s) done?',
-   rowFilter:function(r){return ['tasks','account_tasks','followup','target_gift','concern'].indexOf(r.store)>=0;},
+   rowFilter:function(r){return ['tasks','account_tasks','followup','concern'].indexOf(r.store)>=0;},
    run:function(rows,v,cb){run('bulkTaskAction',['done',rows.map(function(r){return {store:r.store,id:r.task_id||r.id||''};}),''],cb);}},
   // Cancelled = closed but never counted as done (task_states.py): a task entered by mistake.
   {key:'cancel',label:'Cancel',cls:'bg-zinc-600 text-white hover:bg-zinc-700',toast:'Cancelled',confirm:'Cancel {n} task(s)? They leave every list and are not counted as done.',
@@ -704,18 +704,18 @@ function _askProb(s){var k=(s||'').trim().toLowerCase(),P=(window.ME&&ME.funnel&
 var _GF_FALLBACK={'qualified lead':'cultivation','outreach made':'cultivation','in conversation':'cultivation','concept note':'cultivation','sent':'pipeline','renewal due':'pipeline','final stages of approval':'pipeline','submitted':'pipeline','shortlisted':'pipeline','proposal':'pipeline','proposal stage':'pipeline','approved':'committed','signed':'committed','awarded':'committed'};
 function _gfBucket(s){var k=String(s||'').trim().toLowerCase(),B=(window.ME&&ME.funnel&&ME.funnel.bucket)||_GF_FALLBACK;return B[k]||'';}
 // Stage model: derived funnel-position chip + a setter for the stored cultivation stage.
-function _stageChip(s){if(!s)return '';var C={Committed:'bg-emerald-100 text-emerald-800',Pipeline:'bg-teal-100 text-teal-800',Cultivation:'bg-sky-100 text-sky-800',Lapsed:'bg-amber-100 text-amber-800',Deprioritized:'bg-rose-100 text-rose-700',Prospect:'bg-sky-100 text-sky-800','On hold':'bg-violet-100 text-violet-800',Nurture:'bg-zinc-100 text-zinc-600',Contact:'bg-zinc-100 text-zinc-400'};return '<span class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full font-medium '+(C[s]||C.Contact)+'" title="Funnel position (derived)">'+esc(s)+'</span>';}
+function _stageChip(s){if(!s)return '';var C={Committed:'bg-emerald-100 text-emerald-800',Pipeline:'bg-teal-100 text-teal-800',Cultivation:'bg-sky-100 text-sky-800',Renewals:'bg-amber-100 text-amber-800',Lapsed:'bg-zinc-100 text-zinc-600',Deprioritized:'bg-rose-100 text-rose-700',Prospect:'bg-sky-100 text-sky-800','On hold':'bg-violet-100 text-violet-800',Nurture:'bg-zinc-100 text-zinc-600',Contact:'bg-zinc-100 text-zinc-400'};return '<span class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full font-medium '+(C[s]||C.Contact)+'" title="Funnel position (derived)">'+esc(s)+'</span>';}
 function _stageSelect(aid,name,type,derived){
   // Funnel position is fully derived from gifts / grants / open asks. Once an ask exists the
-  // account is auto-placed (Committed/Pipeline/Cultivation/Lapsed) — show that chip. In the
+  // account is auto-placed (Committed/Pipeline/Cultivation/Renewals/Lapsed) — show that chip. In the
   // Contact zone there's no ask yet; an editor starts the chase by creating a blank
   // 'Qualified lead' ask (→ Cultivation). No manual posture any more.
-  if(derived==='Committed'||derived==='Pipeline'||derived==='Cultivation'||derived==='Lapsed')
-    return _stageChip(derived)+' <span class="text-xs text-zinc-400" title="Funnel position is derived from gifts / grants / open asks">auto</span>';
+  if(/^(Committed|Pipeline|Cultivation|Renewals|Lapsed)$/.test(derived||''))
+    return _stageChip(derived)+' <span class="text-xs text-zinc-400" title="Funnel position is derived from gifts and grants">auto</span>';
   if(!_canEdit())return _stageChip('Contact');
   // JSON.stringify+aesc each arg: a name with an apostrophe (e.g. "St Xavier's")
   // used to break out of the \'...\' JS-string wrapper and kill the button.
-  return _stageChip('Contact')+' <button onclick="_startChasingAsk('+aesc(JSON.stringify(aid))+','+aesc(JSON.stringify(name))+','+aesc(JSON.stringify(type||''))+')" class="ml-2 text-xs text-teal-700 hover:underline">+ Mark for outreach</button>';}
+  return _stageChip('Contact')+' <button onclick="_startChasingAsk('+aesc(JSON.stringify(aid))+','+aesc(JSON.stringify(name))+')" class="ml-2 text-xs text-teal-700 hover:underline">+ Mark for outreach</button>';}
 function setView(html){document.getElementById('view').innerHTML=html;if(!(window._keepPlace&&_keepPlace()))window.scrollTo(0,0);   /* _keepPlace: modules/keep_place.js */
   try{_autoSortable();}catch(e){}}
 
@@ -2931,7 +2931,7 @@ function renderDonors(){
       {id:'poc', label:'Owner (POC)', type:'select', allLabel:'All POCs',
        optionsFrom:function(l){return distinctOptions(l,'fr_poc',{map:_who});},
        match:function(d,v){return d.fr_poc===v;}, chip:function(v){return 'Owner · '+_who(v);}},
-      {id:'stage', label:'Stage', type:'select', options:[{value:'',label:'All stages'},'Cultivation','Pipeline','Committed','Lapsed','Deprioritized','Contact'],
+      {id:'stage', label:'Stage', type:'select', options:[{value:'',label:'All stages'},'Cultivation','Pipeline','Committed','Renewals','Lapsed','Deprioritized','Contact'],
        match:function(d,v){return (d.derived_stage||'')===v;}, chip:function(v){return 'Stage · '+v;}},
       {id:'type', label:'Account type', type:'select', options:[{value:'',label:'All types'},'Corporate','Foundation','Individual','Other'],
        match:function(d,v){return (d.type||'')===v;}, chip:function(v){return 'Account type · '+v;}},
@@ -3113,26 +3113,13 @@ function _tasksCard(todos, acctName){   // the contact page's Tasks card
 var _TC_EMPTY='<div class="text-sm text-zinc-400">No open tasks. Add reporting deadlines or follow-ups here.</div>';
 // After the save, _routeKeep (modules/keep_place.js) redraws the page where it was; route() jumped to the top.
 function _addTaskFor(acctName){ window._formPrefill={account:acctName||''}; openForm('Tasks',null,function(){_routeKeep();}); }
-// One "+ Add ask" entry — pick the kind, route to the right flow. Grant → grant form
-// (account prefilled). Individual gift → inline target-gift form (per entity). Order leads
-// with the likely kind for the account type.
-function _addAskFor(name,aid,type){
-  var ov=document.createElement('div');ov.id='askChooser';ov.className='fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[80]';
-  var rm="document.getElementById('askChooser').remove();";
-  function opt(onc,title,sub){return '<button onclick="'+rm+onc+'" class="w-full text-left px-4 py-3 rounded-lg border border-zinc-200 hover:bg-zinc-50"><div class="font-medium text-sm">'+title+'</div><div class="text-xs text-zinc-500">'+sub+'</div></button>';}
-  var grantOpt=opt("_grantQuickCreate('"+aesc(name)+"')",'Grant','A proposal to a company / foundation');
-  var inOpt=opt("_tgAdd('"+esc(aid)+"','AF India')",'Individual gift · AF India','An annual target gift (₹)');
-  var usOpt=opt("_tgAdd('"+esc(aid)+"','AF USA')",'Individual gift · AF USA','An annual target gift ($)');
-  var body=(type==='Individual')?(usOpt+inOpt+grantOpt):(grantOpt+inOpt+usOpt);
-  ov.innerHTML='<div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6"><div class="flex items-center justify-between mb-3"><h3 class="text-lg font-semibold">Add an ask</h3><button onclick="'+rm+'" class="text-zinc-400 hover:text-zinc-700 text-xl">×</button></div><div class="text-sm text-zinc-500 mb-3">What kind of ask?</div><div class="space-y-2">'+body+'</div></div>';
-  document.body.appendChild(ov);
-}
 // Quick grant create — name + entity only (account prefilled), then open the grant page to
-// fill the rest inline. Mirrors the individual-gift flow; status defaults to the first ladder
+// fill the rest inline. The one "+ Add ask" flow, for people and organisations alike: `ent` picks the
+// entity to start from (the one they last gave to). Status defaults to the first ladder
 // rung so you don't pick a stage on create.
-function _grantQuickCreate(acctName){
+function _grantQuickCreate(acctName,ent){
   var ov=document.createElement('div');ov.id='gqOverlay';ov.className='fixed inset-0 bg-black/40 flex items-start justify-center p-4 z-[80]';
-  ov.innerHTML='<div class="bg-white rounded-xl shadow-xl w-full max-w-md my-16 p-6"><div class="flex items-center justify-between mb-3"><h3 class="text-lg font-semibold">New grant</h3><button onclick="document.getElementById(\'gqOverlay\').remove()" class="text-zinc-400 hover:text-zinc-700 text-xl">×</button></div>'+
+  ov.innerHTML='<div class="bg-white rounded-xl shadow-xl w-full max-w-md my-16 p-6"><div class="flex items-center justify-between mb-3"><h3 class="text-lg font-semibold">New ask</h3><button onclick="document.getElementById(\'gqOverlay\').remove()" class="text-zinc-400 hover:text-zinc-700 text-xl">×</button></div>'+
     '<div class="text-xs text-zinc-500 mb-3">For '+esc(acctName||'')+' · fill amounts, POC and the rest on the grant page.</div>'+
     '<label class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">Grant name</label>'+
     '<input id="gqName" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm mb-3" placeholder="e.g. CoE FY27">'+
@@ -3140,7 +3127,7 @@ function _grantQuickCreate(acctName){
     '<input id="gqCode" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono uppercase" placeholder="e.g. EXF-COE">'+
     '<div class="text-[11px] text-zinc-400 mb-3 mt-1">The key the budget MIS joins on. Suggested from this donor\'s existing codes — edit if the donor uses another.</div>'+
     '<label class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">Entity</label>'+
-    '<select id="gqEnt" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm bg-white mb-4"><option>AF India</option><option>AF USA</option></select>'+
+    '<select id="gqEnt" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm bg-white mb-4"><option>AF India</option><option'+(ent==='AF USA'?' selected':'')+'>AF USA</option></select>'+
     '<div class="flex justify-end gap-2"><button onclick="document.getElementById(\'gqOverlay\').remove()" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm">Cancel</button><button id="gqBtn" onclick="_gqSave(\''+aesc(acctName)+'\')" class="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm hover:bg-teal-800">Create →</button></div></div>';
   document.body.appendChild(ov);
   _gqWireCode(acctName);
@@ -3984,7 +3971,7 @@ function renderContactDetail(cid){busy();run('getContactFull',[cid],function(p){
   // overrides, or a duplicate-account trap) — it gets "Open an ask" pointing at the donor
   // page. Only a plain Contact / not-yet-an-account person still gets "Mark as prospect".
   var _pds=p.account_derived_stage||'', _pAccId=p.account_id_primary||'';
-  var _isDonorish=(_pds==='Committed'||_pds==='Pipeline'||_pds==='Lapsed');
+  var _isDonorish=(_pds==='Committed'||_pds==='Pipeline'||_pds==='Renewals'||_pds==='Lapsed');
   var prBtn=_isDonorish
     ? '<button onclick="go(\'donor\',\''+esc(_pAccId)+'\')" class="px-3 py-1.5 rounded-lg border border-teal-200 text-teal-700 text-sm hover:bg-teal-50" title="Already a '+(_pds==='Pipeline'?'in the pipeline':(_pds==='Lapsed'?'lapsed donor':'donor'))+' — open this cycle&#39;s ask on the donor page">Open an ask →</button>'
     : '<button onclick="_contactToProspect(\''+c.contact_id+'\',\''+aesc(c.full_name||'')+'\',\''+aesc(c.organisation||'')+'\')" class="px-3 py-1.5 rounded-lg border border-zinc-200 text-sm hover:bg-zinc-50">Mark for outreach</button>';
@@ -5320,29 +5307,18 @@ function _taskDone(store,id,ev){
   if(store==='followup'){run('resolveQuestion',[id,''],done);return;}
   if(store==='reporting'){_proofDone(id,'',done);return;}
   if(store==='concern'){run('resolveConcern',[id],done);return;}
-  if(store==='target_gift'){run('setTargetGiftStatus',[String(id).replace(/^TG-/,''),'asked'],done);return;}
   var m=(store==='tasks')?'setTaskStatus':'setAccountTaskStatus';
   var st=(store==='tasks')?'Done':'done';
   run(m,[id,st],done);
 }
 // Task category from its store — drives the Tasks / My-tasks tabs.
-function _taskCat(r){var s=r.store;return s==='tagging'?'Tagging':(s==='followup'?'Followup':(s==='tasks'?'Manual':(s==='reporting'?'Reporting':(s==='target_gift'?'Asks':(s==='concern'?'Concern':'Account')))));}
+function _taskCat(r){var s=r.store;return s==='tagging'?'Tagging':(s==='followup'?'Followup':(s==='tasks'?'Manual':(s==='reporting'?'Reporting':(s==='concern'?'Concern':'Account'))));}
 function _taskOpen(it){
   if(it.store==='tagging')return _openTaggingResolver(it);
   if(it.store==='reporting')return it.grant_id?go('grant',it.grant_id):(it.account_id?go('donor',it.account_id):null);
   if(it.store==='tasks')return openForm('Tasks',it.task_id||'',function(){_routeKeep();});
-  if(it.store==='target_gift'){
-    // The "annual ask" is a target_gift, editable inline on the Giving tab — open that
-    // editor rather than dropping the user back on the page with nothing to act on.
-    var _tgid=String(it.task_id||'').replace(/^TG-/,'');
-    if(window._dP&&window._dP._aid===it.account_id){window._dTab='giving';_drawDonor();_tgEditScroll(_tgid,it.account_id);}
-    else{window._openTg=_tgid;go('donor',it.account_id);}      // navigate first, then open (see renderDonor)
-    return;
-  }
   if(it.account_id){window._scrollToActivity=true;return go('donor',it.account_id);}
 }
-// Open the inline ask editor for a target gift and bring it into view.
-function _tgEditScroll(tgid,accId){try{_tgEdit(tgid);}catch(e){}var b=document.getElementById('tgblock-'+accId);if(b)b.scrollIntoView({block:'center'});}
 // ----- Tagging resolver (link a -fr channel / unmatched sender to a donor) -----
 function _openTaggingResolver(it){
   var ex=document.getElementById('tagModal'); if(ex)ex.remove();
@@ -5413,85 +5389,6 @@ function _engBadge(score,tier,big){
   var c=C[tier]||C.Cold;
   if(big){return '<span class="inline-flex items-center gap-2 px-3 py-1 rounded-full '+c[0]+' text-sm font-semibold" title="Engagement score 0–100">'+score+' · '+esc(tier||'')+'</span>';}
   return '<span class="inline-flex items-center gap-1.5 text-sm justify-end" title="Engagement '+score+' · '+esc(tier||'')+'"><span style="width:8px;height:8px;border-radius:9999px;background:'+c[1]+';display:inline-block"></span>'+score+'</span>';
-}
-// One target ask per entity (AF India / AF USA). Renders a card per existing
-// target + an "Add" button for any entity that doesn't have one yet.
-function _tgFid(accId,ent){return accId+'-'+(/india/i.test(ent)?'IN':'US');}
-function _targetGiftsBlock(a,list,hideAdd){
-  list=list||[]; var aid=a.account_id;
-  window._tgCur=window._tgCur||{}; list.forEach(function(t){window._tgCur[t.target_id]=t;});
-  var have={}; list.forEach(function(t){have[t.entity]=1;});
-  var cards=list.map(function(t){return _targetGiftCard(a,t);}).join('');
-  var missing=['AF India','AF USA'].filter(function(e){return !have[e];});
-  // hideAdd: the unified "+ Add ask" chooser owns adds, so suppress the per-entity buttons.
-  var add=(hideAdd||!missing.length)?'':'<div class="mb-4 flex flex-wrap gap-2">'+missing.map(function(e){
-    return '<button onclick="_tgAdd(\''+esc(aid)+'\',\''+e+'\')" class="text-xs px-2.5 py-1 rounded-lg border border-teal-200 text-teal-700 hover:bg-teal-50">+ '+esc(e)+' target</button>';
-  }).join('')+'</div>';
-  return '<div id="tgblock-'+esc(aid)+'">'+cards+add+'</div>';
-}
-function _targetGiftCard(a,t){
-  var tid=t.target_id, fid=_tgFid(a.account_id,t.entity);
-  var cur=t.currency||(/india/i.test(t.entity)?'INR':'USD'), amt=money(t.amount,cur);
-  var exp=t.expected_date?String(t.expected_date).slice(0,10):'';
-  var mon=exp?new Date(exp).toLocaleString('en-US',{month:'long',year:'numeric'}):'Annual';
-  var st=(t.status||'open');
-  var SM={open:['Open','bg-zinc-100 text-zinc-600'],asked:['Asked','bg-teal-50 text-teal-700'],given:['Given','bg-emerald-50 text-emerald-700'],skipped:['Skipped','bg-zinc-100 text-zinc-400']};
-  var sc=SM[st]||SM.open;
-  var btn=function(s,label,cls){return st===s?'':'<button onclick="_tgStatus(\''+esc(tid)+'\',\''+s+'\')" class="px-2.5 py-1 rounded-lg border text-xs '+cls+'">'+label+'</button>';};
-  return '<div class="card ring-soft p-5 mb-4"><div id="tgbody-'+esc(fid)+'"><div class="flex items-center justify-between mb-2">'+
-    '<div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Gift · '+esc(t.entity||'')+'</div>'+
-    '<div class="flex items-center gap-2"><span class="text-xs px-2 py-0.5 rounded-full '+sc[1]+'">'+sc[0]+'</span>'+
-    '<button onclick="_tgEdit(\''+esc(tid)+'\')" class="text-xs text-zinc-400 hover:text-teal-700">Edit</button>'+
-    (_canEdit()?'<button onclick="_tgDelete(\''+esc(tid)+'\',\''+esc(t.entity||'')+'\')" title="Remove this ask" class="text-xs text-zinc-400 hover:text-rose-700">Remove</button>':'')+'</div></div>'+
-    '<div class="text-lg font-semibold text-zinc-900">'+amt+' <span class="text-sm font-normal text-zinc-500">target · '+(mon==='Annual'?'Annual':'by '+esc(mon))+'</span></div>'+
-    '<div class="text-sm text-zinc-500 mt-0.5">Based on '+money(t.basis_amount,cur)+(t.basis_date?' given on '+esc(t.basis_date):' last grant')+(t.owner?' · owner '+esc(_who(t.owner)):'')+'</div>'+
-    '<div class="flex gap-2 mt-3 flex-wrap">'+btn('asked','Mark asked','border-teal-200 text-teal-700 hover:bg-teal-50')+btn('given','Mark given','border-emerald-200 text-emerald-700 hover:bg-emerald-50')+btn('skipped','Skip','border-zinc-200 text-zinc-500 hover:bg-zinc-50')+(st!=='open'?btn('open','Reopen','border-zinc-200 text-zinc-600 hover:bg-zinc-50'):'')+'</div></div></div>';
-}
-function _tgStatus(tid,s){run('setTargetGiftStatus',[tid,s],function(){_toast('Updated');renderDonor(String(tid).split(':')[0]);});}
-// Removing an ask deletes the row, so it must be confirmed. Skipping only greys the card; this is
-// the only way to get rid of one created by mistake. Says what "removed" means, because it is not
-// forever: a donation that arrives later justifies a new ask and the nightly job will make one.
-function _tgDelete(tid,ent){
-  if(!confirm('Remove the '+(ent||'')+' ask?\n\nThe card goes away and tonight\'s recompute will not bring it back.'+
-              '\nIf this donor gives again, a fresh ask is created from that gift.')) return;
-  run('deleteTargetGift',[tid],function(r){
-    _toast((r&&r.action==='already-gone')?'That ask was already gone':'Ask removed');
-    renderDonor(String(tid).split(':')[0]);
-  });
-}
-function _tgForm(accId,ent,t){
-  var fid=_tgFid(accId,ent), exp=t.expected_date?String(t.expected_date).slice(0,10):'';
-  var ccy=t.currency||(/india/i.test(ent)?'INR':'USD');
-  // Owner = Fundraising team picker (value=initials, label=name); keep an unknown
-  // legacy owner selectable so it isn't silently dropped.
-  var fr=(window.ME&&ME.fr_people)||[], cur=t.owner||'';
-  var ownerOpts='<option value="">—</option>'+fr.map(function(o){return '<option value="'+esc(o.value)+'"'+(o.value===cur?' selected':'')+'>'+esc(o.label)+'</option>';}).join('');
-  if(cur && !fr.some(function(o){return o.value===cur;})) ownerOpts+='<option value="'+esc(cur)+'" selected>'+esc(_who(cur))+'</option>';
-  return '<div class="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">Gift · '+esc(ent)+'</div>'+
-    '<div class="grid grid-cols-3 gap-2">'+
-    '<label class="text-xs text-zinc-500 block">Amount ('+esc(ccy)+')<input id="tg-amt-'+esc(fid)+'" value="'+esc(t.amount||'')+'" placeholder="amount" class="mt-0.5 w-full border rounded-lg px-2 py-1 text-sm"></label>'+
-    '<label class="text-xs text-zinc-500 block">Date <span class="text-zinc-400">(blank = Annual)</span><input id="tg-date-'+esc(fid)+'" type="date" value="'+esc(exp)+'" class="mt-0.5 w-full border rounded-lg px-2 py-1 text-sm"></label>'+
-    '<label class="text-xs text-zinc-500 block">Owner<select id="tg-owner-'+esc(fid)+'" class="mt-0.5 w-full border rounded-lg px-2 py-1 text-sm bg-white">'+ownerOpts+'</select></label>'+
-    '</div>'+
-    '<div class="flex gap-2 mt-3"><button onclick="_tgSave(\''+esc(accId)+'\',\''+esc(ent)+'\')" class="px-3 py-1 rounded-lg bg-teal-600 text-white text-xs hover:bg-teal-700">Save</button>'+
-    '<button onclick="renderDonor(\''+esc(accId)+'\')" class="px-3 py-1 rounded-lg border text-xs text-zinc-500 hover:bg-zinc-50">Cancel</button></div>';
-}
-function _tgEdit(tid){
-  var t=(window._tgCur||{})[tid]||{};
-  var el=document.getElementById('tgbody-'+_tgFid(t.account_id,t.entity)); if(!el)return;
-  el.innerHTML=_tgForm(t.account_id,t.entity,t);
-}
-function _tgAdd(accId,ent){
-  var box=document.getElementById('tgblock-'+accId); if(!box)return;
-  var card=document.createElement('div'); card.className='card ring-soft p-5 mb-4';
-  card.innerHTML='<div id="tgbody-'+_tgFid(accId,ent)+'">'+_tgForm(accId,ent,{entity:ent})+'</div>';
-  box.insertBefore(card,box.firstChild);
-}
-function _tgSave(accId,ent){
-  var fid=_tgFid(accId,ent), g=function(p){var e=document.getElementById(p+fid);return e?e.value:'';};
-  run('saveTargetGift',[accId,ent,g('tg-amt-'),g('tg-date-'),g('tg-owner-')],function(r){
-    if(r&&r.error){_toast(r.error);return;} _toast('Saved');renderDonor(accId);
-  });
 }
 // JSON-stringify for a JS-string arg, then HTML-escape so the JSON quotes survive
 // inside a double-quoted onclick="" attribute (raw JSON.stringify emits a bare " that
@@ -5594,24 +5491,19 @@ function _npSearch(){
     box.innerHTML=h;
   });
 }
-// Start the chase = create a blank 'Qualified lead' ask on the account (a grant for an
-// org, an open target gift for an individual), then land on it. No posture write — the
-// ask IS the pre-ask chase; amount/detail get filled on the ask itself.
-function _startChasingAsk(aid,name,type){
-  var done=function(){var ov=document.getElementById('npOverlay');if(ov)ov.remove();_toast('Marked for outreach');go('donor',aid);};
-  if(type==='Individual'){
-    run('saveTargetGift',[aid,'AF India','','',''],function(){done();});
-  }else{
-    // grant_code is required on create, so the one-click chase takes the server's
-    // suggestion (<DONOR>-CUL) rather than asking — this flow has no form to ask in.
-    run('suggestGrantCode',[name,'Cultivation','AF India'],function(sc){
-      run('saveRecord',[{table:'Grants',values:{account:name,grant_name:'Cultivation',
-        grant_code:(sc&&sc.code)||'',status:'Qualified lead',entity:'AF India',currency:'INR'}}],function(){done();});
-    });
-  }
+// Start the chase = create a blank 'Qualified lead' ask (a grant, for a person or an organisation),
+// then land on the account. No posture write: the ask IS the pre-ask chase; amount and detail get
+// filled on the ask itself. grant_code is required on create, so the one-click chase takes the
+// server's suggestion (<DONOR>-CUL) rather than asking — this flow has no form to ask in.
+function _startChasingAsk(aid,name){
+  run('suggestGrantCode',[name,'Cultivation','AF India'],function(sc){
+    runF('saveRecord',[{table:'Grants',values:{account:name,grant_name:'Cultivation',
+      grant_code:(sc&&sc.code)||'',status:'Qualified lead',entity:'AF India',currency:'INR'}}],function(r){
+        if(!r||!r.id){_toast((r&&r.error)||'Could not mark for outreach',true);return;}
+        var ov=document.getElementById('npOverlay');if(ov)ov.remove();_toast('Marked for outreach');go('donor',aid);});});
 }
 function _npPick(aid,aname,atype){
-  var go2=function(){_startChasingAsk(aid,aname,atype||window._npType);};
+  var go2=function(){_startChasingAsk(aid,aname);};
   if(window._npContact){var cid=window._npContact.cid;window._npContact=null;run('assignContact',[cid,aname||''],function(){go2();});}
   else go2();
 }
@@ -5624,7 +5516,7 @@ function _npCreate(){
   runF('saveRecord',[{table:'Accounts',values:{account_name:name,type:type}}],function(res){
     if(!res||!res.id){reset();_toast('Could not create account.',true);return;}
     var aid=res.id;
-    var done=function(){_startChasingAsk(aid,name,type);};
+    var done=function(){_startChasingAsk(aid,name);};
     if(window._npContact){var cid=window._npContact.cid;window._npContact=null;run('assignContact',[cid,name],function(){done();});}
     else done();
   },reset);
@@ -6667,15 +6559,15 @@ function _cmSaveTags(pid,centres,accIds){run('setCommsTags',[String(pid),centres
 function _ndRow(uid){return (window._lv_nd||[])[+uid]||{};}
 function _ndOpen(uid){_taskOpen(_ndRow(uid));}
 function _ndResolve(uid){_openTaggingResolver(_ndRow(uid));}
-var _ND_CATS=['Account','Asks','Reporting','Concern','Followup','Tagging','Manual'];
+var _ND_CATS=['Account','Reporting','Concern','Followup','Tagging','Manual'];
 // My focus (the default tab) vs Suggestions: getTodos stamps each row's `lane` (task_focus.py).
-// Focus = reporting, your own tasks, meetings, grant deadlines and asks, in three fixed sections;
+// Focus = reporting, your own tasks, meetings and grant deadlines, in two fixed sections;
 // Suggestions = what the AI raised from email/Discord (+ concerns, tagging). Older payloads with no
 // `lane` fall back to the same split by store.
 // The lane is decided once, on the server (task_focus.py); a row without one is a suggestion,
 // as task_focus treats an unknown source.
 function _ndLane(r){return r.lane==='focus'?'focus':'suggestion';}
-var _ND_SECTIONS={reporting:[0,'Reporting due'],tasks:[1,'My action items'],meeting:[1,'My action items'],grant_deadline:[1,'My action items'],target_gift:[2,'Asks due']};
+var _ND_SECTIONS={reporting:[0,'Reporting due'],tasks:[1,'My action items'],meeting:[1,'My action items'],grant_deadline:[1,'My action items']};
 function _ndSection(r){var s=_ND_SECTIONS[r.store]||[3,'Other'];return {key:'sec'+s[0],label:s[1],order:s[0]};}
 // Is a task owned by the signed-in user? Used by the Tasks page's default (My tasks) filter.
 // getTodos emits `owner` in EITHER shape, sometimes as a comma/space list: the ownership token
@@ -6731,7 +6623,7 @@ function renderNeedsPage(arg){
     searchText:function(r){return _who(r.owner)+' '+(r.account_name||'')+' '+(r.text||'')+' '+(r.deadline||'')+' '+(r.source||'');},
     // closest deadline first, undated last (matches the server sort getTodos emits)
     sort:function(a,b){var ad=(a.deadline||''),bd=(b.deadline||'');if(!ad&&!bd)return 0;if(!ad)return 1;if(!bd)return -1;return ad<bd?-1:(ad>bd?1:0);},
-    // My focus groups by section (Reporting due → My action items → Asks due); every other tab by account.
+    // My focus groups by section (Reporting due → My action items); every other tab by account.
     // Overdue: by owner on Everyone's tasks, by section on yours. My focus by section; the rest by account.
     groupBy:function(r){var t=window._lvTab&&window._lvTab.nd,all=(document.getElementById('nd_everyone')||{}).checked;
       return t==='overdue'?(all?_ndOverdueGroup(r):_ndSection(r)):t==='focus'?_ndSection(r)

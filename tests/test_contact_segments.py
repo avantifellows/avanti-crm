@@ -104,7 +104,7 @@ def _don(aid, entity, date, cid="", tag=""):
 
 def _compute(**kw):
     base = dict(contacts=[], accounts=[], donations=[], contact_lists=[], account_people=[],
-                team=[], grants=[], target_gifts=[], giving_maps={})
+                team=[], grants=[])
     base.update(kw)
     return cs.compute(**base)
 

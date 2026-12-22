@@ -1,7 +1,7 @@
 """The few things that need doing today — for the morning Discord.
 
 Drawn from the SAME stores the web CRM's task list uses (`server.getTodos` /
-`server.getMyTasks` over account_tasks + tasks + target_gifts + grant submission
+`server.getMyTasks` over account_tasks + tasks + grant submission
 deadlines + reporting), plus two signals that aren't CRM tasks: emails awaiting a
 reply (3d+) and big uncommitted grants to close. Everything else lives in the CRM
 — each line here links into it. notify.py renders these into the team post + DMs.
@@ -121,18 +121,6 @@ def _norm(item: dict, kind: str = "") -> dict:
     }
 
 
-# Drop trivial target-gift renewals from the morning push — placeholder/tiny
-# asks (e.g. ₹100, $500) are noise; they live in the CRM. Tunable per currency.
-_MIN_ASK = {"INR": float(os.environ.get("AVANTI_MIN_ASK_INR", "25000")),
-            "USD": float(os.environ.get("AVANTI_MIN_ASK_USD", "2500"))}
-
-
-def _passes_ask_floor(it: dict) -> bool:
-    if it.get("store") != "target_gift":
-        return True
-    return it.get("amount", 0) >= _MIN_ASK.get(it.get("currency") or "USD", 2500)
-
-
 # --- non-CRM-task signals ----------------------------------------------------
 def _awaiting_reply() -> list[dict]:
     """Threads whose latest message is from an external party and ≥AWAITING_DAYS old."""
@@ -211,16 +199,16 @@ def _rank(items: list[dict], cap: int) -> list[dict]:
 def team_items() -> list[dict]:
     raw = [_norm(t) for t in server.getTodos(_admin()).get("items", [])]
     raw += _awaiting_reply() + _uncommitted_grants()
-    return _rank([r for r in raw if r["sev"] <= 4 and _passes_ask_floor(r)], TEAM_CAP)
+    return _rank([r for r in raw if r["sev"] <= 4], TEAM_CAP)
 
 
 # --- team-digest extras (stat line · new deals · individual clubbing) --------
 def team_red_items() -> list[dict]:
-    """All 🔴 overdue items (uncapped, floored, deduped) — the team post lists the
+    """All 🔴 overdue items (uncapped, deduped) — the team post lists the
     institutional ones and clubs the individual renewals."""
     raw = [_norm(t) for t in server.getTodos(_admin()).get("items", [])]
     raw += _awaiting_reply() + _uncommitted_grants()
-    return _rank([r for r in raw if r["sev"] == 0 and _passes_ask_floor(r)], 999)
+    return _rank([r for r in raw if r["sev"] == 0], 999)
 
 
 def money(amt: float, cur: str) -> str:
@@ -274,4 +262,4 @@ def person_items(email: str, initials: str) -> list[dict]:
     ini = (initials or "").strip().upper()
     raw += [r for r in _awaiting_reply() + _uncommitted_grants()
             if str(r["owner"] or "").strip().upper() == ini]
-    return _rank([r for r in raw if r["sev"] in _MORNING_SEV and _passes_ask_floor(r)], PERSON_CAP)
+    return _rank([r for r in raw if r["sev"] in _MORNING_SEV], PERSON_CAP)

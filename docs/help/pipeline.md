@@ -7,8 +7,8 @@ else is detail.
 
 - **Entities** are *who*: an **account** (a funder — foundation, CSR, or individual) and the
   **contacts** at it.
-- **The ask** is *what you're chasing*: a **grant** (organisation) or a **target gift**
-  (individual). The ask carries the **amount**, the **stage**, and the **probability**. The
+- **The ask** is *what you're chasing*: a **grant**, whether it is to an organisation or to a
+  person. The ask carries the **amount**, the **stage**, and the **probability**. The
   account does not.
 
 One funder can have several asks over the years; each is tracked separately, so history is never
@@ -22,9 +22,10 @@ every time. Highest applicable wins:
 | Funnel position | What puts the account here |
 |---|---|
 | **Committed** | An Approved/Signed grant live this period, or an individual who gave this year |
-| **Pipeline** | A live proposal out (*Sent* / *Final stages*), a donor's next grant to set up (*Renewal due*), or an individual actively solicited (*asked*) |
-| **Cultivation** | An early ask being worked (*Qualified lead → Concept note*), or an individual you intend to ask (*open* target gift) |
-| **Lapsed** | Committed/gave before, but the term ended and nothing new is live |
+| **Pipeline** | A live proposal out (*Sent* / *Final stages*), a donor's next grant to set up (*Renewal due*) |
+| **Cultivation** | An early ask being worked (*Qualified lead → Concept note*) |
+| **Renewals** | An individual who gave last year and has not given yet this year |
+| **Lapsed** | Committed/gave before, but the term ended and nothing new is live; or an individual who last gave before last year, or is marked *Not renewing* |
 | **Deprioritized** | We decided *not* to pursue this funder (a grant marked *Deprioritized*) |
 | **Contact** | On the books, no ask yet |
 
@@ -62,21 +63,19 @@ it produces, and its **weight** in the forecast (the probability the money lands
 - **Rejected** · **0%** — *they* declined us. Record the reason; the account can then be re-cultivated.
 - **Deprioritized** · **0%** — *we* decided not to pursue them (for now). Different from Rejected: the
   choice was ours. The account shows a **Deprioritized** funnel chip (not a plain Contact) so funders
-  we've consciously parked — e.g. DIV, Dharma, Elevate — stay visible and filterable, and the reason
+  we've consciously parked stay visible and filterable, and the reason
   ("why we passed") is recorded on the grant. Move the ask off Deprioritized to bring them back.
 
-### Individuals (target gifts) and awards
-Individual asks use simpler statuses — **open** (0%, intend to ask), **asked** (60%, actively
-solicited), **given** (100%), **skipped** (0%). Award/competition grants may use **submitted**
-(40%), **shortlisted** (60%), **awarded** (100%), **not selected** (0%).
+### Individuals and awards
+An ask to a **person** is a grant, with the same stages and weights as any other. Add one with
+**+ Add ask** on their account and pick the entity: someone who gives to AF India can have an AF USA
+ask at the same time. It shows on Giving from the day you add it, before they have given anything.
 
-An individual with a **live** target gift (*open* or *asked*) shows in the Giving dashboard's
-Individuals list — and in the funnel — **even before their first donation**. So someone you've met
-and are cultivating (say, an HNI you're mid-conversation with) is never hidden just because no money
-has landed yet. Give them a target ask via **+ Add ask → Individual gift** on their profile. This
-also lets you carry the *same* person as an AF India donor and an AF USA prospect at once — one
-target gift per entity — so a donor who gives to AF India can be worked in the AF USA pipeline by
-adding an *AF USA* ask. (A *skipped* or *given* ask does not by itself keep them in the pipeline.)
+A **past donor** needs no ask. The CRM works out when they are due to renew, and for how much, from
+what they gave: see [Renewals due, and lapsed donors](page:view-giving).
+
+Award/competition grants may use **submitted** (40%), **shortlisted** (60%), **awarded** (100%),
+**not selected** (0%).
 
 ## How the weighted pipeline uses the weights
 

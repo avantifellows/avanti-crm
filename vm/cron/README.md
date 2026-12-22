@@ -24,7 +24,7 @@ enrichment run once nightly. Staggered so no two heavy runs overlap on the 1 GB 
 **Cron is the only scheduler (Nov 2026).** The web server used to run its own daily pass at
 05:30 IST. Its jobs are now steps in these chains, called as `python -m housekeeping step <name>`:
 `80g_receipts` and `india_provisional` in the money chain (after razorpay), `us_giving_receipts` and `fundraiser_digest` there too (after stripe; the first retries AF USA giving-page receipts and sends the tax receipt for bank transfers that cleared, the second's 13:00 UTC run sends organisers' evening summaries); `refresh`, `instructions`, `calendar`,
-`comms_classify`, `engagement`, `target_gifts`, `student_stories`, `dossiers` and `summaries` in
+`comms_classify`, `engagement`, `student_stories`, `dossiers` and `summaries` in
 the nightly chain (`summaries` does nothing until `app_config summaries_nightly = 1`). Its Razorpay/Stripe pulls were dropped: the money chain already makes them. The web
 process keeps only its startup refresh. Everything finishes well before the India workday
 (~09:00 IST = 03:30 UTC). `connector_health` reads `job_runs` and reports any chain that failed

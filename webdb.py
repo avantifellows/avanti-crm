@@ -270,10 +270,9 @@ HUMAN_DDL = {
                'created_by TEXT, created_at TEXT)'),
     "event_attendance": ('CREATE TABLE IF NOT EXISTS event_attendance ('
                          'event_id TEXT, contact_id TEXT, status TEXT, name TEXT)'),
-    # Annual renewal target for an individual donor — "ask them again, same time,
-    # same amount as last year". Generated from giving history; one per account.
-    # One target ask per (account, entity) — a donor who gives in both AF India
-    # and AF USA carries a target in each. target_id = "<account_id>:<entity>".
+    # RETIRED Dec 2026 (donor_renewal.py): nothing reads or writes it but asks_retire.py. The
+    # table and its two migrations go in the PR that deletes that script. It held one renewal
+    # "ask" per (account, entity), mostly a machine copy of the last gift.
     "target_gifts": ('CREATE TABLE IF NOT EXISTS target_gifts ('
                      'target_id TEXT PRIMARY KEY, account_id TEXT, contact_id TEXT, amount REAL, currency TEXT, '
                      'entity TEXT, expected_date TEXT, basis_date TEXT, basis_amount REAL, '
@@ -1659,7 +1658,8 @@ _COLUMN_MIGRATIONS = {
                           "grant_id", "quarter", "due_date", "plan_key"],
     "donor_notes": ["pinned"],   # one note per account may be the pinned dossier steer
     "contact_notes": ["pinned"],
-    "accounts": ["no_renewal", "discord_channel", "summary", "next_steps", "archived", "legal_name", "institution_id", "location", "geoname_id", "location_note", "loc_review", "priority", "summary_override", "engagement", "engagement_tier", "dossier", "engagement_detail", "champion_override", "folder_link", "report", "report_at",
+    "accounts": ["no_renewal", "renewal_amount", "renewal_entity", "renewal_year",   # donor_renewal.py
+                 "discord_channel", "summary", "next_steps", "archived", "legal_name", "institution_id", "location", "geoname_id", "location_note", "loc_review", "priority", "summary_override", "engagement", "engagement_tier", "dossier", "engagement_detail", "champion_override", "folder_link", "report", "report_at",
                  # In HUMAN_DDL but were missing here, so an accounts table predating
                  # them never gained the column (repo rule: new columns go here, not
                  # just the DDL). domain = the org's email/web domain; board_poc = the
@@ -1862,9 +1862,7 @@ _COLUMN_MIGRATIONS = {
                 # Renewals (grant_renewals.py): the grant this one renews, and "1" when an
                 # ending grant will not be renewed (clears its Renewal not started warning).
                 "renews_grant_id", "no_renewal"],
-    # 'manual' = "1" when a human edited the amount/date via saveTargetGift, so the
-    # nightly recompute leaves the row alone. (updated_by can't carry this — the
-    # recompute itself stamps the caller.)
+    # Retired with its table (see HUMAN_DDL): "1" = a person edited the ask. asks_retire.py reads it.
     "target_gifts": ["manual"],
     # People model (June 2026): department gates the FR-POC vs Ops-POC pickers;
     # role drives edit access (admin/editor/viewer); active hides ex-staff.

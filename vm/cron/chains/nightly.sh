@@ -34,7 +34,7 @@ MONDAY=" overdue_digest "
 HK="./venv/bin/python -m housekeeping step"   # lib.sh already renices the whole chain
 for step in pipeline master_photos refresh instructions calendar comms_classify \
             promote_discoveries media_library last_contact link_orphans signature_enrich \
-            engagement target_gifts student_stories summaries \
+            engagement student_stories summaries \
             mailchimp_sync doc_sweep receipts_verify overdue_digest backup; do
   if [[ "$WEEKLY" == *" $step "* ]] && [ "$(date -u +%u)" != 6 ]; then
     skip_step "$step" "weekly: runs on Saturday night (UTC)"
@@ -45,7 +45,7 @@ for step in pipeline master_photos refresh instructions calendar comms_classify 
     continue
   fi
   case "$step" in
-    refresh|instructions|calendar|comms_classify|engagement|target_gifts|student_stories|summaries|overdue_digest)
+    refresh|instructions|calendar|comms_classify|engagement|student_stories|summaries|overdue_digest)
       fenced "$step" $HK "$step" ;;
     *) fenced "$step" "$T/$step.sh" ;;
   esac

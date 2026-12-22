@@ -319,7 +319,7 @@ resolves a handle written in a code literal to the token to stamp.
 
 ## Team initials are a HANDLE, not a key (superseded — kept for the incident history)
 Ownership across the CRM is stored as a team member's initials (`accounts.fr_poc`,
-`contacts.owner`, `grants.ops_poc`, `tasks.assignee`, `target_gifts.owner`, `accounts.board_poc`,
+`contacts.owner`, `grants.ops_poc`, `tasks.assignee`, `accounts.board_poc`,
 `contacts.board_poc`, `donations.poc`/`tagged_by`). Two consequences, both of which bit on
 2026-08-31:
 
@@ -809,11 +809,11 @@ stored. The rule is `contact_segments.segment_for` (first match wins) over facts
   Cultivation.
 - **Untagged**: the rest.
 
-A contact's / account's *side*: an account's latest counting gift entity, else its grants' entities,
-else its target gifts'; AF USA only when no AF India appears. Lists come live from `contact_lists`
+A contact's / account's *side*: an account's latest counting gift entity, else its grants' entities;
+AF USA only when no AF India appears. Lists come live from `contact_lists`
 (tombstones, `source='removed'`, skipped — `active_lists`, which also feeds the In list filter).
-`stage_inputs` + `stage_for` are the Accounts list's own stage inputs (live grants by name, highest
-open ask, received vs earlier giving), shared so the two lists agree. UI: the Segment column
+`live_grants` + `stage_for` are the Accounts list's own stage inputs (live grants by name, and where
+their gifts stand), shared so the two lists agree. UI: the Segment column
 (reason as tooltip) and a multi-select Segment filter, in `apps_script/modules/contact_segments.js`. Learn page:
 `docs/help/contact-segments.md`.
 
@@ -838,8 +838,7 @@ Charitable, a community foundation) is never flagged: platform imports already b
 to the recommender's Individual account. `giving_vehicle.migrate()` applies the six accounts
 confirmed on 2026-11-03 (`BACKFILL`) once per version of that map. It fills blanks only and links
 each person to the vehicle by name, so the hourly startup re-run never undoes an edit made in the
-app. Not changed in v1: renewal targets (`target_gifts`) and the derived stage remain
-Individual-only. Learn page: `giving-vehicles`.
+app. The derived stage remains Individual-only. Learn page: `giving-vehicles`.
 
 ## Who to talk to — contact roles on an account (`account_people.py`, Nov 2026)
 
@@ -946,9 +945,10 @@ stage), precedence high→low: **Committed > Pipeline > Lapsed > stored stage > 
 - **Cultivation** — actively chased, no grant yet (`stage` = Prospect/On hold/Nurture).
 - **Pipeline** — a live Sent / Final-stages grant.
 - **Committed = Donor** — an Approved/Signed grant (or, for individuals, a gift inside the
-  current window). Individuals get **no auto-grant** — they carry a **target ask** (below).
+  current window). An ask to an individual is a grant like any other.
+- **Renewals** — an individual who gave last year and not yet this year (`donor_renewal.standing`).
 - **Lapsed** — *was* committed, nothing current now (org: the most recent committed grant's
-  term has ended; individual: gave last window but not this one). A blank/future grant
+  term has ended; individual: last gave before last year, or marked Not renewing). A blank/future grant
   `end_date` never reads as lapsed, so missing dates don't false-signal.
 The position renders as a **stage chip** on the account page next to the engagement badge.
 
@@ -1129,12 +1129,8 @@ the headline stat points at `fy26`, the USA current year), while AF India stays
 **per entity** — AF USA = calendar year (Jan–Dec), AF India = fiscal year
 (Apr–Mar) — and the two giving columns relabel to match (`2025`/`2026` vs
 `FY26`/`FY27`). An individual is **Committed** when they gave **inside the current
-window** (`cur_fy`, actual money in), and in **Pipeline** when their **target ask
-date** (last gift + 12 months) is **due** — on or before the end of the current
-window (`ask_due`), so overdue renewals stay visible; only a **future**-dated ask
-waits its turn. A donor who already gave in the window (`cur_fy > 0`), or whose ask is
-`given`/`skipped`, is **not** `ask_due` — Committed only, never both. This matters for hand-made
-(`manual='1'`) asks, which `recomputeTargetGifts` never rolls forward after a gift.
+window** (`cur_fy`, actual money in), in **Renewals** when they gave the year before and not yet
+this year, and in **Pipeline** only through an open grant (`donor_renewal.py`, below).
 A **year picker** shifts the whole view back N years (`getDashboard(user, back)`) to review
 prior-year giving — labels adapt per entity (2025/2024 for AF USA, FY26/FY25 for AF India).
 It also looks **one year ahead**: `back = giving_export.NEXT = -1` (Dec 2026), clamped by
@@ -1142,7 +1138,7 @@ It also looks **one year ahead**: `back = giving_export.NEXT = -1` (Dec 2026), c
 India (`fy28_amount` + `fy28_carry`) and **2027** for AF USA (`fy27_amount` + `fy27_carry`, since
 USA books calendar years one column behind India). Like a past year, it lists only grants with
 funds available in that year; unlike one, its open asks still count in the weighted pipeline
-(`back <= 0`). Target-gift renewal asks stay current-year only. No further than one year — later
+(`back <= 0`). No further than one year — later
 money lives on the grant page and the CSV's Funds available columns.
 The dashboard payload is cached client-side so search filters re-render instantly
 (no per-keystroke refetch); the entity + tile counts reflect the active search.
@@ -1424,8 +1420,8 @@ which adds per entity:
   ended grant with money in the year landed at 100% (₹8.1L on AF India FY27).
 - `by_year` (`{"27": amount}`) and `no_renewal` on each individual and gift-only institution row.
   `_shPersonLane` places them: gave in Y → Committed; gave in Y-1 only → Renewals (Lapsed if the
-  account is marked `no_renewal`); last gave in Y-2 or Y-3 → Lapsed; else nowhere. Pipeline keeps
-  individuals' first asks only (`ask_due` and never gave).
+  account is marked `no_renewal`); last gave in Y-2 or Y-3 → Lapsed; else nowhere. Pipeline has no
+  rows of its own for people: an ask to a person is a grant.
 - `setDonorNoRenewal(user, account_id, on)` marks a gift-only donor Not renewing
   (`accounts.no_renewal`, TEXT flag, changelog).
 
@@ -2098,47 +2094,47 @@ person to its host as their champion — **earliest host event wins** (first inv
 `_champion_links`). Introductions override the link (`champion_override`, set on the contact or account). Internal AF-hosted events get no attribution. Filter
 Accounts / Contacts / Prospects by **Champion** for outreach.
 
-## Target gifts (annual renewals + the no-grant ask)
-For any account with giving history and **no live grant**: *"ask again, same time,
-same amount."* Generated from history (`recomputeTargetGifts`, `target_gifts`
-table, keyed `target_id = <account_id>:<entity>`) — **one ask per entity**, so a
-donor who gives in both **AF India** (₹) and **AF USA** ($) carries a target in
-each, and a USD/AF USA target only ever shows in the AF USA pipeline. Currency
-follows entity (India→INR, US→USD). Individuals are dated to the gift
-**anniversary**; institutions use the last grant amount on an **Annual** cadence.
-Owner **the AF USA ops lead** (AF USA) / **the India FR lead** (AF India). **Add or edit one per entity
-manually** from the donor card (amount / date / owner; blank date = Annual) —
-manual rows (flagged `manual=1`) survive the nightly rebuild. Surfaces as
-a **task ~5 weeks before** the date and a card on the donor (`setTargetGiftStatus`:
-asked / given / skip; `saveTargetGift` to add/edit). Also feeds the **Next gift**
-column shared across the list views — the forward-looking ask (target gift for
-individuals, top live grant for institutions, potential + timeline for prospects).
-See [DESIGN.md](DESIGN.md#the-shared-relationship-list-spine).
+## Donors with no grant: renewal, not an ask (`donor_renewal.py`, Dec 2026)
+Until Dec 2026 every individual donor carried an "ask" (the `target_gifts` table): a machine copy of
+their last gift dated a year on, with its own statuses and task lane. Nearly all were untouched
+copies, so the feature was retired. **An ask to a person is a grant**, like any other: **+ Add ask**
+and **Mark for outreach** both make one, and it shows in Prospecting, Cultivation or Pipeline by its
+status. A past donor with no live grant is worked out from their gifts:
 
-**Ask-only individuals surface in the pipeline (no donation required).**
-`getPipeline` builds its per-entity Individuals list from donations *and* from open
-target asks: an Individual account with a **live** target gift (status `open`/`asked`)
-is seeded into `ind_rollup` with a zero-value entry, so a met-but-never-donated
-prospect (e.g. an HNI mid-conversation) still appears — matching what `_account_stage`
-already derives on the detail page. Only live asks seed (given/skipped/blank-entity do
-not), and only in the current-year view (`back == 0`; target_gifts carry no history).
-This is what lets a donor who gave to **AF India** be worked in the **AF USA** pipeline:
-add an *AF USA* target ask via **+ Add ask → Individual gift · AF USA**. There is no
-per-entity permission — any editor can add the ask; "can't move to AF USA" means either
-a `viewer` login (read-only) or simply that no AF USA ask existed yet.
+- `index(donations)`: what each account gave each entity, by the entity's own year (AF India Apr to
+  Mar, AF USA the calendar year), through `account_gifts.counts`.
+- `standing`: **Committed** gave this year, **Renewals** gave last year and not yet this year,
+  **Lapsed** gave before that or is marked Not renewing. The best entity wins. `server._account_stage`
+  takes it, so the Accounts list and Giving agree. Neither Renewals nor Lapsed is a funnel stage in
+  `contact_segments`.
+- `expected`: what they gave the year before (the year's total), unless someone set an amount for that
+  entity and year (`accounts.renewal_amount` / `renewal_entity` / `renewal_year`, written by
+  `setDonorRenewal`). An amount set for one year does not carry into the next.
+- `is_recurring`: gifts in three different months of the last 120 days. No renewal is chased.
+- `moves`: the donor's next moves, one per entity they give to, for `next_move.py`, which shows the most
+  urgent (the rules are in its docstring).
+- `for_page`: the account page's **Renewal** box (`apps_script/modules/donor_renewal.js`): last gift,
+  expected renewal (click to change), and Not renewing / Undo (`giving_stages.setDonorNoRenewal`).
+  There is no box while a live grant covers the donor; the grant page's Renewal box does that job.
+
+`next_gift` feeds the **Next gift** column on the list views (a live grant wins over it). See
+[DESIGN.md](DESIGN.md#the-shared-relationship-list-spine). Tests: `tests/test_donor_renewal.py`.
+
+**The old table.** `asks_retire.py` (one-shot, dry run by default) carries over what people recorded:
+a first ask becomes a grant, an amount set by hand becomes the expected renewal, a skipped ask
+becomes Not renewing, and the rest are dropped with a reason. `target_gifts`, its migrations and the
+repoint in `contact_merge` stay, read by nothing else, until that has run on prod.
 
 **Individual-account grants count (2026-09-16).** `getPipeline`'s phase totals used to skip any
 grant whose ACCOUNT type was `Individual`, on the theory that individuals roll up by gift instead.
 Measured against prod on 15 Sep that dropped **₹2.37 cr** from the FY27 Committed headline (SVX-COE
 ₹1 cr, VSX-ORG ₹80 L, RAX-COE ₹35 L, SMP-ORG, TVX-TCH, VNX-SCH) and from the daily brief
 (`priorities.pipeline_totals` reads these totals). Every committed grant now counts, and the money
-rides on the **individuals** card, not the grants table (which stays by donor type): each rollup row
-carries **`grant_cur`** (committed) and **`grant_open`** (open ask) for the viewed year, and an
-individual with a grant but no gift is seeded a row so the money cannot vanish. **Grant-first per
-donor** is what prevents the double count the old guard was really protecting against — the SPA takes
-`grant_cur || cur_fy` and `grant_open || target_amount`, so a gift against a grant is payment, not a
-second promise, and only the non-grant half of the individual pipeline is weighted client-side (open
-individual grants are already weighted server-side). Same posture as the institutions rollup below.
+rides on the **individuals** rows: each carries **`grant_cur`** (committed) and **`grant_open`**
+(open ask) for the viewed year, and an individual with a grant but no gift is seeded a row so the
+money cannot vanish. **Grant-first per donor** is what prevents the double count the old guard was
+really protecting against: the SPA takes `grant_cur || cur_fy`, so a gift against a grant is payment,
+not a second promise. Same posture as the institutions rollup below.
 
 **Institution giving rollup (2026-07).** `getPipeline` also builds an **`institutions`** list —
 received donations (`_donations()`) for **non-Individual** accounts that have **no grant in that
@@ -2162,7 +2158,7 @@ the written criteria in the spec §8. Learn page: `docs/help/ai-summaries.md`.
 
 | Kind | Reader | AI writes | Scope (prod, 23 Nov) |
 |---|---|---|---|
-| `account` | FR owner, co-CEOs | standing, open items (carried night to night), next moves, key dates, about, sensitivities, provenance, relationship concern | 502: a committed or proposal grant, a Cultivation/Pipeline stage (incl. an open renewal target), a gift in 3 years, an upcoming meeting, or channel/email activity in 90 days |
+| `account` | FR owner, co-CEOs | standing, open items (carried night to night), next moves, key dates, about, sensitivities, provenance, relationship concern | 502: a committed or proposal grant, a Cultivation/Pipeline stage, a gift in 3 years, an upcoming meeting, or channel/email activity in 90 days |
 | `contact` | whoever meets them | who, connection, talking points (+ a targeted Gmail search) | 616: event RSVP/attended, contact in 12 months, board link; plus people on committed/pipeline accounts with a role there or emailed in 24 months |
 | `grant` | CFO / compliance | a checklist of compliance asks seen in the funder's channel, each tagged to a grant or "account" | 75: committed grants (`_grant_phase`) plus any grant with open reporting rows; AFU-* mirrors excluded |
 
@@ -2634,11 +2630,11 @@ contact belongs to. The full design is in the internal mailing-lists plan.
   `(contact_id, list_name)` is effectively unique, so repointing a duplicate onto a list the keeper
   is already on would double the membership instead of moving it. It moves only the lists the keeper
   is NOT on, then deletes the rest.
-- **…and its phones, target gifts, aliases and Google links** (`contact_merge.move_rows`, same
+- **…and its phones, aliases and Google links** (`contact_merge.move_rows`, same
   transaction). Until Oct 2026 a merge orphaned the dup's `contact_phones` row and left its
   `target_gifts` / `donation_aliases` pointing at a deleted contact. Now: the dup's numbers are
   unioned into the keeper's row (deduped on the last ten digits, keeper's spellings first, the
-  change log says "(merged)" and never the number); gifts and aliases are repointed; a
+  change log says "(merged)" and never the number); aliases are repointed; a
   `google_contact_links` row moves to the keeper only in a book where the keeper has no link (hash
   cleared, so the next push rewrites that person as the keeper). Where the keeper is already linked
   (Dec 2026) the dup's row is deleted and its Google person queued in `google_contact_deletes`; the
@@ -2660,11 +2656,10 @@ a table `getTodos` had stopped reading, so it showed work no view could open (se
 badge section above).
 
 One unified list per owner blending: the AI's per-donor to-dos
-(L4 reconcile), report deadlines (2 weeks ahead), tracked follow-ups, **target
-gift** renewals, grant **submission deadlines**, update **meetings**, and **tagging**
+(L4 reconcile), report deadlines (2 weeks ahead), tracked follow-ups, grant **submission deadlines**, update **meetings**, and **tagging**
 triage (an email or `-fr` channel the job couldn't place). Each item's **category** comes
 from its store (`_taskCat`):
-**Account · Asks** (target-gift renewals) **· Reporting · Followup · Tagging ·
+**Account · Reporting · Followup · Tagging ·
 Manual** — surfaced as tabs. One view: **Tasks · needs attention** (`renderNeedsPage`,
 all owners, filter by person). The old separate **My tasks** page was merged into it
 in U5c (the `?tasks` URL now redirects here); its server feed `getMyTasks` survives as
@@ -2674,10 +2669,10 @@ The Accounts list shows each account's top open task in a **Next action** column
 **My focus vs Suggestions (Nov 2026, `task_focus.py`).** The page used to open on every lane
 at once, so ~260 AI to-dos read out of Discord and email buried the dozen report deadlines
 people wanted; a fundraiser said she had stopped opening it. `getTodos` now stamps each row with
-a `lane`: **focus** (reporting, manual `tasks`, meetings, grant submission deadlines, asks) or
+a `lane`: **focus** (reporting, manual `tasks`, meetings, grant submission deadlines) or
 **suggestion** (`account_tasks`, followups, concerns, tagging; an unknown store defaults here).
-The page opens on the **My focus** tab, grouped into three fixed sections (Reporting due → My
-action items → Asks due; the list engine's `groupBy` can return an `order`). **Suggestions
+The page opens on the **My focus** tab, grouped into two fixed sections (Reporting due → My
+action items; the list engine's `groupBy` can return an `order`). **Suggestions
 (email/Discord)**, **All** and the per-category tabs are unchanged. `store` is still what
 closes a row; `lane` is display only. Reporting on the global list now returns **every** open
 row: near-term within `REPORTING_LEAD_DAYS` (14), the rest (and undated ones)
@@ -2690,7 +2685,7 @@ Sheets because a late item there was visible and an update was one keystroke. Th
   `reporting`, its status (any case) is not done / dismissed / cancelled, and its deadline is before
   today in IST. `task_focus.stamp_lanes` calls `task_overdue.stamp`, so every `getTodos` row carries
   `overdue` and `days_late` (days_late on every late row, AI suggestions included; only `overdue`
-  puts it on the tab). AI suggestions, target gifts (227 past date on 5 Dec 2026, lapsed donors) and
+  puts it on the tab). AI suggestions and
   meetings are deliberately excluded. `server._reporting_due_soon` is `task_overdue.due_within(…, 14)`.
 - **The Overdue tab** leads `renderNeedsPage`'s strip (`alert:true` tab: rose count when non-zero),
   is the default tab when any overdue row is the viewer's, and on Everyone's tasks groups by first
@@ -2729,8 +2724,8 @@ preserved), so the card's "· N open", the Tasks tab count, the Next-action tile
 view's header + tab counts all follow. Before that it removed the DOM row only: the counts sat
 stale over an emptied card, and the task came back on the next tab switch or keystroke.
 
-**Horizon: `near_term`, and why nothing is dropped any more.** Three lanes have a date
-horizon — target gifts (`_TG_LEAD_DAYS`), grant submission deadlines
+**Horizon: `near_term`, and why nothing is dropped any more.** Two lanes have a date
+horizon — grant submission deadlines
 (`_GRANT_DEADLINE_LEAD_DAYS`, 45), and meetings (`_MEETING_LEAD_DAYS`). They used to be
 DROPPED from the global list and shown only when `getTodos` was called for one account, so
 an account page could show a task the Tasks page never did and there was no single place to
@@ -4315,8 +4310,7 @@ and `received` / `pending_total` / `matched` by currency. Used by `getDonations`
 rows carry `kind` and `has_receipt`, totals are received only, `pending_totals` alongside),
 `donor_portal.section` (public Giving page), `getPipeline` (`pending` per entity → the Giving list's "Money on its way"
 panel; the individual / institution rollups and `_giving_maps` use `counts`), the dossier totals
-and `recomputeTargetGifts` (basis = the latest `gift`, so neither a pending transfer nor a match
-seeds the renewal ask). UI helpers: `apps_script/modules/account_gifts.js`.
+and `donor_renewal.index`. UI helpers: `apps_script/modules/account_gifts.js`.
 
 
 **Bank Recon v3 (Nov 2026).** `apps_script/modules/bank_recon.js`: `_reconHeader()` draws the same

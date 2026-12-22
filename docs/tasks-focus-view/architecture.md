@@ -8,7 +8,7 @@
     undated rows are not near-term.
   - On an account card `lead=14`: only rows inside the window, all near-term (unchanged).
 - **Every row** then gets `lane` from `task_focus.stamp_lanes`, by `store`:
-  - focus: reporting, tasks, meeting, grant_deadline, target_gift
+  - focus: reporting, tasks, meeting, grant_deadline
   - suggestion: account_tasks, followup, concern, tagging, and any unknown store
 
 ## Frontend (Preview.html, `renderNeedsPage`)

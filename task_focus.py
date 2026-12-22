@@ -6,8 +6,8 @@ reconcile reads out of Discord and email, plus concerns and tagging triage, besi
 reporting deadlines people actually wanted to see. A fundraiser said she stopped opening it
 for that reason (30 Nov 2026). So every row now carries a `lane`:
 
-  focus       reporting deadlines, the team's own tasks, update meetings, grant submission
-              deadlines and asks — dated, human-owned work. The page opens here.
+  focus       reporting deadlines, the team's own tasks, update meetings and grant submission
+              deadlines — dated, human-owned work. The page opens here.
   suggestion  what the AI raised from email/Discord (account_tasks, followups, concerns) and
               tagging triage. Still fully usable, on its own tab.
 
@@ -24,7 +24,7 @@ from __future__ import annotations
 import task_overdue
 
 
-FOCUS_STORES = frozenset({"reporting", "tasks", "meeting", "grant_deadline", "target_gift"})
+FOCUS_STORES = frozenset({"reporting", "tasks", "meeting", "grant_deadline"})
 SUGGESTION_STORES = frozenset({"account_tasks", "followup", "concern", "tagging"})
 
 

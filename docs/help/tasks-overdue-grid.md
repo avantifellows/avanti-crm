@@ -21,8 +21,6 @@ Some things are never on the Overdue tab, however late their date:
 
 - **The AI's suggestions** (to-dos it read from email and Discord, donor concerns, follow-ups). The
   AI guesses those dates. A late suggestion still shows its **Nd late** pill on the other tabs.
-- **Annual asks.** An ask past its expected date usually means a donor has lapsed, not that someone
-  is late with a piece of work. On 5 December 2026, 227 asks were past their date, some back to 2012.
 - **Update meetings.** These clear themselves when the meeting is logged.
 
 ## The Overdue tab

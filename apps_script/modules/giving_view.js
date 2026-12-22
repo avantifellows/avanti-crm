@@ -93,12 +93,10 @@ function _dashView(d){
   var indCmtAll=people.filter(function(i){return _indCmtVal(i)>0;});
   var indRenAll=_pl(people,'renewals'),indLapAll=_pl(people,'lapsed');
   var instRenAll=_pl(insts,'renewals'),instLapAll=_pl(insts,'lapsed');
-  // Pipeline: an individual's open grant (weighted on the server), or a live target ask from
-  // someone who has never given (a first ask). A past donor is in Renewals or Lapsed instead,
-  // and drops off once three years have passed with no gift.
-  var indPipeAll=people.filter(function(i){return (i.grant_open||0)>0||(!!i.ask_due&&!((i.total||0)>0));});
-  var indCmt=_indFilt(indCmtAll), indPipe=_indFilt(indPipeAll), indRen=_indFilt(indRenAll), indLap=_indFilt(indLapAll);
-  var indPipeAskTotal=indPipeAll.reduce(function(s,i){return s+((i.grant_open||0)>0?0:(i.target_amount||0));},0);
+  // An ask to a person is a grant like any other, so Pipeline has no rows of its own for people. A
+  // past donor is in Renewals or Lapsed, and drops off once three years have passed with no gift.
+  var nPipePeople=_nAccts(_grpByAcct(aAll.pipeline.filter(function(g){return g.type==='Individual';})));
+  var indCmt=_indFilt(indCmtAll), indRen=_indFilt(indRenAll), indLap=_indFilt(indLapAll);
   // Institutional gifts with no grant that landed this year count in Committed (no double
   // count: these accounts hold no grant in this entity).
   var instCmtAll=insts.filter(function(i){return (i.cur_fy||0)>0;});
@@ -107,15 +105,15 @@ function _dashView(d){
   // a tile and its lane's total row always agree: every grant once, a donor's gifts only where
   // the donor holds no grant in that lane.
   var _laneSum=function(rows,k){return rows.reduce(function(s,r){return s+(k?(r[k]||0):(r.v[1]||0));},0);};
-  var pipeTotal=_laneSum(_shLaneRows('pipeline',aAll.pipeline,[],indPipeAll,[],yy));
+  var pipeTotal=_laneSum(_shLaneRows('pipeline',aAll.pipeline,[],[],[],yy));
   var cmtTotal=_laneSum(_shLaneRows('committed',aAll.committed,instCmtAll,indCmtAll,[],yy));
   var renRows=_shLaneRows('renewals',aAll.renewals,instRenAll,indRenAll,bRen,yy);
   var lapRows=_shLaneRows('lapsed',[],instLapAll,indLapAll,bLap,yy);
   var renTotal=renRows.reduce(function(s,r){return s+(r.exp!=null?r.exp:(r.v[1]||r.v[2]||0));},0),lapTotal=_laneSum(lapRows,'exp');
   // Weighted pipeline: each open ask's Budgeted × its stage's probability, weighed on the server
-  // (giving_stages.weight) and added up for the lane's own rows; individuals' first asks at ~80%.
+  // (giving_stages.weight) and added up for the lane's own rows.
   var _w=function(list){return list.reduce(function(s,g){return s+(g.w||0);},0);};
-  var pipeWeighted=(gAny.some(function(g){return g.w!=null;})?_w(aAll.pipeline):(entData.weighted||0))+indPipeAskTotal*0.8;
+  var pipeWeighted=(gAny.some(function(g){return g.w!=null;})?_w(aAll.pipeline):(entData.weighted||0));
   var _nA=function(list){var o={};list.forEach(function(r){o[r.account_id||r.aid||r.account||r.acct]=1;});return Object.keys(o).length;};
   var nNotStarted=_nA(bRen.filter(function(b){return b.state==='not_started';}));
   var prosT=_cultSplit(aAll.prospecting);
@@ -136,8 +134,8 @@ function _dashView(d){
   h+='<div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2 mb-4">'+
     subBtn('prospecting','Prospecting', nAcc(prosT.worked+prosT.leads), prosT.worked+' reached out · '+prosT.leads+' lead'+(prosT.leads===1?'':'s'),'Qualified leads, and those we have reached out to: no conversation yet')+
     subBtn('cultivation','Cultivation', nAcc(_nA(aAll.cultivation)), 'in conversation or a concept note','In conversation, or working on a concept note')+
-    subBtn('pipeline','Pipeline', money(pipeWeighted,cur)+' weighted', 'raw '+money(pipeTotal,cur)+' · '+_nAccts(_grpByAcct(aAll.pipeline.filter(_noInd)))+' orgs'+(indPipeAll.length?' · '+nPeople(indPipeAll.length):''),'New money asked for: a proposal sent or in final approval. Renewals have their own stage.')+
-    subBtn('renewals','Renewals', money(renTotal,cur), _nA(bRen.concat(aAll.renewals.filter(_noInd)))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(indRenAll.length),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year')+
+    subBtn('pipeline','Pipeline', money(pipeWeighted,cur)+' weighted', 'raw '+money(pipeTotal,cur)+' · '+_nAccts(_grpByAcct(aAll.pipeline.filter(_noInd)))+' orgs'+(nPipePeople?' · '+nPeople(nPipePeople):''),'New money asked for: a proposal sent or in final approval. Renewals have their own stage.')+
+    subBtn('renewals','Renewals', money(renTotal,cur), _nA(bRen.concat(aAll.renewals.filter(_noInd),instRenAll))+' orgs'+(nNotStarted?' ('+nNotStarted+' not started)':'')+' · '+nPeople(indRenAll.length),'Grants ending this year and the asks that renew them, and donors who gave last year but not yet this year')+
     subBtn('committed','Committed', money(cmtTotal,cur), (_nAccts(_grpByAcct(aAll.committed.filter(_noInd)))+instCmtAll.length)+' orgs · '+nPeople(indCmtAll.length))+
     subBtn('lapsed','Lapsed', _nA(bLap.concat(instLapAll,indLapAll))+' donor'+(_nA(bLap.concat(instLapAll,indLapAll))===1?'':'s'), money(lapTotal,cur)+' last time · '+nPeople(indLapAll.length),'Grants that ended in the last three years with no renewal and nothing else live with the donor, and donors who have missed a year or more')+
     subBtn('all','All stages', LANES.reduce(function(s,l){return s+aAll[l].length;},0)+' grants', 'every stage on one sheet')+
@@ -199,7 +197,7 @@ function _dashView(d){
       return true;});
   var lane={committed:{lane:'committed',rows:_shLaneRows('committed',aL.committed,gifts,indCmt,[],yy)},
             renewals:{lane:'renewals',rows:_shLaneRows('renewals',aL.renewals,_indFilt(instRenAll),indRen,nRen,yy)},
-            pipeline:{lane:'pipeline',rows:_shLaneRows('pipeline',aL.pipeline,[],indPipe,[],yy)},
+            pipeline:{lane:'pipeline',rows:_shLaneRows('pipeline',aL.pipeline,[],[],[],yy)},
             cultivation:{lane:'cultivation',rows:_shLaneRows('cultivation',aL.cultivation,[],[],[],yy)},
             prospecting:{lane:'prospecting',rows:_shLaneRows('prospecting',aL.prospecting,[],[],[],yy)},
             lapsed:{lane:'lapsed',rows:_shLaneRows('lapsed',[],_indFilt(instLapAll),indLap,nLap,yy)}};

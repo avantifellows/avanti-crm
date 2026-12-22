@@ -29,7 +29,7 @@ def test_cron_is_the_only_scheduler():
     import housekeeping
     hk = nightly[nightly.index("case"):nightly.index("esac")]
     for step in ("refresh", "instructions", "calendar", "comms_classify", "engagement",
-                 "target_gifts", "student_stories", "summaries"):
+                 "student_stories", "summaries"):
         assert step in housekeeping.STEPS and step in order and step in hk
     money = (ROOT / "vm/cron/chains/money.sh").read_text()
     assert money.index("razorpay_pull") < money.index("step 80g_receipts") < money.index("stripe_pull")

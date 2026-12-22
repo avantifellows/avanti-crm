@@ -6,7 +6,7 @@ add / relabel / reorder them without a code deploy. Each row is one option:
 - ``value``  — the STABLE key logic matches on (never changes once created).
 - ``label``  — the display string (freely editable).
 - ``funnel_bucket`` / ``probability`` / ``out_label`` — used ONLY by the ``grant_status``
-  list, so the derived funnel (``_STAGE_*`` / ``_LIVE_GRANT_STATUS`` / ``_ASK_STAGE_PROB``
+  list, so the derived funnel (``_STAGE_*`` / ``_ASK_STAGE_PROB``
   in server.py) is data-driven: adding a status FORCES a mapping, and it classifies with
   no code change. ``out_label`` on a ``bucket=out`` status is the account chip to show
   (that is exactly how "Deprioritized" works — data, not code).

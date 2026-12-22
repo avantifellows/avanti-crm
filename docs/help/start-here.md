@@ -16,7 +16,7 @@ follows.
 
 - An **account** is a funder (foundation, CSR, or an individual). It's the hub.
 - **Contacts** are the people at that funder.
-- A **grant** (org) or **target gift** (individual) is an **ask** — the thing with money and a
+- A **grant** is an **ask**, to an organisation or a person — the thing with money and a
   stage. Asks drive the whole pipeline; see [the pipeline & funnel](page:pipeline).
 - **Cost centres** are budget lines; grants are tagged to the centres they fund.
 - **Bank Recon** is where real money landing in the bank gets matched to a donor.

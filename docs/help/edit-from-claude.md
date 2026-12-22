@@ -46,7 +46,7 @@ What each can do to start with:
 | What Claude may do | Editors (FR) | Finance | Admins |
 |---|---|---|---|
 | Everyday edits (notes, fields, creates, tasks, events) | yes | | yes |
-| Other website edits (inline and grid edits, target asks) | yes | | yes |
+| Other website edits (inline and grid edits, a donor's expected renewal) | yes | | yes |
 | WhatsApp links to any contact | yes | | yes |
 | Contact photos (set or replace one contact's photo, nothing else) | yes | | yes |
 | Grant money (amounts, carry-forwards, entity, currency) | yes | yes | yes |

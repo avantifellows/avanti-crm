@@ -142,9 +142,13 @@ def test_days_since_sorts_as_numbers_and_blanks_go_last_both_ways():
     col = _col("pipeline", "Days since")
     asc = _order(_render("pipeline", pre=pre + _state("pipeline", col, "asc")))
     desc = _order(_render("pipeline", pre=pre + _state("pipeline", col, "desc")))
-    assert asc[:2] == ["ACC-Eta", "ACC-Gamma"], "5 days before 40"
-    assert desc[:2] == ["ACC-Gamma", "ACC-Eta"], "the accounts with no interaction stay last"
-    assert len(asc) > 2
+    assert asc == ["ACC-Eta", "ACC-Gamma"], "5 days before 40"
+    assert desc == ["ACC-Gamma", "ACC-Eta"]
+    # With no interaction recorded an account stays last, whichever way the column is sorted.
+    del hist["accounts"]["ACC-Eta"]["last_heard"], hist["accounts"]["ACC-Eta"]["last_heard_days"]
+    pre = "window._HIST=" + json.dumps(hist) + ";"
+    for d in ("asc", "desc"):
+        assert _order(_render("pipeline", pre=pre + _state("pipeline", col, d))) == ["ACC-Gamma", "ACC-Eta"], d
 
 
 def test_money_on_its_way_sorts_by_amount():

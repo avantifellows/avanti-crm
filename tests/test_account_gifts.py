@@ -82,9 +82,3 @@ def test_giving_list_lists_pending_gifts_on_their_own(db):
     assert [(p["account_name"], p["amount"]) for p in pend] == [("Asha Example", 1530.0)]
     ind = {i["account_id"]: i for i in server.getPipeline("u")["AF USA"]["individuals"]}
     assert ind.get("ACC-D", {}).get("total", 2500.0) == 2500.0                    # not in the rollup
-
-
-def test_renewal_ask_is_based_on_the_donors_own_landed_gift(db):
-    server.recomputeTargetGifts()
-    t = webdb.one("target_gifts", "target_id", "ACC-D:AF USA")
-    assert (t["basis_date"], float(t["basis_amount"])) == ("2025-10-15", 1000.0)   # not the $1,530 on its way

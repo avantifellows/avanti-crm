@@ -80,11 +80,6 @@ def _seed():
     webdb.insert("reporting_timelines", {"reporting_id": "RT-1", "grant_id": "GR-EXAMPLE",
                                          "account_id": "ACC-EXAMPLE", "report_type": "Annual",
                                          "report_format": "PDF", "deadline": TODAY, "status": "open"})
-    # target-gift renewal lane (expected within the lead window → fires)
-    webdb.insert("target_gifts", {"target_id": "ACC-EXAMPLE:AF USA", "account_id": "ACC-EXAMPLE",
-                                  "entity": "AF USA", "amount": "250000", "currency": "USD",
-                                  "expected_date": TODAY, "basis_amount": "200000",
-                                  "basis_date": "2025-01-01", "status": "open", "owner": "AS"})
 
 
 @pytest.fixture(autouse=True)
@@ -101,7 +96,7 @@ def _by_store(items, store):
 def test_get_todos_returns_all_lanes():
     items = server.getTodos(USER)["items"]
     stores = {t.get("store") for t in items}
-    assert {"account_tasks", "tasks", "reporting", "target_gift", "grant_deadline"} <= stores
+    assert {"account_tasks", "tasks", "reporting", "grant_deadline"} <= stores
 
 
 def test_get_todos_account_task_shape_and_done_filter():
@@ -130,8 +125,8 @@ def test_get_todos_sorted_by_deadline_dated_first():
 
 def test_get_todos_account_scoped():
     items = server.getTodos(USER, "ACC-EXAMPLE")["items"]
-    # account-scoped view still surfaces this account's target-gift + grant-deadline
-    assert {"target_gift", "grant_deadline"} <= {t.get("store") for t in items}
+    # account-scoped view still surfaces this account's grant-deadline
+    assert {"grant_deadline"} <= {t.get("store") for t in items}
     # but global-only tagging lane is suppressed on an account page
     assert "tagging" not in {t.get("store") for t in items}
 
@@ -167,7 +162,7 @@ def test_every_row_carries_a_lane_split_by_store():
     assert all(t.get("lane") in ("focus", "suggestion") for t in items)
     lanes = {t["store"]: t["lane"] for t in items}
     assert lanes["account_tasks"] == "suggestion"               # AI reconcile → Suggestions tab
-    for s in ("reporting", "tasks", "target_gift", "grant_deadline"):
+    for s in ("reporting", "tasks", "grant_deadline"):
         assert lanes[s] == "focus", s
 
 

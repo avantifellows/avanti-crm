@@ -1,8 +1,7 @@
-"""Tests for donor-engagement scoring, annual target gifts, and dossier parsing.
+"""Tests for donor-engagement scoring and dossier parsing.
 
 Covers the pure scoring/parse helpers (no DB) plus the DB-backed recompute
-passes (engagement scores written to accounts/contacts; target gifts generated
-from giving history).
+pass (engagement scores written to accounts/contacts).
 """
 import os
 import sys
@@ -66,17 +65,7 @@ def test_eng_score_and_tier_span_the_range():
     assert lapsed[0] < big[0]
 
 
-# ───────────────────────── target-gift renewal date ─────────────────────
-def test_plus_one_year_is_fixed_twelve_months():
-    # The renewal ask is exactly 12 months after the last gift — kept fixed
-    # (not rolled to the next future occurrence) so an overdue ask stays in its
-    # real window. Day-of-month is clamped to 28 to dodge month-length edges.
-    assert server._plus_one_year("2025-03-10") == "2026-03-10"
-    assert server._plus_one_year("2025-09-10") == "2026-09-10"
-    assert server._plus_one_year("2024-02-29") == "2025-02-28"   # clamp to 28
-    assert server._plus_one_year("2025-03-10T12:00:00Z") == "2026-03-10"  # ts ok
-    assert server._plus_one_year("") is None
-    assert server._plus_one_year("garbage") is None
+
 
 
 # ───────────────────────── dossier JSON parsing ─────────────────────────
@@ -97,17 +86,3 @@ def test_recompute_engagement_writes_score():
     row = webdb.one("accounts", "account_id", acc["account_id"])
     assert row.get("engagement") is not None and int(row["engagement"]) > 0
     assert row.get("engagement_tier") in ("Champion", "Engaged", "Peripheral", "Cold")
-
-
-def test_recompute_target_gifts_from_history():
-    server.saveRecord(USER, {"table": "Accounts",
-                             "values": {"account_name": "Jane Donor", "type": "Individual", "fr_poc": "AK"}})
-    acc = next(a for a in webdb.rows("accounts") if a["account_name"] == "Jane Donor")
-    _seed_donation(acc["account_id"], "C-JANE", 5000, "2025-09-10", currency="USD", entity="AF USA")
-    server.recomputeTargetGifts(USER)
-    tg = next((t for t in webdb.rows("target_gifts") if t["account_id"] == acc["account_id"]), None)
-    assert tg is not None
-    assert float(tg["amount"]) == 5000.0          # same as last year
-    assert tg["owner"] == "VDP"                   # AF USA → its default owner (initials token)
-    assert str(tg["expected_date"]).endswith("-09-10")  # anniversary month/day preserved
-    assert tg["status"] == "open"

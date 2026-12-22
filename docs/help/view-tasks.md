@@ -12,7 +12,6 @@ To-dos with context. Everything pending lands here:
 
 - **Tasks and reminders you add** yourself.
 - **Report deadlines**: due in the next 14 days on My focus; further out under **Later dates too**.
-- **Annual asks** (target gifts) as their expected date approaches.
 - **Grant submission deadlines** on live Foundation / CSR / Award grants.
 - **Update meetings** — prep and invite before, "did it happen?" after.
 - **Tracked follow-ups** from the daily summary.
@@ -24,12 +23,11 @@ To-dos with context. Everything pending lands here:
 
 When you have anything overdue the page opens on the **Overdue** tab, which comes first: open tasks and
 reports past their due date, each with an **Nd late** pill ([more](page:tasks-overdue-grid)).
-Otherwise it opens on **My focus**: your work, in three sections.
+Otherwise it opens on **My focus**: your work, in two sections.
 
 - **Reporting due**: reports overdue or due in the next 14 days.
 - **My action items**: tasks you added or were given, update meetings, and grant submission
   deadlines.
-- **Asks due**: annual asks whose expected date is close.
 
 What the AI picks up from email, Discord, the notes you write on account and contact pages, and
 WhatsApp chats with donors (its suggested to-dos), donor concerns, follow-ups and tagging are on

@@ -95,25 +95,25 @@ DATA = {"pipeline": {"AF India": {
                 "fr_poc": "TM-1", "status": "Grant Complete / Ended"}],
     "individuals": [
         {"account_id": "ACC-P1", "account_name": "Pat", "fr_poc": "TM-1", "cur_fy": 10, "prev_fy": 5,
-         "last_date": "2026-06-01", "total": 15, "count": 2, "target_amount": 20, "ask_due": True,
+         "last_date": "2026-06-01", "total": 15, "count": 2,
          "type": "Individual", "grant_type": "Individual"},
         {"account_id": "ACC-P2", "account_name": "Old", "fr_poc": "TM-1", "cur_fy": 0, "prev_fy": 0,
-         "last_date": "2011-01-01", "total": 9, "count": 1, "target_amount": 30, "ask_due": True,
+         "last_date": "2011-01-01", "total": 9, "count": 1,
          "type": "Individual", "grant_type": "Individual"},
         {"account_id": "ACC-P3", "account_name": "Gita", "fr_poc": "TM-1", "cur_fy": 25, "prev_fy": 0,
          "last_date": "2026-08-01", "total": 25, "count": 1, "type": "Individual", "grant_type": "Individual",
          "by_year": {"27": 25}},
         # gave last year, not yet this year: Renewals
         {"account_id": "ACC-P4", "account_name": "Ravi", "fr_poc": "TM-1", "cur_fy": 0, "prev_fy": 40,
-         "last_date": "2025-12-01", "total": 40, "count": 1, "type": "Individual", "grant_type": "Individual",
+         "last_date": "2025-12-01", "total": 40, "count": 1, "expected": 55, "type": "Individual", "grant_type": "Individual",
          "by_year": {"26": 40}},
         # last gave two years ago: Lapsed
         {"account_id": "ACC-P5", "account_name": "Lata", "fr_poc": "TM-1", "cur_fy": 0, "prev_fy": 0,
          "last_date": "2024-11-01", "total": 12, "count": 1, "type": "Individual", "grant_type": "Individual",
          "by_year": {"25": 12}},
-        # a first ask: never gave
+        # never gave: a first ask to them is a grant, so nothing to show here
         {"account_id": "ACC-P6", "account_name": "Neha", "fr_poc": "TM-1", "cur_fy": 0, "prev_fy": 0,
-         "last_date": "", "total": 0, "count": 0, "target_amount": 35, "ask_due": True,
+         "last_date": "", "total": 0, "count": 0,
          "type": "Individual", "grant_type": "Individual"},
     ],
     "institutions": [{"account_id": "ACC-DAF", "account_name": "Example Fund", "grant_type": "Foundation",
@@ -310,11 +310,11 @@ def test_renewals_hold_ending_grants_renewal_asks_and_donors_due():
     assert "go('grant','Z1')" in zeta, "one grant: the row opens it"
     assert ">Epsilon<" in html and ">Renewal due<" in _acct(html, "Epsilon")
     ravi = _acct(html, "Ravi")
-    assert "Due to renew" in ravi and "₹40" in ravi
+    assert "Due to renew" in ravi and "₹40" in ravi and "₹55" in ravi, "what they gave, and what is expected"
     for gone in ("Gamma", "Eta", "Gita", "Lata", "Kappa"):
         assert f">{gone}</a>" not in html, gone
     tile = re.search(r"Renewals</div><div class=\"num[^>]*>([^<]*)<", html).group(1)
-    assert tile == "₹510", "Up for renewal: Zeta 70 + Epsilon's ask 400 + Ravi 40"
+    assert tile == "₹525", "Up for renewal: Zeta 70 + Epsilon's ask 400 + the 55 expected of Ravi"
     assert "(1 not started)" in html
 
 
@@ -433,7 +433,8 @@ def test_the_status_line_drops_zero_counts_and_the_old_caption():
 
 def test_pipeline_holds_new_money_only():
     pipe = _render("pipeline")
-    assert ">Gamma<" in pipe and ">Eta<" in pipe and ">Neha<" in pipe, "new asks, and a first ask from a person"
+    assert ">Gamma<" in pipe and ">Eta<" in pipe, "new asks"
+    assert ">Neha<" not in pipe, "a person with no grant has no ask"
     for other in ("Epsilon", "Zeta", "Ravi", "Delta", "Theta"):
         assert f">{other}<" not in pipe, other
     assert ">Theta<" in _render("cultivation") and ">Delta<" not in _render("cultivation")

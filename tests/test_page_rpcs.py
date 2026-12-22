@@ -120,34 +120,16 @@ def test_dashboard_pipeline_keyed_by_entity():
     assert any(g["account"] == "Example Foundation" for g in usa["grants"])
 
 
-def _add_target(status):
-    """Give Yamini (an Individual with zero donations) an AF USA target ask."""
-    webdb.insert("target_gifts", {
-        "target_id": "ACC-IND-VIVEK:AF USA", "account_id": "ACC-IND-VIVEK",
-        "contact_id": "", "amount": 5000.0, "currency": "USD", "entity": "AF USA",
-        "expected_date": "", "basis_date": "", "basis_amount": 5000.0,
-        "status": status, "manual": "1", "owner": "DS",
-        "updated_by": USER, "updated_at": webdb.now_iso()})
-
-
-def test_pipeline_seeds_ask_only_individual():
-    """A met-but-never-donated prospect with a LIVE target ask (open/asked)
-    must show in the pipeline, even with zero donations — otherwise the
-    donation-gated dashboard hides everyone we're cultivating. A skipped/blank
-    ask must NOT seed a phantom row."""
-    def vivek_in(status):
-        _add_target(status)
-        inds = server.getPipeline(USER)["AF USA"]["individuals"]
-        row = next((i for i in inds if i["account_id"] == "ACC-IND-VIVEK"), None)
+def test_pipeline_ignores_a_retired_ask_row():
+    """target_gifts was retired in Dec 2026: a row left in it puts nobody on Giving. An ask to a
+    person is a grant now."""
+    webdb.insert("target_gifts", {"target_id": "ACC-IND-VIVEK:AF USA", "account_id": "ACC-IND-VIVEK",
+                                  "amount": 5000.0, "currency": "USD", "entity": "AF USA", "status": "asked"})
+    try:
+        assert "ACC-IND-VIVEK" not in {i["account_id"] for i in server.getPipeline(USER)["AF USA"]["individuals"]}
+    finally:
         webdb.delete("target_gifts", "target_id", "ACC-IND-VIVEK:AF USA")
-        return row
 
-    for st in ("open", "asked"):
-        row = vivek_in(st)
-        assert row is not None, f"ask-only individual missing for status={st!r}"
-        assert row["total"] == 0.0 and row["target_status"] == st
-    for st in ("given", "skipped"):
-        assert vivek_in(st) is None, f"status={st!r} should not seed a pipeline row"
 
 
 # ===== Accounts list (#donors) =====

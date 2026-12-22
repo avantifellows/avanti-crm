@@ -29,7 +29,7 @@ totals.
   that renew a grant (status *Renewal due*, or linked to the grant they continue) stay here until
   they are won, so Pipeline holds new money only. A donor who gave **last year but not yet this
   year** is here too. The tile adds up **Up for renewal**: the renewal's ask once started, else
-  this year's amount of the ending grant; for a donor, their target ask, else last year's gifts.
+  this year's amount of the ending grant; for a donor, the amount someone set on their account page, else last year's gifts.
 - **Committed**: money approved or signed for the selected year (organisations + individuals),
   counted at 100%. This **includes organisation gifts that have no grant record** (a foundation
   or company that simply *gave*, e.g. a DAF gift), marked **Gave · no grant**. No double-count:
@@ -542,33 +542,22 @@ the same way.
 
 ## Renewals due, and lapsed donors
 
-On **Pipeline**, the individual rows are **renewals due** (stage *Renewal ask*): donors whose target ask falls in
-this year, or who hold an open grant. A donor who has **already given this year** is on
-**Committed** instead, never on both, and an ask marked **given** or **skipped** is not a renewal
-due. A donor who last gave **more than three years** before the
-viewed year is **lapsed**: hidden, and left out of the Pipeline tile, unless you press
-**Show N lapsed** above the sheet. (It listed 90 renewals for AF India, many last heard
-from in 2011.) A donor who has never given is a first ask, not lapsed, and always shows.
+A person who gives without a grant moves by what they gave, with nothing to fill in:
 
-### Renewal not started
+- Gave **this year**: **Committed**.
+- Gave **last year, not yet this year**: **Renewals**. The amount is what they gave last year, unless
+  someone set another on their [account page](page:view-account-detail).
+- Last gave **two or three years ago**, or is marked **Not renewing**: **Lapsed**.
+- No gift for **more than three years**: off the page. Their account and history stay.
 
-A Signed or Approved grant that ends within the next six months (or has already ended), with no
-renewal linked to it, is flagged **Renewal not started**. It counts among the grant's **Other**
-issues, and in the Pipeline of the year after it ends it shows as a faint italic row with last
-year's amount for reference (*last ₹75L*). Faint rows add nothing to the totals. To clear it, open
-the grant and use its **Renewal** box: **Start renewal** creates next year's ask already linked,
-or link a renewal you already made, or mark it **Not renewing**. See [Grant page](page:view-grant-detail).
+A donor who gave in three different months of the last four reads **Gives regularly**: thank them,
+there is no renewal to chase. Their **Next move** says when to ask everyone else: red from 90 days
+before the year ends (31 March for AF India, 31 December for AF USA) for a gift worth chasing, amber
+as the anniversary of their gift comes up, green before that. **+ Task** turns it into a task.
 
+**Pipeline** holds new asks only. To ask a person for the first time, use **+ Add ask** on their
+account: it is a grant like any other.
 
-**AF USA's mirror grants are left out of Renewals and Lapsed.** Money raised in the US is booked
-on AF India's side as grants on the AF USA account. The donors behind it renew, or lapse, on the
-**AF USA** view, so counting the mirror on AF India's Renewals as well doubled the figure. The
-mirror grants stay on **Committed**, where they are AF India's money, and raise no renewal move.
-They are marked **AF USA mirror** wherever they appear: beside the account and the grant on the
-Giving sheet, in Committed's next-year column (in place of Not started), and in the **Renewal**
-box on the grant page. Hover the marker for why. None of them raises a *Renewal not started*
-flag, and none is marked Not renewing: the CRM knows them by their account, so a new mirror
-grant is handled the same way without anyone marking it.
 ## When to use it
 
 - Start of day, to see where the quarter stands.

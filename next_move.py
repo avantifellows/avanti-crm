@@ -38,6 +38,16 @@ the first in RULES order:
                new_lead         green   a newer qualified lead: make the first contact
   lapsed       lapsed           amber   nothing live, and a won grant ended in the last three years
 
+  A donor who gives without a grant (donor_renewal.covers, .moves) raises one of these instead:
+  renewals     donor_renew_now  red     gave last year, nothing yet this year, and the year ends inside
+                                        RENEW_RED_DAYS (gifts of donor_renewal.MIN_ASK and up)
+               donor_renew_due  amber   the same, and a year since the gift is up, or is within
+                                        donor_renewal.ASK_LEAD_DAYS
+               donor_renew_later green  the same, with the anniversary further off
+  committed    donor_gave       green   gave this year: when to ask next
+               donor_recurring  green   gives regularly: no renewal to chase
+  lapsed       donor_lapsed     amber   last gave two or three years ago (MIN_ASK and up)
+
 "Last heard" is last_heard.latest (email or WhatsApp from them, a note, a meeting held); "we
 wrote" is last_heard.latest_sent. A grant marked Not renewing raises no renewal move, and nor does an AF USA mirror grant
 (grant_renewals.is_mirror): its donors renew on the AF USA side. The task
@@ -48,13 +58,14 @@ from __future__ import annotations
 
 import datetime as _dt
 
+import donor_renewal
 import grant_funnel
 import grant_renewals
 import task_states
 import webdb
+from donor_renewal import RENEW_RED_DAYS, year_end
 
 REPORT_SOON_DAYS = 30
-RENEW_RED_DAYS = 90
 DECISION_SOON_DAYS = 14
 QUIET_AMBER = 30
 QUIET_RED = 60
@@ -63,9 +74,10 @@ LEAD_AMBER_DAYS = 30      # a qualified lead untouched this long turns amber
 LAPSE_YEARS = 3
 
 LEVEL = {"red": 3, "amber": 2, "green": 1}
-RULES = ("report_overdue", "renew_now", "decision_passed", "no_reply", "quiet_long",
-         "report_due", "renew_soon", "decision_soon", "pipeline_quiet", "quiet", "stage_behind", "reach_out",
-         "lapsed", "renewal_started", "renewed", "new_lead", "on_track")
+RULES = ("report_overdue", "renew_now", "donor_renew_now", "decision_passed", "no_reply", "quiet_long",
+         "report_due", "renew_soon", "donor_renew_due", "decision_soon", "pipeline_quiet", "quiet", "stage_behind",
+         "reach_out", "lapsed", "donor_lapsed", "renewal_started", "renewed", "new_lead", "donor_renew_later",
+         "donor_gave", "donor_recurring", "on_track")
 
 
 def _date(s):
@@ -79,21 +91,14 @@ def _fmt(d: _dt.date) -> str:
     return f"{d.day} {d.strftime('%b')} {d.year}"
 
 
-def year_end(entity: str, today: _dt.date) -> _dt.date:
-    """The last day of the entity's current year: 31 Dec (AF USA books calendar years), else
-    31 Mar (AF India's financial year)."""
-    if entity == "AF USA":
-        return _dt.date(today.year, 12, 31)
-    return _dt.date(today.year if today.month <= 3 else today.year + 1, 3, 31)
-
-
 def _name(g: dict) -> str:
     return (g.get("grant_name") or g.get("grant_code") or "the grant").strip()
 
 
 def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt.date,
-                  f: dict | None = None) -> list[dict]:
-    """Every move that fires for one account, most urgent first.
+                  f: dict | None = None, donor: list | None = None) -> list[dict]:
+    """Every move that fires for one account, most urgent first. donor: its donor_renewal.moves,
+    when its gifts rather than a grant say when it renews; they stand in for the grant `lapsed` move.
 
     grants: the account's grants (archived ones are skipped here); reports: its open reporting
     rows (the grants' and its own); heard / sent: yyyy-mm-dd or ''."""
@@ -209,7 +214,8 @@ def account_moves(grants: list, reports: list, heard: str, sent: str, today: _dt
                     add("new_lead", "green", "prospecting", "New lead: make the first contact.")
 
     # Lapsed: nothing live, a won grant that ended in the last three years.
-    if not committed and not any(bucket[g.get("grant_id")] in ("pipeline", "cultivation") for g in live):
+    out += donor or []
+    if not donor and not committed and not any(bucket[g.get("grant_id")] in ("pipeline", "cultivation") for g in live):
         cut = _dt.date(today.year - LAPSE_YEARS, today.month, min(today.day, 28))
         ended = sorted(((e, g) for g in live if grant_renewals.won(g.get("status"), f) and not g.get("_mirror")
                         and (g.get("no_renewal") or "") != "1" and (e := _date(g.get("end_date"))) and cut <= e < today),
@@ -251,11 +257,14 @@ def for_accounts(aids, heard: dict, today: _dt.date | None = None) -> dict:
             reports.setdefault(aid, []).append(r)
     sent = last_heard.latest_sent(aids)
     f = grant_funnel.funnel()
+    gave = donor_renewal.index(webdb.rows("donations"), aids)
+    by_id = {a.get("account_id"): a for a in accts}
     out = {}
     for aid in aids:
-        h = heard.get(aid)
-        moves = account_moves(grants.get(aid, []), reports.get(aid, []), h[0] if h else "",
-                              sent.get(aid, ""), today, f)
+        h, gs, a = heard.get(aid), grants.get(aid, []), by_id.get(aid) or {}
+        donor = donor_renewal.moves(a, gave[aid], today) if aid in gave and donor_renewal.covers(a, gs, f, today) else []
+        moves = account_moves(gs, reports.get(aid, []), h[0] if h else "",
+                              sent.get(aid, ""), today, f, donor)
         if moves:
             out[aid] = moves[0]
     return out

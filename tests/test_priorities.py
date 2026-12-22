@@ -50,15 +50,3 @@ def test_person_items_respects_cap(monkeypatch):
     monkeypatch.setattr(priorities, "_awaiting_reply", lambda: [])
     monkeypatch.setattr(priorities, "_uncommitted_grants", lambda: [])
     assert len(priorities.person_items("rohan@x", "PC")) == 4
-
-
-def test_ask_floor_drops_tiny_target_gifts():
-    # placeholder/tiny renewals are noise → dropped from the morning push
-    assert priorities._passes_ask_floor({"store": "target_gift", "amount": 100, "currency": "INR"}) is False
-    assert priorities._passes_ask_floor({"store": "target_gift", "amount": 500, "currency": "USD"}) is False
-    # meaningful asks pass
-    assert priorities._passes_ask_floor({"store": "target_gift", "amount": 100000, "currency": "INR"}) is True
-    assert priorities._passes_ask_floor({"store": "target_gift", "amount": 5000, "currency": "USD"}) is True
-    # non-asks are never floored
-    assert priorities._passes_ask_floor({"store": "reporting", "amount": 0, "currency": ""}) is True
-    assert priorities._passes_ask_floor({"store": "awaiting", "amount": 0}) is True

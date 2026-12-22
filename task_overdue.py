@@ -14,8 +14,7 @@ A row is overdue when all three hold:
   3. its deadline is before today in India (the team's day, whatever clock the VM keeps).
 
 Deliberately NOT overdue, however late their date: AI suggestions (account_tasks, followups,
-concerns — the model guesses their dates), annual asks (target_gifts — 227 past their expected
-date on 5 Dec 2026, back to 2012: lapsed donors, not late work) and meeting reviews.
+concerns — the model guesses their dates) and meeting reviews.
 """
 from __future__ import annotations
 
