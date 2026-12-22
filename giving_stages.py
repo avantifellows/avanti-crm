@@ -17,7 +17,8 @@ THE RULES (the code decides; the page only draws):
       this lane until they are won, so Pipeline holds new money only. That half is decided in
       the browser (giving_sheet.js _shLane) because a stage edit moves a row at once.
     * a gift-only donor (an individual, or an organisation that gave with no grant) who gave
-      in Y-1 and not yet in Y, unless the account is marked Not renewing.
+      in Y-1 and not yet in Y, unless the account is marked Not renewing. One who has given to both
+      entities renews, or lapses, only with the one they gave to last (donor_renewal.primary).
   Lapsed, viewed year Y
     * a grant we won that ended in one of the three years before Y with no renewal, when its
       account has nothing live in Y in either entity (no grant in any lane of the year, no live
@@ -159,14 +160,14 @@ def people_years(out: dict, donations: list, accts: list, back: int = 0) -> None
     """Adds `by_year` ({two-digit year: amount given}), `no_renewal`, `expected` (what we expect them to
     renew for in the viewed year: donor_renewal.expected) and `recurring` to every individual and gift-only institution row, so the page can place a donor in Committed (gave in Y), Renewals
     (gave in Y-1, not yet in Y) or Lapsed (last gave in Y-2 or Y-3). `elsewhere` = "1" when the
-    donor gave the OTHER entity in its viewed year or the one before: they have not lapsed, they
-    moved (an AF India donor now giving through AF USA, or back)."""
+    donor gave to the OTHER entity more recently (donor_renewal.primary, up to the viewed year): that
+    one renews them, or counts them lapsed, and this one does not."""
     id2acct = {a.get("account_id"): a for a in accts}
     gave = donor_renewal.index(donations, id2acct)
     by = {(ent, aid): {str(yy): v for yy, v in s["by"].items()} for aid, ents in gave.items() for ent, s in ents.items()}
     today = _dt.date.today()
-    recent = {(e, aid) for (e, aid), b in by.items()
-              if any(b.get(str(giving_export.year_of(e, back) - k)) for k in (0, 1))}
+    upto = {e: giving_export.year_of(e, back) for e in out}
+    owner = {aid: donor_renewal.primary(ents, upto) for aid, ents in gave.items()}
     for ent, E in out.items():
         for r in E.get("individuals", []) + E.get("institutions", []):
             aid = r.get("account_id")
@@ -175,7 +176,7 @@ def people_years(out: dict, donations: list, accts: list, back: int = 0) -> None
             r["no_renewal"] = a.get("no_renewal") or ""
             r["expected"] = donor_renewal.expected(a, s.get("by", {}), ent, giving_export.year_of(ent, back))
             r["recurring"] = "1" if donor_renewal.is_recurring(s.get("dates", []), today) else ""
-            r["elsewhere"] = "1" if any((e, aid) in recent for e in out if e != ent) else ""
+            r["elsewhere"] = "1" if owner.get(aid, "") not in ("", ent) else ""
 
 
 def received_by_grant(out: dict, donations: list) -> None:

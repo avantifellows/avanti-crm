@@ -33,7 +33,8 @@ def _gave(*gifts):
     ([_g("2026-03-01")], "Renewals"),                        # last Indian year
     ([_g("2025-03-01")], "Lapsed"),                          # the year before that
     ([_g("2026-03-01", 500, US)], "Committed"),              # AF USA counts calendar years
-    ([_g("2025-03-01"), _g("2026-02-01", 500, US)], "Committed"),   # the best entity wins
+    ([_g("2025-03-01"), _g("2026-02-01", 500, US)], "Committed"),   # money in this year counts anywhere
+    ([_g("2025-03-20"), _g("2025-02-01", 500, US)], "Lapsed"),      # else the entity they gave to last decides
     ([], ""),
 ])
 def test_standing(gifts, want):
@@ -74,10 +75,12 @@ def test_moves():
     assert _codes({}, *[_g(f"2026-{m}-05", 1000) for m in (10, 11, 12)]) == [("donor_recurring", "green")]
 
 
-def test_a_donor_to_both_entities_has_a_move_for_each_and_the_lines_say_which():
-    ms = dr.moves({}, _gave(_g("2026-06-10", 200000), _g("2025-12-28", 5000, US)), T)
-    assert {m["code"]: m["level"] for m in ms} == {"donor_gave": "green", "donor_renew_now": "red"}
-    assert all(("to AF India" if m["code"] == "donor_gave" else "to AF USA") in m["line"] for m in ms)
+def test_a_donor_to_both_entities_belongs_to_the_one_they_gave_to_last():
+    both = _gave(_g("2026-06-10", 200000), _g("2025-12-28", 5000, US))
+    assert dr.primary(both) == IN and dr.primary(both, {IN: 26, US: 26}) == US, "as things stood before"
+    assert [m["code"] for m in dr.moves({}, both, T)] == ["donor_gave"], "no AF USA renewal to chase"
+    assert dr.next_gift({}, both, T)["currency"] == "INR"
+    assert dr.primary(_gave(_g("2026-06-10"), _g("2026-06-10", 5, US))) == IN and dr.primary({}) == ""
 
 
 def test_lines_name_dates_and_the_amount_someone_set():
@@ -86,12 +89,12 @@ def test_lines_name_dates_and_the_amount_someone_set():
     assert "10 Jan 2026" in line and "₹2.5L" in line and "days" not in line
 
 
-def test_box_has_a_row_per_entity_and_none_when_a_grant_covers_the_renewal():
+def test_box_is_for_the_primary_entity_and_absent_when_a_grant_covers_the_renewal():
     a = {"account_id": "A", "type": "Individual"}
     gifts = [_g("2026-02-01"), _g("2025-11-01", 500, US)]
     rows = dr.for_page(a, [], gifts, T)["box"]["rows"]
     assert [(r["entity"], r["state"], r["expected"], r["set"]) for r in rows] == [
-        (IN, "Renewals", 50000, False), (US, "Renewals", 500, False)]
+        (IN, "Renewals", 50000, False)]
     assert dr.for_page(a, [{"status": "Sent"}], gifts, T)["box"]["rows"] == []
     org = {"account_id": "A", "type": "Foundation"}
     assert dr.for_page(org, [{"status": "Grant Complete / Ended", "end_date": "2026-03-31"}], gifts, T)["box"]["rows"] == []
@@ -128,6 +131,15 @@ def test_set_renewal_writes_logs_and_clears(db):
 def test_set_renewal_refuses_what_is_not_an_amount(db, amount):
     with pytest.raises(ValueError):
         dr.setDonorRenewal(USER, "A", US, amount)
+
+
+def test_set_renewal_refuses_the_entity_that_does_not_renew_them(db):
+    for i, (ent, date) in enumerate(((US, "2025-12-28"), (IN, "2026-06-10"))):
+        db.insert("donations", {"donation_id": f"D-{i}", "account_id": "A", "entity": ent, "date": date,
+                                "amount": "5000", "currency": dr.currency(ent)})
+    assert dr.setDonorRenewal(USER, "A", IN, "9000")["ok"]
+    with pytest.raises(ValueError, match="most recently"):
+        dr.setDonorRenewal(USER, "A", US, "9000")
 
 
 def test_set_renewal_needs_an_editor_and_a_real_entity(db):

@@ -1412,7 +1412,8 @@ which adds per entity:
   marked Not renewing), whose account has nothing live in the year in EITHER entity: no grant row
   of the view in a funnel bucket, no open or won grant running into the year. (A funder that
   moved from AF India to giving through AF USA has not lapsed.) A gift-only donor carries
-  `elsewhere` = "1" when they gave the other entity this year or last, and is not lapsed either. The account test is there because
+  `elsewhere` = "1" when they gave to the other entity more recently (`donor_renewal.primary`): that
+  one renews them, or counts them lapsed. The account test is there because
   renewals made before Dec 2026 are not linked.
 - `w` on each grant row: Budgeted × stage probability for open asks (pipeline or cultivation
   bucket), 0 otherwise and for past years. Each tile sums its own lane's `w`. The old `weighted`
@@ -2104,15 +2105,17 @@ status. A past donor with no live grant is worked out from their gifts:
 - `index(donations)`: what each account gave each entity, by the entity's own year (AF India Apr to
   Mar, AF USA the calendar year), through `account_gifts.counts`.
 - `standing`: **Committed** gave this year, **Renewals** gave last year and not yet this year,
-  **Lapsed** gave before that or is marked Not renewing. The best entity wins. `server._account_stage`
+  **Lapsed** gave before that or is marked Not renewing. `server._account_stage`
   takes it, so the Accounts list and Giving agree. Neither Renewals nor Lapsed is a funnel stage in
   `contact_segments`.
+- `primary`: a donor who has given to both entities belongs to the one they gave to last. It alone
+  renews them or counts them lapsed (`elsewhere` = "1" on the other entity's Giving row). Money that
+  came in this year still counts as Committed where it came in.
 - `expected`: what they gave the year before (the year's total), unless someone set an amount for that
   entity and year (`accounts.renewal_amount` / `renewal_entity` / `renewal_year`, written by
   `setDonorRenewal`). An amount set for one year does not carry into the next.
 - `is_recurring`: gifts in three different months of the last 120 days. No renewal is chased.
-- `moves`: the donor's next moves, one per entity they give to, for `next_move.py`, which shows the most
-  urgent (the rules are in its docstring).
+- `moves`: the donor's next move, for `next_move.py` (the rules are in its docstring).
 - `for_page`: the account page's **Renewal** box (`apps_script/modules/donor_renewal.js`): last gift,
   expected renewal (click to change), and Not renewing / Undo (`giving_stages.setDonorNoRenewal`).
   There is no box while a live grant covers the donor; the grant page's Renewal box does that job.

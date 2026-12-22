@@ -50,6 +50,8 @@ def _decide(t: dict, a: dict, grants: list, gave: dict, f: dict, today: _dt.date
         if last and last.isoformat() > str(t.get("updated_at") or "")[:10]:
             return "drop", "gave again after it was skipped"
         return "no_renewal", "someone skipped this ask"
+    if donor_renewal.primary(gave) not in ("", ent):
+        return "drop", "they gave to the other entity more recently: it renews them"
     if by_hand and status in ("open", "asked") and amount > 0 and s:
         yy = donor_renewal.target_year(s["by"], ent, today)
         when = donor_renewal._date(t.get("expected_date"))

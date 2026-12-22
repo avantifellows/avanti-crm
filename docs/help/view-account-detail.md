@@ -134,8 +134,9 @@ first and makes it when you confirm. Every change is in the account's history.
 
 ## Renewal, for a donor with no grant
 
-When someone gives without a grant, the **Giving** box opens with their **Renewal**, one line per
-entity they gave to in the last three years:
+When someone gives without a grant, the **Giving** box opens with their **Renewal**, if they
+gave in the last three years. Someone who has given to both AF India and AF USA renews with the one
+they gave to most recently:
 
 - **Last gave**: the amount and date of their last gift.
 - **Expected**: what we expect them to give next, and for which year. It is what they gave the year

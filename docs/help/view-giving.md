@@ -550,6 +550,10 @@ A person who gives without a grant moves by what they gave, with nothing to fill
 - Last gave **two or three years ago**, or is marked **Not renewing**: **Lapsed**.
 - No gift for **more than three years**: off the page. Their account and history stay.
 
+Someone who has given to **both AF India and AF USA** belongs to the one they gave to most recently:
+only that view lists them under Renewals or Lapsed. Money that came in this year still counts under
+the entity that received it.
+
 A donor who gave in three different months of the last four reads **Gives regularly**: thank them,
 there is no renewal to chase. Their **Next move** says when to ask everyone else: red from 90 days
 before the year ends (31 March for AF India, 31 December for AF USA) for a gift worth chasing, amber

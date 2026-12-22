@@ -94,7 +94,7 @@ def test_a_donor_giving_the_other_entity_is_marked_elsewhere():
     dons = [{"account_id": "ACC-P", "entity": "AF India", "date": "2024-06-01", "amount": "9", "currency": "INR"},
             {"account_id": "ACC-P", "entity": "AF USA", "date": "2026-02-01", "amount": "3", "currency": "USD"}]
     giving_stages.people_years(out, dons, [{"account_id": "ACC-P", "type": "Individual"}])
-    assert out["AF India"]["individuals"][0]["elsewhere"] == "1", "gave AF USA this calendar year"
+    assert out["AF India"]["individuals"][0]["elsewhere"] == "1", "gave to AF USA more recently"
     assert out["AF USA"]["individuals"][0]["elsewhere"] == ""
 
 

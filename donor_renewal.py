@@ -13,7 +13,9 @@ So nothing is stored per donor any more except what a person decided:
 Everything else is worked out from the gifts (account_gifts.counts):
 
   standing      Committed gave this year, Renewals gave last year and not yet this year, Lapsed gave
-                before that or marked Not renewing. Each entity counts its own year; the best one wins.
+                before that or marked Not renewing
+  primary       a donor who has given to both entities belongs to the one they gave to last: it alone
+                renews them, or counts them lapsed. Money in this year still counts where it came in
   expected      the amount a person set for that entity and year, else what they gave the year before
   recurring     gifts in RECURRING_MONTHS different months of the last RECURRING_DAYS: they give on
                 their own schedule, so no renewal is chased
@@ -95,20 +97,29 @@ def index(donations: list, aids=None) -> dict:
     return out
 
 
-def standing(gave: dict, no_renewal="", today: _dt.date | None = None) -> str:
-    """'Committed' | 'Renewals' | 'Lapsed' | '' (never gave), the best across entities. `gave` is
-    one account's entry from index()."""
-    today = today or _dt.date.today()
-    best = ""
-    for ent, s in (gave or {}).items():
-        y = grant_renewals.year_of(today, ent)
-        if s["by"].get(y, 0) > 0:
-            return "Committed"
-        if s["by"].get(y - 1, 0) > 0 and no_renewal != "1":
-            best = "Renewals"
-        elif any(v > 0 for v in s["by"].values()):
-            best = best or "Lapsed"
+def primary(gave: dict, upto: dict | None = None) -> str:
+    """The entity a donor belongs to: the one they gave to most recently ('' when they never gave; AF
+    India on a tie). upto {entity: year} ignores later gifts, for a past year's view."""
+    best, last = "", None
+    for ent in ENTITIES:
+        ds = [d for d in (gave or {}).get(ent, {}).get("dates", [])
+              if not upto or grant_renewals.year_of(d, ent) <= upto.get(ent, 99)]
+        if ds and (last is None or max(ds) > last):
+            best, last = ent, max(ds)
     return best
+
+
+def standing(gave: dict, no_renewal="", today: _dt.date | None = None) -> str:
+    """'Committed' (gave this year, to either entity) | 'Renewals' | 'Lapsed' | '' (never gave), the
+    last two by the primary entity. `gave` is one account's entry from index()."""
+    today = today or _dt.date.today()
+    if any(s["by"].get(grant_renewals.year_of(today, ent), 0) > 0 for ent, s in (gave or {}).items()):
+        return "Committed"
+    ent = primary(gave)
+    if not ent:
+        return "Lapsed" if any(v > 0 for s in (gave or {}).values() for v in s["by"].values()) else ""
+    last_year = gave[ent]["by"].get(grant_renewals.year_of(today, ent) - 1, 0) > 0
+    return "Renewals" if last_year and no_renewal != "1" else "Lapsed"
 
 
 def is_recurring(dates: list, today: _dt.date) -> bool:
@@ -141,49 +152,44 @@ def _anniversary(d: _dt.date) -> _dt.date:
     return _dt.date(d.year + 1, d.month, min(d.day, 28))
 
 
-def _recent(gave: dict, today: _dt.date) -> list:
-    """[(entity, its index entry)] for the entities they gave in the last LAPSE_YEARS, newest first.
-    An entity they have not given to this year or last is left out when they now give through the
-    other one: they moved, they have not lapsed."""
-    def back(ent, s):       # years since they last gave, by the entity's year
-        ys = [y for y, v in s["by"].items() if v > 0]
-        return grant_renewals.year_of(today, ent) - max(ys) if ys else 99
-    rows = [(ent, s, back(ent, s)) for ent, s in (gave or {}).items() if s["last"]]
-    active = any(b <= 1 for _, _, b in rows)
-    keep = [(ent, s) for ent, s, b in rows if b <= LAPSE_YEARS and not (active and b > 1)]
-    return sorted(keep, key=lambda x: x[1]["last"], reverse=True)
+def _renewing(gave: dict, today: _dt.date) -> tuple | None:
+    """(entity, its index entry) for the primary entity, or None when they last gave more than
+    LAPSE_YEARS ago."""
+    ent = primary(gave)
+    if not ent:
+        return None
+    s = gave[ent]
+    years = [y for y, v in s["by"].items() if v > 0]
+    if not years or grant_renewals.year_of(today, ent) - max(years) > LAPSE_YEARS:
+        return None
+    return ent, s
 
 
 def next_gift(acct: dict, gave: dict, today: _dt.date | None = None) -> dict | None:
     """{amount, currency, month} of the renewal we expect next, or None: nobody to renew (lapsed,
     Not renewing, never gave)."""
     today = today or _dt.date.today()
-    if acct.get("no_renewal") == "1":
+    row = _renewing(gave, today)
+    if not row or acct.get("no_renewal") == "1":
         return None
-    for ent, s in _recent(gave, today):
-        amt = expected(acct, s["by"], ent, target_year(s["by"], ent, today))
-        if amt > 0:
-            return {"amount": amt, "currency": currency(ent), "month": _anniversary(s["last"]).isoformat()[:7]}
-    return None
+    ent, s = row
+    amt = expected(acct, s["by"], ent, target_year(s["by"], ent, today))
+    return {"amount": amt, "currency": currency(ent), "month": _anniversary(s["last"]).isoformat()[:7]} if amt > 0 else None
 
 
 # ── The donor's next move (next_move.py) ──
 def moves(acct: dict, gave: dict, today: _dt.date) -> list[dict]:
-    """The moves a gift-only donor raises: one for each entity they give to (next_move.py shows the most
-    urgent), and the line names the entity when there are two. The caller has already checked that no
-    live grant covers them. Lines name dates, never day counts."""
-    rows = _recent(gave, today)
-    if not rows or acct.get("no_renewal") == "1":
+    """The moves a gift-only donor raises: at most one, from their primary entity. The caller has
+    already checked that no live grant covers them. Lines name dates, never day counts."""
+    row = _renewing(gave, today)
+    if not row or acct.get("no_renewal") == "1":
         return []
-    if any(is_recurring(s["dates"], today) for _, s in rows):
+    ent, s = row
+    if is_recurring(s["dates"], today):
         return [{"code": "donor_recurring", "level": "green", "stage": "committed",
                  "line": "Gives regularly on their own schedule: thank them, no renewal to chase."}]
-    return [m for ent, s in rows for m in _entity_moves(acct, ent, s, today, len(rows) > 1)]
-
-
-def _entity_moves(acct: dict, ent: str, s: dict, today: _dt.date, name_it: bool) -> list[dict]:
     cur, y, last = currency(ent), grant_renewals.year_of(today, ent), s["last"]
-    gift = f"{money(s['last_amount'], cur)}{' to ' + ent if name_it else ''} on {_fmt(last)}"
+    gift = f"{money(s['last_amount'], cur)} on {_fmt(last)}"
     yy = target_year(s["by"], ent, today)
     exp, ann = expected(acct, s["by"], ent, yy), _anniversary(last)
     ask = f"ask for {money(exp, cur)}" if override(acct, ent, yy) else "ask them to renew"
@@ -230,18 +236,19 @@ def covers(acct: dict, grants: list, f: dict, today: _dt.date) -> bool:
 
 
 def for_page(acct: dict, grants: list, donations: list, today: _dt.date | None = None) -> dict:
-    """{stage, box}: the account's giving stage for the stage chip, and its Renewal box, one row per
-    entity they gave to in the last three years. No rows when a grant covers their renewal."""
+    """{stage, box}: the account's giving stage for the stage chip, and its Renewal box: a row for
+    their primary entity if they gave in the last three years. No row when a grant covers their renewal."""
     today = today or _dt.date.today()
     gave = index(donations, {acct.get("account_id")}).get(acct.get("account_id"), {})
     no = acct.get("no_renewal") or ""
     out = {"stage": standing(gave, no, today), "box": {"no_renewal": no, "rows": []}}
     if not covers(acct, grants, grant_funnel.funnel(), today):
         return out
-    for ent, s in _recent(gave, today):
+    if row := _renewing(gave, today):
+        ent, s = row
         yy = target_year(s["by"], ent, today)
         out["box"]["rows"].append({
-            "entity": ent, "currency": currency(ent), "state": standing({ent: s}, no, today),
+            "entity": ent, "currency": currency(ent), "state": out["stage"],
             "last_date": s["last"].isoformat(), "last_amount": s["last_amount"],
             "year": yy, "expected": expected(acct, s["by"], ent, yy), "set": bool(override(acct, ent, yy)),
             "around": _anniversary(s["last"]).isoformat(), "recurring": is_recurring(s["dates"], today)})
@@ -269,7 +276,10 @@ def setDonorRenewal(user, account_id, entity, amount=""):
             raise ValueError(f"{amount!r} is not an amount") from None
         if not 0 < n < 1e12:
             raise ValueError("the amount must be more than zero")
-        by = index(webdb.rows("donations", "account_id=?", (account_id,))).get(account_id, {}).get(entity, {}).get("by", {})
+        gave = index(webdb.rows("donations", "account_id=?", (account_id,))).get(account_id, {})
+        if primary(gave) not in ("", entity):
+            raise ValueError(f"they gave to {primary(gave)} most recently, so that is where they renew")
+        by = gave.get(entity, {}).get("by", {})
         new = {"renewal_amount": str(int(n) if n == int(n) else n), "renewal_entity": entity,
                "renewal_year": str(target_year(by, entity, _dt.date.today()))}
     else:
