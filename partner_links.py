@@ -24,6 +24,7 @@ name rules, so a loader that still writes only `partner` is picked up on the nex
 from __future__ import annotations
 
 import webdb
+from apierrors import UserError
 
 _TBL = "contacts"
 
@@ -51,7 +52,7 @@ def options() -> list:
 
 
 def resolve(value, account: str = "", user: str = "", self_id: str = "") -> str:
-    """The picker's value as a contact_id ("" to clear). Raises ValueError when a typed name is
+    """The picker's value as a contact_id ("" to clear). Raises UserError when a typed name is
     ambiguous, or too short to be a person's name, rather than guess."""
     v = str(value or "").strip()
     if not v:
@@ -63,9 +64,9 @@ def resolve(value, account: str = "", user: str = "", self_id: str = "") -> str:
     if len(hits) == 1:
         return hits[0]["contact_id"]
     if hits:
-        raise ValueError(f"{len(hits)} contacts are named {v!r}; pick the right one from the list")
+        raise UserError(f"{len(hits)} contacts are named {v!r}; pick the right one from the list")
     if len(v.split()) < 2:
-        raise ValueError(f"no contact named {v!r}; type their full name to create one")
+        raise UserError(f"no contact named {v!r}; type their full name to create one")
     import server  # late: server imports this module
     acct = str(account or "").split(",")[0].strip()
     return server.saveRecord(user, {"table": "Contacts", "values": {"full_name": v, "account": acct}})["id"]

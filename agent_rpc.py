@@ -93,7 +93,7 @@ TEAM_FLAGS = ("agent_write",)
 # Editor-only methods that only read; harmless, so callable.
 ALLOW_READS = {
     "getDuplicateGrants", "getEventGuestProfiles", "getLists", "getProjectionStatus", "listDonorFiles",
-    "listGrants", "listStudentStories", "listPostStudents", "searchStudents", "pickContacts",
+    "listGrants", "listStudentStories", "listPostStudents", "searchStudents", "pickContacts", "getContactChoices",
     "previewDuplicateFiles", "previewReclassifyFiles",
 }
 # The caller's email while a finance-tier call runs; server._is_editor reads it. A ContextVar, like
@@ -557,32 +557,20 @@ def agentRenameContact(user, contact_id, full_name, confirm=False, if_unchanged=
     """Rename a contact (e.g. "Kiran" -> "Kiran Example"). Tasks name their contact by full_name, so
     the contact's open and closed tasks on the same account are carried to the new name, and a
     partner's copy of the name is refreshed. Preview first, then confirm=True with if_unchanged."""
-    import partner_links
+    import contact_edit
     me = _contact(contact_id)
     new = " ".join(str(full_name or "").split())
     old = (me.get("full_name") or "").strip()
     if not new:
         raise UserError("full_name is empty")
-    accounts = [a.strip() for a in str(me.get("account") or "").split(",") if a.strip()]
-    with webdb._conn() as c:
-        q = "SELECT task_id FROM tasks WHERE contact = ?" + (
-            f" AND account IN ({','.join('?' * len(accounts))})" if accounts else "")
-        tasks = [r[0] for r in c.execute(q, [old, *accounts]).fetchall()]
+    tasks = contact_edit.tasks_naming(me)
     gate = _confirmable({"old": old, "new": new, "tasks": tasks}, confirm, if_unchanged,
                         {"record": old, "new_name": new, "tasks_carried": len(tasks)})
     if gate:
         return gate
     if new == old:
         return {"ok": True, "record": old, "written": []}
-    webdb.update_fields("contacts", "contact_id", me["contact_id"], {"full_name": new})
-    webdb.log_change("contacts", me["contact_id"], "edit", user, [{"field": "full_name", "old": old, "new": new}])
-    for tid in tasks:
-        webdb.update_fields("tasks", "task_id", tid, {"contact": new})
-        webdb.log_change("tasks", tid, "rename-cascade", user, [{"field": "contact", "old": old, "new": new}])
-    pid = (me.get("partner_id") or "").strip()
-    if pid:
-        partner_links.sync(me["contact_id"], pid, pid, user)   # refreshes the partner's copy of the name
-    return {"ok": True, "record": new, "was": old, "tasks_carried": len(tasks)}
+    return {"ok": True, "record": new, "was": old, "tasks_carried": contact_edit.rename(user, me, new)}
 
 
 def agentDeleteNote(user, target_id, ts, confirm=False):
