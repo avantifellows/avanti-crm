@@ -16,8 +16,10 @@
 // figure jumps to its box); the nine tabs became boxes; the right rail (Who to talk to,
 // Cultivation, Details, Engagement, Institution) became Details and People; each header button
 // moved into the box it acts on (+ Add grant in Grants, + Contact and Assign in People,
-// Giving page in Giving, KB in Summary). Every field still edits in place, through the same RPCs
-// as before: nothing new is stored.
+// Giving page in Giving, KB in Summary). Every field edits in place; since 22 Dec 2026 that
+// includes the name, website domain, Drive folder, location note, Discord channel and imported
+// notes, and archiving (account_edit.js), so there is no Edit account button: the form is for
+// adding an account.
 
 // Old tab names still arrive from elsewhere (window._dTab='comms' from the Comms plan grid):
 // each now jumps to its section.
@@ -164,21 +166,19 @@ function _drawDonor(){
     jump('giving',G.label+' '+G.big+(G.sub?' <span class="text-zinc-400">('+G.sub+')</span>':''),G.note||'Lifetime giving'));
   if(G.kind==='given'&&lastGift)sum.push(jump('giving','Last gift '+G.lastBig+(G.lastSub?' · '+G.lastSub:'')));
   if(live.length)sum.push(jump('grants',live.length+' live grant'+(live.length===1?'':'s')+(liveAvail?' · '+esc(money(liveAvail,liveCur))+' available in FY27':'')));
-  sum.push(topAsk?jump('grants','In pipeline '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add a grant</a>');
+  if(topAsk||_canEdit())sum.push(topAsk?jump('grants','In pipeline '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add a grant</a>');
   sum.push(nextT?jump('tasks','Next: '+esc((nextT.text||'').slice(0,60))+(nextT.deadline?' <span class="text-zinc-400">due '+esc(String(nextT.deadline).slice(0,10))+'</span>':'')):'<span class="text-zinc-400">No open tasks</span>');
   var h='<div class="mb-4"><a onclick="_back(\'donors\')" class="text-sm text-teal-700 hover:underline cursor-pointer">← Accounts</a>'+
     '<div class="mt-2 flex flex-wrap items-start justify-between gap-4"><div class="min-w-0">'+
-    '<div class="flex items-center gap-3 flex-wrap"><h1 class="text-2xl md:text-3xl font-semibold">'+esc(a.account_name||'')+'</h1>'+_archBadge(a.archived)+(engChip?'<span>'+engChip+'</span>':'')+(p.derived_stage?'<span>'+_stageChip(p.derived_stage)+'</span>':'')+(window._frCameVia?_frCameVia(p):'')+'</div>'+
+    '<div class="flex items-center gap-3 flex-wrap"><h1 class="text-2xl md:text-3xl font-semibold min-w-0">'+_aName(a)+'</h1>'+_archBadge(a.archived)+(engChip?'<span>'+engChip+'</span>':'')+(p.derived_stage?'<span>'+_stageChip(p.derived_stage)+'</span>':'')+(window._frCameVia?_frCameVia(p):'')+'</div>'+
+    '<div id="aNameErr" role="alert" class="text-sm text-rose-700"></div>'+
     '<div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">'+meta.join(' <span>·</span> ')+'</div>'+
     '<div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">'+sum.join('')+'</div></div>'+
     '<div class="flex gap-2 flex-wrap items-center">'+
-    // The full account form, first and in plain sight (Akshay, 21 Dec 2026: the header Edit went
-    // in the one-column rebuild, #47, and "All fields…" inside Details was too easy to miss).
-    (_canEdit()?'<button data-edit-account onclick="openForm(\'Accounts\',\''+esc(aid)+'\',function(){route();})" class="px-3 py-1.5 rounded-lg border border-teal-600 text-teal-700 text-sm font-medium hover:bg-teal-50" title="The full account form: name, website and every other field">Edit account</button>':'')+
-    (a.folder_link?'<a href="'+esc(a.folder_link)+'" target="_blank" class="px-3 py-1.5 rounded-lg text-sm text-zinc-600 hover:bg-zinc-100">📁 Drive</a>':'')+
+    '<span id="aDrive">'+_aDrive(a.folder_link)+'</span>'+
     // Merge is irreversible: quiet, set apart from anything that looks like a peer action.
-    '<button onclick="mergeAccountInto(\''+esc(aid)+'\',_curAcct)" class="px-3 py-1.5 rounded-lg text-zinc-400 text-sm hover:text-amber-800 hover:bg-amber-50" title="Merge this account into another — irreversible">Merge…</button>'+
-    (_arch(a.archived)?_unarchiveBtn('Accounts',aid,'account'):'')+
+    (_canEdit()?'<button onclick="mergeAccountInto(\''+esc(aid)+'\',_curAcct)" class="px-3 py-1.5 rounded-lg text-zinc-400 text-sm hover:text-amber-800 hover:bg-amber-50" title="Merge this account into another — irreversible">Merge…</button>':'')+
+    _aArchiveBtn(a)+
     '</div></div></div>';
 
   // ── Needs attention (first), grouped by grant; then the account's tasks ──
@@ -192,7 +192,6 @@ function _drawDonor(){
     addLabel:'+ Task on this account',go:_taskOpen,onChange:_routeKeep})+acctT.elsewhere;
 
   // ── Details: what was the right rail ──
-  function grp(title,rows){return '<div><div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400 mb-0.5">'+title+'</div>'+rows+'</div>';}
   var can=_canEdit();
   // Account type drives receipt classification (a Foundation gets the confirmation letter, not a
   // tax receipt). The current value stays an option even if it is a legacy one, so opening the
@@ -210,32 +209,37 @@ function _drawDonor(){
   var er=_engRows(a.engagement,a.engagement_tier,a.engagement_detail);
   var engVal=(engChip||'<span class="text-zinc-400">—</span>')+(er?' <details class="inline-block align-middle"><summary class="cursor-pointer list-none text-xs text-teal-700 inline">why</summary><div class="mt-2 text-left">'+er+'</div></details>':'');
   var inst=p.institution;
-  var instVal=inst?('<a onclick="go(\'institution\',\''+esc(inst.institution_id||'')+'\')" class="text-teal-700 hover:underline cursor-pointer">'+esc(inst.legal_name||inst.domain||'')+' ↗</a> <span class="text-xs text-zinc-400 font-normal">'+inst.member_count+' member'+(inst.member_count!=1?'s':'')+'</span> '+
-      '<a onclick="changeAccountInstitution(\''+esc(aid)+'\')" class="text-xs text-teal-700 hover:underline cursor-pointer font-normal">Change</a> · <a onclick="clearAccountInstitution(\''+esc(aid)+'\')" class="text-xs text-zinc-400 hover:text-zinc-700 cursor-pointer font-normal">Remove</a>')
-    :'<button onclick="changeAccountInstitution(\''+esc(aid)+'\')" class="text-xs text-teal-700 hover:underline">Map…</button>';
+  var instVal=inst?('<a onclick="go(\'institution\',\''+esc(inst.institution_id||'')+'\')" class="text-teal-700 hover:underline cursor-pointer">'+esc(inst.legal_name||inst.domain||'')+' ↗</a> <span class="text-xs text-zinc-400 font-normal">'+inst.member_count+' member'+(inst.member_count!=1?'s':'')+'</span> '+(can?
+      '<a onclick="changeAccountInstitution(\''+esc(aid)+'\')" class="text-xs text-teal-700 hover:underline cursor-pointer font-normal">Change</a> · <a onclick="clearAccountInstitution(\''+esc(aid)+'\')" class="text-xs text-zinc-400 hover:text-zinc-700 cursor-pointer font-normal">Remove</a>':''))
+    :(can?'<button onclick="changeAccountInstitution(\''+esc(aid)+'\')" class="text-sm text-teal-700 hover:underline">Map…</button>':'');
   var ccs=p.cost_centres||[];
   var ccVal=ccs.length?'<span class="inline-flex flex-wrap gap-1 justify-end">'+ccs.map(function(cc){var ok=cc.confirmed;return '<span onclick="go(\'costcentres\')" title="Open cost centres" class="text-xs px-2 py-0.5 rounded-full cursor-pointer font-normal '+(ok?'bg-emerald-50 text-emerald-700':'bg-teal-50 text-teal-700')+'">'+esc(cc.name)+(ok?'':' · pipeline')+'</span>';}).join('')+'</span>':'<span class="text-zinc-400">—</span>';
   var txt=function(f,ph,multi){var v=a[f]||'';
     if(!can)return '<div class="text-sm '+(v?'text-zinc-700':'text-zinc-400')+' whitespace-pre-line">'+esc(v||'—')+'</div>';
     return '<'+(multi?'textarea rows="2"':'input')+' class="w-full px-2 py-1 rounded border border-zinc-200 hover:border-zinc-300 focus:border-teal-300 text-sm bg-white" placeholder="'+esc(ph)+'"'+
       (multi?'':' value="'+esc(v)+'"')+' onchange="_cultSet(\''+esc(aid)+'\',\''+f+'\',this.value)">'+(multi?esc(v)+'</textarea>':'');};
-  var wide=function(label,ctl){return '<div class="py-1.5 text-sm"><div class="text-zinc-600 mb-1">'+esc(label)+'</div>'+ctl+'</div>';};
-  var det='<div class="card ring-soft p-5 mb-4">'+_aHead('','every field saves when you change it',
-      '<a onclick="openForm(\'Accounts\',\''+esc(aid)+'\',function(){route();})" class="text-xs text-teal-700 hover:underline cursor-pointer" title="The full account form: name, website and every other field">All fields…</a>')+
-    '<div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-5">'+
-    grp('Status',dotChip('Stage',_stageSelect(aid,(a.account_name||''),(a.type||''),p.derived_stage))+
-      dotChip('Priority','<span class="inline-flex items-center gap-1 flex-wrap justify-end">'+_inlineSel('account',aid,'priority',a.priority||'',['','H','M','L'])+reason+'</span>')+
-      dotChip('Engagement',engVal)+dotChip('Last contact',esc(a.last_contact_on||'—'),true))+
-    grp('Ownership',dotChip('FR POC',_inlineSelKV('account',aid,'fr_poc',a.fr_poc,(window.ME&&ME.all_people)||[]))+
-      dotChip('Board POC',_inlineSelKV('account',aid,'board_poc',a.board_poc,_boardOpts(a.board_poc))))+
-    grp('Profile',dotChip('Type',typeCtl)+(isInd?'':dotChip('Giving vehicle',vehCtl))+
-      (p.funder_type?dotChip('Funder type',_gtypeCell(p.funder_type)):'')+
-      dotChip('Location',_inlineGeo('account',aid,a.geoname_id,a.location))+
-      dotChip('FC / NFC',fc?'<span class="text-teal-700" title="Set on each grant">'+esc(fc)+'</span>':'—')+
-      dotChip('Institution',instVal)+dotChip('Cost centres funded',ccVal))+
-    grp('Cultivation',wide('Introduced by',txt('introduced_by','Who brought us to them'))+
-      wide('Funder interests',txt('funder_interests','What they fund: geography, theme, grade, ticket size',true)))+
-    '</div></div>';
+  // Each cell: [label, value or control, true when it is one control]. FC/NFC is read-only: it is
+  // set on each grant (grant_fcra.py).
+  var det=_aDetails([
+    ['Stage',_stageSelect(aid,(a.account_name||''),(a.type||''),p.derived_stage)],
+    ['Type',typeCtl,can],
+    ['Priority','<span class="acd-2">'+_inlineSelKV('account',aid,'priority',a.priority||'',[{value:'H',label:'High'},{value:'M',label:'Medium'},{value:'L',label:'Low'}])+reason+'</span>'],
+    ['FR POC',_inlineSelKV('account',aid,'fr_poc',a.fr_poc,(window.ME&&ME.all_people)||[]),can],
+    ['Board POC',_inlineSelKV('account',aid,'board_poc',a.board_poc,_boardOpts(a.board_poc)),can]].concat(
+    isInd?[]:[['Giving vehicle',vehCtl,can]],[
+    ['Institution',instVal],
+    ['Location',_inlineGeo('account',aid,a.geoname_id,a.geoname_id?a.location:'')],   // with no place set, location is the note's text
+    ['Location note',_aField('location_note',{label:'Location note'}),can],
+    ['Website domain',_aField('domain',{label:'Website domain',ph:'example.org'}),can],
+    ['Drive folder link',_aField('folder_link',{label:'Drive folder link',ph:'https://…'}),can],
+    ['FC or NFC',fc?'<span title="'+(_fck.length?'Set on each grant':'Set when the account was added; its first grant starts with it')+'">'+esc(fc)+(_fck.length?', from its grants':'')+'</span>':''],
+    ['Engagement',engVal],
+    ['Last contact',esc(a.last_contact_on||'')]],
+    p.funder_type?[['Funder type',_gtypeCell(p.funder_type)]]:[],
+    [['Cost centres funded',ccVal]]),[
+    ['introduced by',!!a.introduced_by,['Introduced by',txt('introduced_by','Who brought us to them'),can]],
+    ['funder interests',!!a.funder_interests,['Funder interests',txt('funder_interests','What they fund: geography, theme, grade, ticket size',true),can]],
+    ['Discord channel',!!(p.own||{}).discord_channel,['Discord handle or channel',_aField('discord_channel',{label:'Discord handle or channel'}),can]]]);
 
   // ── People: the Who-to-talk-to roles and the contacts, one table (account_people.js) ──
   var _vp=a.giving_vehicle?String(a.vehicle_people||'').split(',').filter(Boolean):null;
@@ -337,7 +341,7 @@ function _drawDonor(){
   if(showRep)B+=box('reporting','Reporting',_reportingCard('account',aid,p.reporting||[]),{group:'delivery',count:n(nRep)});
   B+=box('meetings','Meetings and events',_acctMeetingsCard(p.meetings||[],p.grants||[],aid)+_eventsCard(p.events),{group:'relationship',count:n(nMtg)});
   if(showComms)B+=box('comms','Comms',_acctCommsPlanCard(a,p.grants||[],contacts)+_commsCard(a,p.comms||[]),{group:'relationship',count:n(nComms)});
-  B+=box('notes','Notes',_notesCard('Donor_Profile','account_id',aid,p.notes),{group:'relationship',count:n((p.notes||[]).length)});
+  B+=box('notes','Notes',_notesCard('Donor_Profile','account_id',aid,p.notes)+_aImported(),{group:'relationship',count:n((p.notes||[]).length)});
   B+=box('summary','Summary',pinCard+_summaryCard('account',aid),{group:'relationship',sub:'AI-written'});
   B+=box('activity','Activity',_feedCard(p.feed,true),{group:'relationship',sub:'email, Discord and notes'});
   setView(h+_pgShell(B));

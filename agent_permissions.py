@@ -45,11 +45,11 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                   "updateReporting", "updateReportingSeries", "setReportingInputs", "setReportingStatus",
                   "setArchived", "setEventAttendance"})),
     "more_edits": ("Other website edits", "Inline and grid edits, notes the website way, expected renewals, "
-                   "institutions, account type, giving vehicle, comms and story tags, grant doc fields",
+                   "institutions, account type, name and details, giving vehicle, comms and story tags, grant doc fields",
                    frozenset({E, A}), frozenset({
                        "addNote", "editNote", "pinNote", "setInlineField", "setInlineFields", "setInlineCells",
                        "setSummary", "setTaskStatus", "closeTask", "addFlagTask", "assignContact", "unassignContact", "setAccountInstitution",
-                       "setContactInstitution", "setAccountType", "setGivingVehicle", "setVehiclePerson",
+                       "setContactInstitution", "setAccountType", "setAccountField", "renameAccount", "setGivingVehicle", "setVehiclePerson",
                        "setAccountPerson", "setAccountPersonRole", "setAccountCultivation", "setDecisionMaker", "setRenews", "setDonationGrant", "setNoRenewal", "setRenewalStatus", "setDonorNoRenewal", "startRenewal", "setContactEA", "resolveLocationReview", "setCommsTag",
                        "setCommsTags", "editStory", "setStoryStudent", "tagPostStudent", "removeStoryPhoto",
                        "writeGrantFields", "setDonorRenewal", "accountForInstitution",
