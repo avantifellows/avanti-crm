@@ -1481,6 +1481,16 @@ grants or renewals (`_shIsPerson` reads the account's `type`, not the grant's `g
 "N people" use the same test; `_shIndToggle`, open by default). Tests:
 `tests/test_giving_view_render.py`, `tests/test_giving_stages.py`.
 
+### Giving sheet widths (`apps_script/modules/giving_widths.js`, December 2026)
+One definition per column of how wide it is and how it wraps, shared by every stage and both
+entities. `_shSized` gives each column of `_shCols` a class by its header (`_SH_WIDTH`): sentences
+(Next move, Status, Next step, Donor summary, …) have a set width, `min-width` and `max-width`
+together, and wrap; figures (`num`) and dates take one line and only the room they need. The minimum
+matters: every stage is wider than the screen, and without one the browser takes the space from
+whichever column may wrap. A clamped cell keeps its full text in its hover. The set widths apply
+from 769px up; below that rows stack into cards. **A new column needs a line in `_SH_WIDTH`**
+(`tests/test_giving_widths.py` fails without one).
+
 ### Giving sheet (`apps_script/modules/giving_sheet.js`, December 2026)
 The Giving page's table is one compact sheet, replacing the per-account organisations table, the
 "Organisations that gave — no grant record" panel and the collapsed Individuals section.
