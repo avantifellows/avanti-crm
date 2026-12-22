@@ -21,7 +21,7 @@ var window=globalThis;
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
 function aesc(s){return esc(s).replace(/'/g,"\\'");}
 var CAN=true;function _canEdit(){return CAN;}
-function _who(){return '';}function gnum(v){return +v||0;}function _yLabel(e,y){return 'FY'+y;}
+function _who(){return '';}function gnum(v){return +(String(v==null?'':v).replace(/[^0-9.\-]/g,''))||0;}function _yLabel(e,y){return 'FY'+y;}
 function _inlineText(k,i,f,v){return '<span data-f="'+f+'">'+esc(v)+'</span>';}
 """
 
@@ -39,7 +39,7 @@ def _money():
     return {"grant_id": "GR-EXF", "entity": "AF India",
             "summary": {"currency": "INR", "committed": 1000000, "received": 400000, "received_by_currency": {"INR": 400000},
                         "gifts": 1, "approx": False, "on_way": 0, "pending": 600000, "overdue": 100000,
-                        "unscheduled": 0, "scheduled": 1000000, "payouts": 2, "current_year": 27,
+                        "unscheduled": 0, "no_payout": 0, "over_scheduled": 0, "scheduled": 1000000, "payouts": 2, "current_year": 27,
                         "current_year_funds": 1000000},
             "by_year": [{"year": 27, "budgeted": 1000000, "carry": 0, "funds": 1000000}],
             "rows": [{"kind": "payout", "disb_id": "DISB-1", "date": "2026-05-01", "amount": 400000, "currency": "INR",
@@ -62,8 +62,8 @@ def test_box_shows_the_four_figures_and_one_table():
     # Payout, gift, payout: in the server's order.
     assert h.index("on signing") < h.index("DON-EX1") < h.index("after the Q2 report")
     assert "Link a receipt" in h and "Link a gift" in h and "+ Add payout" in h
-    assert "Edit amounts by year" in h and 'data-f="fy27_amount"' in h
-    assert '<button id="gmYearsBtn"' in h and h.index("gmYearsBtn") < h.index('id="gmTbl"'), "a button, above the payouts"
+    assert 'id="gmY_fy27_amount"' in h and 'value="10,00,000"' in h, "the year's amount is an open box"
+    assert h.index("Amounts by year") < h.index("Payouts and gifts") < h.index('id="gmTbl"')
     assert "unlinked-gifts" in h
 
 
@@ -72,7 +72,7 @@ def test_viewer_sees_no_editing():
     h = _render(_money(), {"grant_id": "GR-EXF", "currency": "INR"}, can=False)
     assert "+ Add payout" not in h and "Link a receipt" not in h and "Link a gift" not in h and "<input" not in h
     assert "No receipt" in h
-    assert "Edit amounts by year" not in h and "Show amounts by year" in h
+    assert "Amounts by year" in h and "₹10.0L" in h and "+ Add FY" not in h
 
 
 @needs_node
@@ -83,6 +83,7 @@ def test_a_grant_with_no_payouts_can_still_link_a_gift():
     g = {"grant_id": "GR-EXF", "currency": "INR"}
     h = _render(m, g)
     assert "Link a gift" in h and "1 gift on this account tied to no grant" in h
+    assert h.index("Link a gift") < h.index('id="gmTbl"') < h.index("+ Add payout"), "add payout sits under the table"
     assert "Link a gift" not in _render(m, g, can=False)
     assert "Link a gift" not in _render({**m, "linkable": []}, g), "nothing to link, no button"
 
@@ -101,6 +102,33 @@ def test_empty_grant():
     assert "No payouts scheduled and no gifts linked yet" in h and "+ Add payout" in h
 
 
+@needs_node
+def test_years_with_money_show_and_any_other_can_be_added():
+    g = {"grant_id": "GR-EXF", "currency": "INR", "entity": "AF India", "fy25_amount": "500000", "fy27_amount": "1000000"}
+    h = _render(_money(), g)
+    assert 'data-y="25"' in h and 'data-y="27"' in h and 'data-y="26"' not in h
+    assert "not kept" in h and 'id="gmY_fy25_carry"' not in h and 'id="gmY_fy27_carry"' in h, "no carry forward before FY26"
+    opts = h[h.index('id="gmAddYear"'):h.index("</select>")]
+    assert opts.count("<option") == 13, "FY21 to FY32, and the prompt"
+    assert '<option value="27" disabled>' in opts and '<option value="26">' in opts
+    empty = _render({"grant_id": "GR-EXF", "summary": {"currency": "INR", "current_year": 27}, "rows": [], "by_year": []},
+                    {"grant_id": "GR-EXF", "currency": "INR"})
+    assert 'data-y="27"' in empty and empty.count("data-y=") == 1, "nothing entered yet: this year, ready to type in"
+
+
+@needs_node
+def test_the_payouts_say_what_they_leave_uncovered():
+    g = {"grant_id": "GR-EXF", "currency": "INR"}
+    m = _money()
+    assert "add up to the full amount" in _render(m, g)
+    m["summary"].update(no_payout=250000, scheduled=750000)
+    h = _render(m, g)
+    assert "₹2.5L of ₹10.0L has no payout yet" in h
+    assert 'data-amount="2,50,000"' in h, "+ Add payout starts from the amount left"
+    m["summary"].update(no_payout=0, over_scheduled=50000)
+    assert "more than the" in _render(m, g)
+
+
 # ── A yearly amount saved in place (Akshay, 22 Dec 2026: "the amount should refresh when i change
 # the values"). The page is a handful of fake elements; the server is `answers`. ──
 _PAGE = r"""
@@ -115,7 +143,7 @@ function money(n,c){return c+' '+n;}
 function _gBudgetBody(p,g){return 'budget '+g.fy27_amount+' utilised '+(p.utilised||{}).utilised_pct;}
 function mon(n){return {grant_id:'GR-EXF',entity:'AF India',summary:{currency:'INR',committed:n,pending:n,payouts:1,scheduled:100000},by_year:[{year:27,funds:n}],rows:[{kind:'gift',date:'2026-05-01',amount:1,currency:'INR'}]};}
 function page(){window._dGrantRaw={grant_id:'GR-EXF',entity:'AF India',currency:'INR',fy27_amount:'5000000'};window._GP={};
-  el('gMoney',{'data-grant':'GR-EXF'});['gmFigs','gmByYear','gmRows','gmYears','gmOf','gHeadTotal','budget'].forEach(function(i){el(i);});
+  el('gMoney',{'data-grant':'GR-EXF'});['gmFigs','gmF27','gmRows','gmYears','gmOf','gHeadTotal','budget','gmY_fy27_amount'].forEach(function(i){el(i);});
   ELS.gmYears.innerHTML='EDITOR';ELS.gmRows.innerHTML='ROWS';
   CELLS=['fy27_amount','fy27_amount','fy28_amount'].map(function(f,i){var c=el('c'+i,{'data-cell':'grant|GR-EXF|'+f,'data-money':'INR'});c.innerHTML='old';return c;});}
 page();
@@ -134,7 +162,7 @@ def _page(script: str) -> dict:
 def test_a_saved_year_updates_every_place_that_shows_it():
     o = _page("""_gmAmountSaved('GR-EXF','fy27_amount','2500000');out.head=ELS.gHeadTotal.innerHTML;
       answer('getGrantMoney',mon(2500000));answer('getGrantUtilised',{utilised_pct:40});
-      out.figs=ELS.gmFigs.innerHTML;out.by=ELS.gmByYear.innerHTML;out.rows=ELS.gmRows.innerHTML;out.budget=ELS.budget.innerHTML;
+      out.figs=ELS.gmFigs.innerHTML;out.by=ELS.gmF27.innerHTML;out.box=ELS.gmY_fy27_amount.value;out.rows=ELS.gmRows.innerHTML;out.budget=ELS.budget.innerHTML;
       out.cells=CELLS.map(function(c){return c.innerHTML;});out.raw=CELLS[1].attrs['data-raw'];out.editor=ELS.gmYears.innerHTML;
       out.grant=window._dGrantRaw.fy27_amount""")
     assert "INR 2500000 in FY27" in o["head"]
@@ -142,18 +170,46 @@ def test_a_saved_year_updates_every_place_that_shows_it():
     assert o["cells"] == ["₹25.0L", "₹25.0L", "old"], "both cells of that year, and only that year"
     assert o["raw"] == 2500000 and o["grant"] == "2500000", "a later redraw must not bring the old amount back"
     assert o["budget"] == "budget 2500000 utilised 40"
-    assert o["editor"] == "EDITOR", "the editor stays: the next year's cell may be open in it"
+    assert o["editor"] == "EDITOR", "the year boxes stay: the cursor may be in the next one"
+    assert o["box"] == "25,00,000", "a change made in the Budget box reaches the year's box here"
 
 
 @needs_node
 def test_typing_in_the_payouts_survives_a_refresh_and_a_late_answer_is_dropped():
-    o = _page("""ELS.gmRows.typed=[{value:'half typed'}];_gmAmountSaved('GR-EXF','fy27_amount','2500000');
-      answer('getGrantMoney',mon(2500000));out.rows=ELS.gmRows.innerHTML;out.of=ELS.gmOf.innerHTML;
+    o = _page("""var LATER=[];globalThis.setTimeout=function(f){LATER.push(f);};
+      document.activeElement={tagName:'INPUT',inside:'gmRows'};_gmAmountSaved('GR-EXF','fy27_amount','2500000');
+      answer('getGrantMoney',mon(2500000));out.rows=ELS.gmRows.innerHTML;out.of=ELS.gmOf.innerHTML;out.figs=ELS.gmFigs.innerHTML;
+      document.activeElement=null;LATER.splice(0).forEach(function(f){f();});out.after=ELS.gmRows.innerHTML;
       _gmLoad('GR-EXF');_gmLoad('GR-EXF');answer('getGrantMoney',mon(100000));out.first=ELS.gmFigs.innerHTML;
       answer('getGrantMoney',mon(4000000));out.second=ELS.gmFigs.innerHTML""")
-    assert o["rows"] == "ROWS" and o["of"] == "of ₹25.0L"
+    assert o["rows"] == "ROWS" and o["of"] == "of ₹25.0L" and "₹25.0L" in o["figs"]
+    assert "of ₹25.0L" in o["after"], "the table catches up once nobody is in it"
     assert "₹25.0L" in o["first"], "the older request's answer is ignored"
     assert "₹40.0L" in o["second"]
+
+
+@needs_node
+def test_a_year_box_saves_on_leaving_and_puts_back_a_refused_amount():
+    o = _page("""var SAVED=[],THEN,BAD;runF=function(m,a,ok,bad){SAVED.push(a);THEN=ok;BAD=bad;};
+      var TOLD=[];_lvPatchCache=function(k,i,f,v){TOLD.push([f,v]);};_toast=function(){};
+      function box(v){return {value:v,attrs:{'data-old':'50,00,000'},getAttribute:function(k){return this.attrs[k];},setAttribute:function(k,x){this.attrs[k]=x;}};}
+      var a=box('5000000');_gmYearSave('GR-EXF','fy27_amount','INR',a);out.same=[SAVED.length,a.value];
+      var b=box('60,00,000');_gmYearSave('GR-EXF','fy27_amount','INR',b);out.sent=SAVED[0];THEN({ok:true,value:'6000000'});out.told=TOLD;
+      var c=box('abc');_gmYearSave('GR-EXF','fy27_amount','INR',c);BAD();out.bad=[c.value,c.attrs['data-old']];
+      var d=box('');_gmYearSave('GR-EXF','fy27_amount','INR',d);out.clear=SAVED[2][3]""")
+    assert o["same"] == [0, "50,00,000"], "the same amount typed without commas is not a change"
+    assert o["sent"] == ["grant", "GR-EXF", "fy27_amount", "60,00,000"] and o["told"] == [["fy27_amount", "6000000"]]
+    assert o["bad"] == ["50,00,000", "50,00,000"]
+    assert o["clear"] == "", "an emptied box clears the year"
+
+
+@needs_node
+def test_a_half_typed_year_in_a_payout_date_is_not_saved():
+    o = _page("""var SAVED=[];runF=function(m,a){SAVED.push(a);};var MSG=[];_toast=function(m){MSG.push(m);};
+      function box(v){return {type:'date',value:v,attrs:{'data-old':''},getAttribute:function(k){return this.attrs[k];},setAttribute:function(k,x){this.attrs[k]=x;}};}
+      var a=box('0202-04-01');_gmSave('GR-EXF','DISB-1','due_date',a);out.v=a.value;out.n=SAVED.length;out.msg=MSG;
+      _gmSave('GR-EXF','DISB-1','due_date',box('2026-04-01'));out.n2=SAVED.length""")
+    assert o["n"] == 0 and o["v"] == "" and "year" in o["msg"][0] and o["n2"] == 1
 
 
 @needs_node
