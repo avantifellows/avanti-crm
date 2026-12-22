@@ -39,6 +39,13 @@ its code to its own id — which does nothing when the archived grant's id **is*
 and `CRX-COE` each had two owners for weeks, and the budget-owner mapping picked whichever came
 last.
 
+## Changing the code of a grant we won
+
+Once a grant is won its code is read-only in **Details**, with **Change code** beside it. That asks for
+the new code, then tells you whether the Budget app holds the old one or the new one before anything is
+saved. If the Budget app still uses the old code, the grant's actuals, projections and line items stop
+showing until the code changes there too, so agree it with finance first.
+
 ## A grant can be approved before its budget exists, and it's flagged until then
 
 Moving a grant to **Approved** or **Signed** does not wait for its budget. The approval is a fact

@@ -29,9 +29,24 @@ them. This is the map.
   Details (the old right rail) · People · Grants (every grant links to its grant page;
   a Flags column from `_acctGrantFlags`) · Giving · Fundraisers · Reporting · Meetings and events ·
   Comms · Notes · Summary · Activity. An individual's page puts Giving before Grants. The header
-  carries the Board POC beside the FR POC. Nothing new is stored: every field saves through the RPC
-  it used before. Old tab and section names in `window._dTab` map to box keys (`_A_TAB`).
+  carries the Board POC beside the FR POC. Old tab and section names in `window._dTab` map to box keys (`_A_TAB`).
   Learn: `view-account-detail`. Tests: `tests/test_account_page_render.py` (rendered under node).
+- **Editing an account in place** (`account_edit.py`, `apps_script/modules/account_edit.js`, 22 Dec
+  2026). The page has no Edit button; `openForm('Accounts')` is for adding one. Two editor-only RPCs
+  save what only the form could, one field at a time and never through `saveRecord` (which blanks
+  what it isn't sent):
+  - `renameAccount(account_id, name)`: `account_names.check_unique`, then `webdb.rename_account`, so
+    grants, contacts, tasks and comms follow. Returns how many `links` moved.
+  - `setAccountField(account_id, field, value)` for the fields in `account_edit.TEXT`: `domain`
+    (reduced to a bare domain; shared mail domains refused), `folder_link` (http(s) only; refused for
+    an account in `drive_config.donor_roots()`, whose link the hourly migration resets),
+    `location_note`, `discord_channel`, `notes`. Returns the value as stored.
+  Both log the old and new value. A refusal is a `UserError`; the page puts the old value back and
+  shows the reason. Archive and restore use `setArchived`, as the form did. `getDonorFull` returns
+  `own`, the raw stored text of those fields, because the profile fills `location_note` from a
+  contact when the account has none. `fc_nfc` is read-only here: each grant sets its own.
+  A new field in `SCHEMA["Accounts"]` needs a place on this page, and a test fails until it has one.
+  Tests: `tests/test_account_edit.py`.
 - **Needs attention, grouped by grant** (`grant_view.getAccountIssues(account_id)`, a read RPC,
   also returned by `getDonorFull` as `p.issues`; drawn by `account_issues.js`). It runs
   `flag_engine.evaluate` over the account's unarchived grants with the switch-offs applied
@@ -1901,13 +1916,36 @@ showed it, and `getGrantPage`'s `switch_offs` was sent and not drawn.
 - **Not in the log**: calendar-pulled meetings, comms-sheet imports, defaults by kind of grant,
   a report series deleted whole (its rows never named the grant), and what startup migrations change.
 
+### Moving a grant and changing its code (`grant_move.py`, `grant_move.js`, December 2026)
+The two edits on the grant page that ask first. The Edit form held them, and its save changed
+`grants.account` alone: tasks, reports, meetings and gifts stayed on the old account, unsaid.
+
+- **`plan(g, to)`** lists every write of a move and every reason not to; **`apply`** runs it on one
+  connection; **`log`** writes the old and new value of each. The grant's row has action `move` (fields
+  `account`, `carried`); each record taken along has `move-cascade`, which `grant_log` leaves out, so
+  the page shows one line. `past_accounts` lets the log find tasks deleted under an earlier account.
+- **Carried**: `tasks` (`flag_tasks.tasks_of`), `donations` with this `grant_id` (account id and name,
+  `donor_name` when it was the old account's name, `contact_id` only if that person is on the new
+  account, `tag_source=manual_ui` so a re-import keeps it), `reporting_timelines`, `grant_meetings`,
+  `comms_engagements`, `donor_files`, `flag_suppressions`. Payouts and allocations hold no account.
+- **Refused** (`blocks`): archived grant or target; two live accounts of the target's name; a name
+  clash that would mix two grants' tasks; a renewal link to a grant that stays; a linked gift with a
+  receipt, or on a third account; the AF USA transfer grant; a Corpus interest grant going to an
+  account with no corpus gift.
+- **RPCs** (editors; not in `_READ_OK`): `getGrantMove` → `moveGrant(…, if_unchanged)`, and
+  `getGrantCodeChange` → `changeGrantCode(…, old_code)`, which writes through
+  `grant_guards.apply_code`. They are in `agent_permissions.NEVER`: the connector uses `agentPatch`,
+  which runs the same `plan` / `apply` / `log` behind its money confirmation.
+- **`saveRecord` refuses** an edit that changes a grant's account and keeps it when the payload leaves
+  it out (`account_on_save`), so no path moves a grant without what hangs off it. `tests/test_grant_move.py`.
+
 ### Details by stage, Documents and the proposed flags (`field_stages.py`, `grant_documents.py`, `flag_decisions.py`, December 2026)
 PR 7 of `docs/PLAN-grant-page-redesign.md`.
 
 - **`field_stages.py`** holds design board 4's table as data: `FIELDS` (key, label, group, the grant
   columns it reads, its mode per stage) over `STAGES` = cultivation, pipeline, committed (the
   `grant_funnel.bucket`s) plus ended and lost (`stage_of`). Modes: `show`, `view` (read-only: the
-  grant code once won), `move` (drawn in another box: meeting cadence → Meetings, MoU status →
+  grant code once won, and the account's people on a grant that is over), `move` (drawn in another box: meeting cadence → Meetings, MoU status →
   Documents, the money terms → Budget) and `hide`. A moved field stays in Details until its box is in
   `BOXES_READY` (meetings, documents today; add budget when the Budget box draws the money terms). AF USA hides `AF_INDIA_ONLY` (the money
   terms). `layout(g, fr_poc, board_poc)` is what `getGrantPage` sends as `details`: every field with
@@ -1918,7 +1956,8 @@ PR 7 of `docs/PLAN-grant-page-redesign.md`.
   (`grants.flexibility_description`, free text) whenever `grant_flexibility` is set, flexible or
   restricted, blank included; nothing reads the text to decide flexibility.
   `tests/test_field_stages.py` holds a hidden field's value through an inline edit and a full
-  Edit-form save.
+  `saveRecord` save, that every field of the grant's own has an editor at every stage, and that every
+  Grants form field edits somewhere on the page (there is no Edit form on it since 22 Dec 2026).
 - **`grant_documents.py`** `view(g, snap, who)` is `getGrantPage`'s `documents`: six rows
   (`flag_rules_docs.DOCUMENTS`), each `have` / `missing` / `not_needed` / `optional`, and the box title
   "Documents · N of M needed". Not needed is a `flag_suppressions` row, code `DOC-NEEDED`, item = the
@@ -3791,7 +3830,7 @@ browser of the fundraising drive from inside the CRM
 auth.
 
 Links are populated by the reorg tool (`reorg/reorg.py wire`), set on the account
-edit form, or **edited inline on the grant page**. Grant-level section links
+edit form, or, for a grant, **edited inline on its page**. Grant-level section links
 (`proposal_link`, `budget_link`, `mou_link`, `reports_link`, `kpi_link`)
 point at individual docs or section folders. (The KB's doc-dig proposer, `proposeGrantDocs`, that
 suggested them from Drive was retired in Dec 2026; `doc_sweep.py` fills them now.) See
@@ -4034,8 +4073,10 @@ used (Akshay, 18 Dec 2026). The **Line items** columns (Akshay, 22 Dec 2026): Co
 (`funds`), Actuals (till the pull's `actuals_through`, with `months_closed` of 12 and the FY under it),
 Projections, their sum, the sum less Committed Budget (signed, over is positive), and % Overspend /
 Underspend in words (`_gbVarCell`). Red and the words both follow `_gbOver`, the rounded %.
-The **Total** row is the pull's grant totals, not the rows added up: `v_grant_line` repeats the grant-level
-spend when a grant has two grant-level rows. A note shows when the two differ by more than rounding.
+The **Total** row is the pull's grant totals, not the rows added up. Until 22 Dec 2026
+the Budget app's `v_grant_line` put the grant-level spend on both rows of a grant with two grant-level
+rows, so the rows came to more than the grant spent. That is fixed there; as a safeguard, a note still
+shows when the two differ by more than rounding.
 
 **Where it comes from.** Actuals are not on the budget app's token API, and the Avanti Budget connector
 that has them needs a Google sign-in through Claude. So a Claude scheduled task on the maintainer's Mac

@@ -176,7 +176,7 @@ function _taskIsOpen(r){var s=String((r&&r.status)||'').toLowerCase();return s!=
 
 def _render(payload: dict, can: bool = True) -> str:
     js = (_DOM + _SRC + _PAGE_STUBS + "".join((MODS / f).read_text() + "\n" for f in
-                                              ("issues.js", "grant_details.js", "grant_documents.js", "grant_log.js", "grant_page.js")) +
+                                              ("issues.js", "grant_move.js", "grant_details.js", "grant_documents.js", "grant_log.js", "grant_page.js")) +
           f"\nCAN={json.dumps(can)};PAYLOAD={json.dumps(payload)};renderGrant('GR-EXF');process.stdout.write(JSON.stringify(VIEW));")
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
@@ -230,15 +230,15 @@ def test_status_is_shown_once_and_board_poc_is_in_the_header():
 
 
 @needs_node
-def test_the_header_has_an_edit_grant_button_for_an_editor():
-    # It was bare "Edit" text between bordered buttons and read as gone (Akshay, 21 Dec 2026).
+def test_the_header_has_no_edit_form_and_details_holds_the_two_confirmed_changes():
+    # "the edit grant button opens some fields that should actually be in the core view and editable
+    # there" (Akshay, 22 Dec 2026): the button went, and what only its form could do sits in Details.
     h = _render(_payload())
-    head = h[:h.index('class="pg-wrap"')]
-    assert "data-edit-grant" in head and ">Edit grant</button>" in head
-    btn = head[head.index("data-edit-grant"):]
-    assert btn.index("openForm('Grants','GR-EXF'") < btn.index("</button>")
-    assert head.index("data-edit-grant") < head.index("mergeGrantInto(")
-    assert "data-edit-grant" not in _render(_payload(), can=False), "a read-only user cannot save the form"
+    assert "Edit grant" not in h and "data-edit-grant" not in h and "openForm(" not in h
+    assert "mergeGrantInto(" in h[:h.index('class="pg-wrap"')], "the other header buttons stay"
+    assert "data-move-grant" in h and "data-change-code" in h
+    seen = _render(_payload(), can=False)
+    assert "data-move-grant" not in seen and "data-change-code" not in seen
 
 
 _HOLD_DOM = r"""

@@ -64,16 +64,16 @@ var document={getElementById:function(){return null;},querySelector:function(){r
 var GBOXES=[['documents','Documents','delivery'],['reporting','Reporting','delivery'],['budget','Budget and utilisation','money']];
 """
 
-_REAL = ("gift_link.js", "issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js", "donor_renewal.js")
+_REAL = ("account_edit.js", "gift_link.js", "issues.js", "account_given.js", "box.js", "ui_table.js", "account_issues.js", "task_list.js", "donor_renewal.js")
 
 
 def _stubs() -> str:
     return "".join(f"function {n}(){{CALLS.push('{n}');return '[{n}]';}}\n" for n in _STUB_NAMES)
 
 
-def _render(payload: dict, tab: str | None = None, readonly: bool = False) -> dict:
+def _render(payload: dict, tab: str | None = None, readonly: bool = False, extra: str = "") -> dict:
     js = (_PRELUDE + f"globalThis.READONLY={json.dumps(readonly)};\n" + _stubs() +
-          "".join((MODS / m).read_text() + "\n" for m in _REAL) + PAGE +
+          "".join((MODS / m).read_text() + "\n" for m in _REAL) + PAGE + extra +
           f"\nwindow._dP={json.dumps(payload)};window._dTab={json.dumps(tab)};_drawDonor();"
           "process.stdout.write(JSON.stringify({view:VIEW,secs:_SECS,calls:CALLS,jumped:JUMPED}));")
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
@@ -224,24 +224,134 @@ def test_actions_sit_in_their_boxes():
     assert 'data-tl="dTasks"' in _box(v, "tasks"), "the account's task list (task_list.js) has its own box"
 
 
-def test_the_header_has_an_edit_account_button_for_an_editor():
-    # The header Edit went in the one-column rebuild (#47) and nobody could find the full form
-    # (Akshay, 21 Dec 2026). It is a bordered button in the header's action row, before Merge.
+def test_the_header_renames_and_archives_and_has_no_edit_account_button():
+    # Every field of the full form edits on the page now (Akshay, 22 Dec 2026), so the form and
+    # its two ways in are gone from here; it stays for adding an account.
     for page in (ORG, IND):
         v = _render(page)["view"]
         header = v[:v.index('id="gMain"')]
-        assert "data-edit-account" in header and ">Edit account</button>" in header
-        btn = header[header.index("data-edit-account"):]
-        assert "openForm('Accounts','" + page["account"]["account_id"] + "'" in btn
-        assert header.index("data-edit-account") < header.index("mergeAccountInto(")
-    ro = _render(ORG, readonly=True)["view"]
-    assert "data-edit-account" not in ro, "a read-only user cannot save the form"
+        assert "Edit account" not in v and "All fields" not in v and "openForm('Accounts'" not in v
+        assert "_aNameEdit(this)" in header[header.index("<h1"):header.index("</h1>")]
+        assert header.index("mergeAccountInto(") < header.index("_aArchive(true)")
+        assert ">Archive</button>" in header and "Unarchive" not in header
+    gone = json.loads(json.dumps(ORG))
+    gone["account"]["archived"] = "1"
+    header = _render(gone)["view"].split('id="gMain"')[0]
+    assert "_aArchive(false)" in header and ">Unarchive</button>" in header and ">Archive</button>" not in header
+
+
+OWN = {"domain": "example.org", "folder_link": "https://drive.example.org/exf", "location_note": "Near the station",
+       "discord_channel": "", "notes": "Line one\nLine two"}
+
+
+def test_every_field_of_the_account_form_is_on_the_page():
+    """The form's fields come from SCHEMA. Adding one there without a place on this page would
+    leave it editable nowhere once an account exists."""
+    import server
+    marks = {"account_name": "_aNameEdit(", "type": "_setAccountType(", "fr_poc": "FR POC", "board_poc": "Board POC",
+             "fc_nfc": "FC or NFC",    # read-only here: each grant sets its own (grant_fcra.py)
+             "domain": 'data-af="domain"', "institution": "changeAccountInstitution(", "priority": "Priority",
+             "geoname_id": "[_inlineGeo]", "location_note": 'data-af="location_note"',
+             "discord_channel": 'data-af="discord_channel"', "folder_link": 'data-af="folder_link"',
+             "notes": 'data-af="notes"'}
+    form = {f["name"] for f in server.SCHEMA["Accounts"]["fields"] if not f.get("auto")}
+    assert form == set(marks), "a field was added to the account form: give it a place on the page"
+    v = _render(dict(ORG, own=OWN))["view"]
+    for f, m in marks.items():
+        assert m in v, f
+    det, notes = _box(v, "details"), _box(v, "notes")
+    assert 'value="example.org"' in det and 'value="Near the station"' in det
+    assert "Show 3 more fields: introduced by, funder interests, Discord channel" in det
+    assert "Show imported notes" in notes and "Line one\nLine two</textarea>" in notes
+
+
+def test_the_folds_say_show_when_closed_and_hide_when_open():
+    css = (MODS / "account_edit.js").read_text()
+    assert ".acd-more[open]>summary .c,.acd-more:not([open])>summary .o{display:none}" in css
+    for text in ('<span class="c">Show ', '<span class="o">Show fewer fields', '<span class="o">Hide imported notes'):
+        assert text in css, text
+
+
+def test_location_does_not_repeat_the_location_note():
+    """With no place set, the server's `location` is the note's text, which has its own field."""
+    geo = "\nfunction _inlineGeo(k,id,g,l){return '<geo '+(l||'none')+'>';}"
+    acct = dict(ORG["account"], location="Near the station")
+    assert "<geo none>" in _render(dict(ORG, own=OWN, account=acct), extra=geo)["view"]
+    placed = dict(acct, geoname_id="1", location="Pune, India")
+    assert "<geo Pune, India>" in _render(dict(ORG, own=OWN, account=placed), extra=geo)["view"]
+
+
+def test_a_viewer_sees_the_values_and_no_controls():
+    v = _render(dict(ORG, own=OWN), readonly=True)["view"]
+    header, det, notes = v.split('id="gMain"')[0], _box(v, "details"), _box(v, "notes")
+    for w in ("_aNameEdit", "_aArchive", "mergeAccountInto", "_grantQuickCreate"):
+        assert w not in header, w
+    for w in ("data-af", "<input", "<select", "<textarea", "changeAccountInstitution"):
+        assert w not in det and w not in notes, w
+    assert "example.org" in det and 'href="https://drive.example.org/exf"' in det and "Line one" in notes
+    assert "Show imported notes" not in _render(dict(ORG, own=dict(OWN, notes="")), readonly=True)["view"]
+
+
+def _save(js: str) -> dict:
+    """Run the page's own save code with a stubbed server: OK answers, or a refusal."""
+    src = (_PRELUDE + (MODS / "account_edit.js").read_text() + """
+var SENT=[],TOASTS=[],ERR=null,REPLY=null;
+function runF(m,a,ok,bad){SENT.push([m].concat(a));if(ERR)bad({message:ERR});else ok(REPLY);}
+function run(m,a,ok){SENT.push([m].concat(a));ok(REPLY);}
+function _toast(m){TOASTS.push(m);} function _routeKeep(){CALLS.push('route');}
+function _confirm(m,yes){CALLS.push(m);yes();}
+var errEl={textContent:'x'},driveEl={innerHTML:''},nameErr={textContent:''};
+document.getElementById=function(i){return i==='aDrive'?driveEl:i==='aNameErr'?nameErr:i==='acdCss'?{}:null;};
+window._dP={account:{account_id:'ACC-EXAMPLE',account_name:'Example Foundation'},own:{domain:'example.org'}};
+function field(f,v){return {value:v,nextElementSibling:errEl,getAttribute:function(){return f;}};}
+""" + js + "\nprocess.stdout.write(JSON.stringify({out:OUT,sent:SENT,toasts:TOASTS,calls:CALLS,err:errEl.textContent,nameErr:nameErr.textContent,drive:driveEl.innerHTML}));")
+    out = subprocess.run(["node", "-e", src], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_a_field_saves_and_shows_the_stored_value():
+    r = _save("REPLY={value:'acme.test'};var el=field('domain','https://acme.test/x');_aFieldSave(el);var OUT=[el.value,_dP.own.domain];")
+    assert r["sent"] == [["setAccountField", "ACC-EXAMPLE", "domain", "https://acme.test/x"]]
+    assert r["out"] == ["acme.test", "acme.test"] and r["err"] == ""
+    r = _save("REPLY={value:'https://d.example.org/a'};_aFieldSave(field('folder_link','d.example.org/a'));var OUT=0;")
+    assert 'href="https://d.example.org/a"' in r["drive"], "the header's Drive button follows the new link"
+    assert _save("_aFieldSave(field('domain','example.org'));var OUT=0;")["sent"] == [], "nothing changed: nothing sent"
+
+
+def test_a_refused_value_goes_back_and_says_why():
+    r = _save("ERR='not a website domain';var el=field('domain','nope');_aFieldSave(el);var OUT=[el.value,_dP.own.domain,el.readOnly];")
+    assert r["out"] == ["example.org", "example.org", False] and r["err"] == "not a website domain"
+
+
+_NAME = """
+var inp={style:{},setAttribute:function(){},replaceWith:function(){},focus:function(){},select:function(){}};
+document.createElement=function(){return inp;};
+var span={textContent:'Example Foundation',replaceWith:function(){}};
+"""
+
+
+def test_the_name_edits_in_the_heading():
+    r = _save(_NAME + "REPLY={links:3};_aNameEdit(span);inp.value=' Example Trust ';inp.onkeydown({key:'Enter'});inp.onblur();var OUT=span.textContent;")
+    assert r["sent"] == [["renameAccount", "ACC-EXAMPLE", "Example Trust"]], "once, though Enter also blurs"
+    assert "3 linked records" in r["toasts"][0] and "route" in r["calls"]
+    r = _save(_NAME + "ERR='already called';_aNameEdit(span);inp.value='Acme Trust';inp.onblur();var OUT=span.textContent;")
+    assert r["out"] == "Example Foundation" and r["nameErr"] == "already called" and "route" not in r["calls"]
+    r = _save(_NAME + "_aNameEdit(span);inp.value='Typo';inp.onkeydown({key:'Escape'});inp.onblur();var OUT=0;")
+    assert r["sent"] == [], "Escape keeps the old name"
+
+
+def test_archive_asks_first_then_uses_the_forms_rpc():
+    for on in ("true", "false"):
+        r = _save(f"REPLY={{ok:true}};_aArchive({on});var OUT=0;")
+        assert "Example Foundation" in r["calls"][0], "the question names the account"
+        assert r["sent"] == [["setArchived", "Accounts", "ACC-EXAMPLE", on == "true"]] and r["calls"][-1] == "route"
 
 
 def test_details_holds_the_old_rail_fields():
     det = _box(_render(ORG)["view"], "details")
     for label in ("Stage", "Priority", "Engagement", "FR POC", "Board POC", "Type", "Giving vehicle",
-                  "Location", "FC / NFC", "Institution", "Introduced by", "Funder interests"):
+                  "Location", "FC or NFC", "Institution", "Introduced by", "Funder interests"):
         assert label in det, label
 
 

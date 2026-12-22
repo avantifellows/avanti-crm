@@ -6,17 +6,18 @@
 // (field_stages.py); getGrantPage sends it as p.details = {stage, stage_label, fields, missing},
 // one entry per field with its mode at this stage:
 //   show   drawn here, edits in place
-//   view   drawn here, read-only (the grant code once won: the Budget app joins on it)
+//   view   drawn here, not edited in place: the account's people once a grant is over, and the grant
+//          code once won, which has its own Change code dialog (grant_move.js)
 //   move   drawn in another box (`where` names it: Meetings, Documents; the money terms stay here
 //          until the Budget box rebuild, field_stages.BOXES_READY)
 //   hide   not drawn, listed under "Show all fields"
 //
 // HIDING IS DISPLAY ONLY. A hidden field keeps its value: nothing here writes a record. Each cell
-// edits through the page's single-field inline editors (setInlineField writes that one field),
-// and the full Edit form (openForm → getFormConfig → saveRecord) sends every form field with its
-// stored value, hidden or not. This module never calls saveRecord, which on an edit is
-// full-record: a partial values dict would blank every field it left out
-// (tests/test_field_stages.py holds both).
+// edits through the page's single-field inline editors (setInlineField writes that one field).
+// This is the only place these fields are edited: the grant page has no Edit form since 22 Dec 2026,
+// so every field must edit here at every stage (tests/test_field_stages.py holds that). This module
+// never calls saveRecord, which on an edit is full-record: a partial values dict would blank every
+// field it left out. The account has its own row on top, with Move to another account.
 //
 // Status is not here: it shows once, in the header (PR 4). Board POC is the account's, read-only.
 
@@ -45,7 +46,7 @@ function _gField(f,p,o,view){
       :k==='fr_poc'?(_who(p.fr_poc)||p.fr_poc):k==='board_poc'?(_who(p.board_poc)||p.board_poc)
       :k==='ops_poc'?(_who(g.ops_poc)||g.ops_poc):f.cols.map(function(c){return g[c]||'';}).filter(Boolean).join(' · ');
     var tip=f.readonly?'Set on the account':(f.why||'');
-    return '<span class="text-zinc-700"'+(tip?' title="'+aesc(tip)+'"':'')+'>'+esc(v||'—')+'</span>';
+    return '<span class="text-zinc-700"'+(tip?' title="'+aesc(tip)+'"':'')+'>'+esc(v||'—')+'</span>'+(k==='grant_code'?_gCodeLink(g):'');
   }
   switch(k){
     case 'likelihood':return sel('likelihood',o.LKL);
@@ -101,7 +102,7 @@ function _gDetailsHtml(p,o){
   var d=p.details||{fields:[]};
   var here=d.fields.filter(function(f){return f.where==='details';}),
       hidden=d.fields.filter(function(f){return !f.where;});
-  var h='<div class="text-xs text-zinc-500 mb-3">The fields for a grant at <b class="font-medium text-zinc-700">'+esc(d.stage_label||'this stage')+'</b>.</div>'+
+  var h='<div class="text-xs text-zinc-500 mb-3">The fields for a grant at <b class="font-medium text-zinc-700">'+esc(d.stage_label||'this stage')+'</b>.</div>'+_gAccountRow(p)+
     '<div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-5">'+_gGroups(here,p,o)+'</div>';
   if(hidden.length)h+='<details class="mt-4" data-show-all><summary class="cursor-pointer text-sm text-teal-700">Show all fields · '+hidden.length+' not used at this stage</summary>'+
     '<div class="mt-3 text-xs text-zinc-500">Not used at this stage. A value here is kept, and still edits.</div>'+
