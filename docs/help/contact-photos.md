@@ -14,7 +14,7 @@ The photo appears in the circle straight away; the page does not reload. Editors
 viewers see the photo but cannot change it.
 
 Only the photo changes. Nothing else on the contact (name, email, education, roles, summary,
-**Open with**, the LinkedIn PDF, notes) is touched, and the change goes in the Edit log under your
+**Talking point**, the LinkedIn PDF, notes) is touched, and the change goes in the Edit log under your
 name.
 
 The CRM keeps a tidy copy: at most 1000 pixels on the long side, as a JPEG, with the camera details

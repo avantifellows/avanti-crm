@@ -248,6 +248,8 @@ def test_flags_enums_and_places(crm_full):
                        ("geoname_id", "Nowhere At All")):
         with pytest.raises(UserError):
             _set("C-1", field, bad)
+    assert _set("C-1", "geoname_id", "Mumbai")["shown"].startswith("Mumbai")
+    assert _set("C-1", "geoname_id", "")["shown"] == ""
     assert _set("C-1", "collaborator", "1")["value"] == "1" and _set("C-1", "collaborator", "")["value"] == ""
     assert _row("C-1")["collaborator"] == ""
 

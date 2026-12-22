@@ -7,8 +7,8 @@ same place always means the same thing: filters group cleanly, and "Bay Area", "
 
 ## Setting a location
 
-1. In a create/edit form, or by clicking the **Location** cell on the Accounts or Contacts list,
-   start typing a city.
+1. In a create/edit form, by clicking the **Location** cell on the Accounts or Contacts list,
+   or in the **Location** box on a contact's page, start typing a city.
 2. Pick from the drop-down — it searches worldwide and understands common alternates
    ("Bangalore" finds Bengaluru, "Bombay" finds Mumbai, "Bay Area" resolves to San Francisco).
 3. The pick is the data. If you need nuance a city can't capture ("splits time NY / Mumbai",

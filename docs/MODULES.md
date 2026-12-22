@@ -69,6 +69,28 @@ the `whatsapp` group of `agent_permissions`): it returns wa.me links for given c
 (`{name}` → goes_by or first name), and skips numbers stored without a country code unless the
 caller passes `default_country_code`. Its `crm_query` still refuses the table (data-assistant `crm.py` `_DENY_TABLES`).
 `listContacts` / `getContactFull`.
+**Contact page, edited in place (`apps_script/modules/contact_page.js` + `contact_edit.py`, Dec 2026).**
+`renderContactDetail` moved here from Preview.html. Every non-auto field of `SCHEMA["Contacts"]` is a
+box on the page (`tests/test_contact_page_render.py` fails if a new one has none), so there is no
+Edit button; `openForm('Contacts')` is for adding. Viewers get the values as text.
+- **Save**: `setContactField(contact_id, field, value, confirmed=False)`, editors only (not in
+  `_READ_OK`), one column at a time and never `saveRecord` (EDIT is full-record there). It keeps what
+  belongs with each field: `account` / `primary_email` / `other_emails` re-file the mail
+  (`email_rekey`), `full_name` carries the tasks that name them and a linked partner's text copy,
+  `partner_id` and `ea_to_contact_id` go through `partner_links` / `ea_links`, `institution` finds or
+  creates the umbrella. Every write is change-logged with the old value.
+- **A question before writing**: `{ok: false, needs_confirm: true, message}` with nothing written, for
+  an address already on another live contact, a new institution, a new partner contact, or a partner
+  who is linked to someone else. The page asks, then sends the same call with `confirmed=true`.
+- **Refusals** are `apierrors.UserError`, so the box can say why and keep what was typed.
+- `getContactChoices()` (editors) gives the account and institution names the boxes suggest, fetched
+  when one is first opened. `setInlineField` on a contact uses `contact_edit.inline_write`, so a list
+  edit of an address re-files mail too. The connector's `agentRenameContact` shares `rename`.
+- **Refetch**: a save that changes other cards marks the page stale; it is fetched again only when no
+  box is focused, unsaved or in flight. An answer that lands after you left the page touches nothing.
+- **Archive / Unarchive** call `setArchived`, as the form does. **Phone** stays apart (above).
+- `_cpDialog` (contact_picker.js) is the "pick one contact" dialog behind Partner and EA to.
+
 **Contact page Activity (`apps_script/modules/contact_activity.js`, Dec 2026).** `getContactFull`
 returns the account timeline as `feed` (account_events: email, Discord, notes, filed by account) and
 the contact's own email as `activity` (the `activity` table, `entity_type="contact"`, matched by the
@@ -89,8 +111,9 @@ until it arrived; `pickContacts` is ~15 ms and ~7 KB. Editor-only (not in `_READ
 may call it (`agent_rpc.ALLOW_READS`). After `assignContact`, the account page adds the row to its
 cached `_dP.contacts` and redraws (`_drawDonor`) instead of refetching `getDonorFull`, unless the
 contact's mail was re-keyed (below), when it refetches in place (`_routeKeep`).
-**Mail follows a linked contact (`email_rekey.py`, Dec 2026).** `assignContact` and `saveRecord` on
-Contacts (create, or an edit that changes `account`, `primary_email` or `other_emails`) call
+**Mail follows a linked contact (`email_rekey.py`, Dec 2026).** `assignContact`, `setContactField`,
+`setInlineField` and `saveRecord` on Contacts (create, or an edit that changes `account`,
+`primary_email` or `other_emails`) call
 `email_rekey.on_contact_saved`, which runs the nightly `email:` pass for that one contact on the
 SQLite `emails` and `account_events` tables: the owning account is `link_profiles.build_email_map`'s
 rule (account_id, else the first account name that resolves) and `counterparties()` drops our own
@@ -103,8 +126,8 @@ with its traceback and leaves the link saved (`assignContact` returns `emails: -
 **Renewal state (`grant_renewals.renewal_state`, Dec 2026).** One definition of a committed grant's renewal: `not_renewing` (no_renewal="1"), `started` (a live grant renews it, `renewals_by_id`) or `not_started`. `needs_renewal` is `not_started` inside the six-month window (the Renewal not started flag). `renewal_brief` adds the year it ends (`year_of`) and the renewing grant's id and stage; `getGivingHistory` sends it as `grants[id].renewal` for committed grants, and `apps_script/modules/committed_renewal.js` draws the Committed sheet's Renewal column for grants ending in the viewed year.
 
 **Goes by (`goes_by`, Nov 2026).** TEXT column, blank by default: the name a message greets the
-contact by when it isn't their first name ("Shar" for Bina Sethi). On the contact form, inline
-on the contact page (`_INLINE_EDIT["contact"]`, drawn by `apps_script/modules/contact_profile.js`),
+contact by when it isn't their first name ("Shar" for Bina Sethi). On the contact form, on
+the contact page (`contact_page.js`),
 and in the connector's agentPatch / saveRecord allowlist (`agent_rpc.FIELDS["Contacts"]`). Drafting
 rule, for people and for Claude: greet by `goes_by` when set, else the first word of `full_name`.
 The receipt PDF keeps the full name (a formal document); its covering email greets by `goes_by`.
@@ -126,9 +149,9 @@ Claude (thank line, attendance check, review-before-send) are the connector's
 links what is in the bucket onto four contact columns (`photo`, `profile_pdf` as `/contact-asset`
 URLs with `?v=`, plus `education` and `work_history` parsed from the PDF by the model; text via
 pdfplumber), filling blanks only and change-logged. `education` and `work_history` are on the
-contact form. The contact page draws them through `apps_script/modules/contact_profile.js`.
+contact form and page (`contact_page.js`).
 Two more editable columns: `profile_summary` (drafted from the PDF when blank) and `talking_point`
-("Open with"). `repair()` runs at startup and fixes object-shaped lines ("{'Title': …}", the model's
+("Talking point"). `repair()` runs at startup and fixes object-shaped lines ("{'Title': …}", the model's
 answer before `_fmt_item`) and job titles that hold a whole LinkedIn experience line (`clean_title`).
 
 **Contact photos (`contact_photo.py`, Dec 2026).** `setContactPhoto(cid, image_b64, mime)` (editor
@@ -902,9 +925,9 @@ EAs at one funder, the team could not tell from the CRM which EA books which par
   EA points at one person.
 - **Rules** (`ea_links.resolve`): a live contact only (never archived, never created from the
   picker), not themselves, not a loop of two. A typed name resolves only when exactly one live
-  contact has it; otherwise `ValueError` naming the problem.
-- **Writes**: the Edit form (SCHEMA ref field **EA to**; `saveRecord` resolves it; EDIT is
-  full-record, so the form round-trips it), the contact page's **EA to** ✎ picker
+  contact has it; otherwise `UserError` naming the problem.
+- **Writes**: the form for a new contact (SCHEMA ref field **EA to**; `saveRecord` resolves it), the
+  contact page's **EA to** picker
   (`setContactEA(contact_id, ea_to)`, editors; a targeted one-column write, never a partial
   `saveRecord`), and the connector (`agentSetEA(contact_id, ea_to_contact_id, confirm,
   if_unchanged)`, preview then confirm; agent_permissions group `edits`). Each logs field
@@ -915,8 +938,8 @@ EAs at one funder, the team could not tell from the CRM which EA books which par
 - **Merge**: `contact_merge.move_rows` → `ea_links.merge_into`: EAs of the dup now assist the
   keeper; the keeper takes the dup's own link when it has none; a self-link is cleared.
 
-UI: `apps_script/modules/ea_links.js` (`_eaRows`, called from the contact header card;
-`_eaPick` reuses the shared contact search `_cpSearch`). Learn: `ea-to`.
+UI: `apps_script/modules/ea_links.js` (`_eaToHtml` and `_eaOfHtml`, called by
+`contact_page.js`; `_eaPick` opens the shared `_cpDialog`). Learn: `ea-to`.
 
 ## Institutions
 **Umbrella entities** that group accounts + contacts and roll up giving — e.g. a

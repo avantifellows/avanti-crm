@@ -11,7 +11,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOD = (ROOT / "apps_script" / "modules" / "contact_activity.js").read_text()
-PREVIEW = (ROOT / "apps_script" / "Preview.html").read_text()
+PAGE = (ROOT / "apps_script" / "modules" / "contact_page.js").read_text()
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
 
@@ -86,4 +86,4 @@ def test_empty_payload():
 
 
 def test_contact_page_draws_the_merged_feed():
-    assert "_feedCard(_contactFeed(p))" in PREVIEW
+    assert "_feedCard(_contactFeed(P))" in PAGE

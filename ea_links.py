@@ -17,7 +17,7 @@ works for two people keeps the main one, and the other goes in a note).
     CRM. A typed name resolves only when exactly one live contact has it.
 
 Writes:
-  * the Edit form (SCHEMA field `ea_to_contact_id`, resolved in saveRecord through `resolve`);
+  * the form for a new contact (SCHEMA field `ea_to_contact_id`, resolved in saveRecord through `resolve`);
   * the "EA to" picker on the contact page (`setContactEA`, editors);
   * the connector (`agentSetEA`, preview then confirm, in the everyday-edits group).
 Each is change-logged on the EA's contact row as field `ea_to_contact_id`.

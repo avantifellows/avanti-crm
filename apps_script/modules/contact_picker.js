@@ -1,4 +1,5 @@
-// Contact pickers: "Assign existing" on an account page, and "Add contact" on an institution.
+// Contact pickers: "Assign existing" on an account page, "Add contact" on an institution, and the
+// contact page's EA to and Partner (_cpDialog).
 // Both search on the server as you type (contact_picker.pickContacts): the dialog opens with its
 // search box ready and the first 60 contacts arrive in a fraction of a second. They used to wait
 // for listContacts (the whole Contacts page, ~2.2 s and 3.7 MB on prod) before showing anything.
@@ -27,6 +28,39 @@ function _cpList(rows,total,pick,showAcct){
   }).join('');
   if(total>rows.length)h+='<div class="text-center text-zinc-400 text-xs py-2">+ '+(total-rows.length)+' more — refine search</div>';
   return h;
+}
+
+// "Pick one contact" dialog, for a link from the open contact to another (EA to, Partner).
+// o: {title, hint, exclude: a contact id to leave out, unlink: offer Unlink, create: offer to use a
+//     typed name nobody has, pick(v)}. pick gets a contact id, the typed name, or '' for Unlink.
+function _cpDialog(o){
+  var old=document.getElementById('cpdlg');if(old)old.remove();
+  var ov=document.createElement('div');ov.id='cpdlg';
+  ov.className='fixed inset-0 z-50 bg-black/40 backdrop-blur-sm grid place-items-center p-4';
+  ov.innerHTML='<div role="dialog" aria-modal="true" aria-label="'+aesc(o.title)+'" class="w-full max-w-lg max-h-[80vh] flex flex-col bg-white rounded-xl shadow-xl">'+
+    '<div class="px-6 py-4 border-b border-zinc-100 flex items-center justify-between"><h3 class="text-lg font-semibold">'+esc(o.title)+'</h3><button data-x aria-label="Close" class="text-zinc-400 hover:text-zinc-600 text-2xl leading-none">×</button></div>'+
+    '<div class="px-6 py-3 border-b border-zinc-100"><input class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm" placeholder="'+aesc(o.hint)+'"></div>'+
+    '<div data-list class="px-3 py-2 overflow-y-auto scroll-thin text-sm"><div class="text-zinc-400 px-3 py-6 text-center">loading…</div></div>'+
+    (o.unlink?'<div class="px-6 py-3 border-t border-zinc-100 flex justify-end"><button data-unlink class="text-sm text-rose-600 hover:underline">Unlink</button></div>':'')+'</div>';
+  document.body.appendChild(ov);
+  var inp=ov.querySelector('input'),list=ov.querySelector('[data-list]');
+  var done=function(v){ov.remove();o.pick(v);};
+  window._cpDlgPick=done;
+  ov.onclick=function(e){
+    if(e.target===ov||e.target.closest('[data-x]'))ov.remove();
+    else if(e.target.closest('[data-unlink]'))done('');
+    else if(e.target.closest('[data-new]'))done(inp.value.trim());
+  };
+  ov.onkeydown=function(e){if(e.key==='Escape')ov.remove();};
+  var draw=function(rows,total){
+    var q=inp.value.trim(),same=rows.some(function(c){return String(c.name||'').toLowerCase()===q.toLowerCase();});
+    var kept=rows.filter(function(c){return c.id!==o.exclude;});
+    list.innerHTML=_cpList(kept,total-(rows.length-kept.length),'_cpDlgPick',true)+
+      (o.create&&q.split(/\s+/).length>1&&!same?'<div data-new class="px-3 py-2 rounded-lg hover:bg-teal-50 cursor-pointer text-teal-700 font-medium">+ Create “'+esc(q)+'”</div>':'');
+  };
+  inp.oninput=function(){_cpSearch(inp.value,'',draw);};
+  _cpSearch('','',draw,true);
+  setTimeout(function(){inp.focus();},40);
 }
 
 // Assign an EXISTING contact to this account. Appends (contacts.account is a comma-separated

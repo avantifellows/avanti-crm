@@ -37,6 +37,7 @@ from urllib.parse import urlsplit
 
 import contact_hygiene
 import email_rekey
+import gazetteer
 import inline_log
 import webdb
 from apierrors import Forbidden, UserError
@@ -264,6 +265,8 @@ def setContactField(user, contact_id, field, value="", confirmed=False):
         if value != _s(me.get(field)):
             _write(me, field, value, user)
             out["emails"] = email_rekey.on_contact_saved(me[_KEY], {field: value}, me)
+    if field == "geoname_id":
+        out["shown"] = gazetteer.display(value) or ""   # the place's name, as the page writes it
     return out if out.get("needs_confirm") else {"ok": True, "field": field, "value": value, **out}
 
 
