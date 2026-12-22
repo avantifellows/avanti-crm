@@ -24,7 +24,7 @@ import pytest
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
 MODS = pathlib.Path(__file__).parent.parent / "apps_script" / "modules"
-PAGE = (MODS / "account_page.js").read_text()
+PAGE = (MODS / "corpus.js").read_text() + "\n" + (MODS / "account_page.js").read_text()
 
 # Helpers that live in Preview.html or other modules. Each stub returns a marker so the test can
 # see where a card landed without running it.

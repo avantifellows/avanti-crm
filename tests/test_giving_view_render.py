@@ -37,6 +37,7 @@ function _gtypeCell(t){return '<span>'+esc(t||'—')+'</span>';}
 function _gcodeTag(c){return c?'<div>'+esc(c)+'</div>':'';}
 function _gids(l){return (l||[]).map(function(g){return g.grant_id;}).filter(Boolean);}
 function _givingPendingPanel(){return '';}
+function _corpusPanel(){return '';}
 function _lvPill(K,f){return '<button class="pill-'+f.id+'">'+esc(f.label)+'</button>';}
 function _lvMsList(){}
 function _canEdit(){return true;}

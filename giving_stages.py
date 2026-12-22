@@ -37,6 +37,10 @@ both sides they doubled the renewal figure. They stay on Committed, where they a
 money. Grant rows carry `mirror` = "1" so the browser keeps a mirror's renewal ask out of the
 Renewals lane too.
 
+A corpus (endowment) is kept apart as well (corpus.py): getPipeline leaves its yearly interest out of
+the grant rows, a corpus donor is never on Renewals or Lapsed, and `corpus` carries the interest to its
+own panel, outside every total.
+
 Each grant row also gets `w`, its weighted ask (Budgeted × the stage's probability), for open
 asks only, so each lane's tile adds up its own rows. The old single `weighted` figure counted
 every grant that was not Approved/Signed, which took in ended grants with money in the year
@@ -48,6 +52,7 @@ from __future__ import annotations
 import datetime as _dt
 
 import account_gifts
+import corpus
 import donor_renewal
 import funder_type
 import fx
@@ -125,7 +130,7 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None, do
     """Adds `renewals` and `lapsed` (grant briefs) to each entity of a getPipeline payload."""
     today = today or _dt.date.today()
     f = grant_funnel.funnel()
-    live = [g for g in grants if _live(g)]
+    live = [g for g in grants if _live(g) and not corpus.is_interest(g)]   # interest is not renewed
     renewals = grant_renewals.renewals_by_id(live)
     name2id = {a.get("account_name"): a.get("account_id") for a in accts}
     id2acct = {a.get("account_id"): a for a in accts}
@@ -164,7 +169,8 @@ def grant_stages(out: dict, grants: list, accts: list, back: int, today=None, do
                 continue
             if ey == y and st != grant_renewals.NOT_RENEWING:
                 E["renewals"].append(_brief(g, ent, acct, renewals, y, today))
-            elif y - LAPSE_YEARS <= ey < y and st != grant_renewals.STARTED and aid not in active:
+            elif y - LAPSE_YEARS <= ey < y and st != grant_renewals.STARTED and aid not in active \
+                    and not corpus.is_donor(aid):
                 E["lapsed"].append(_brief(g, ent, acct, renewals, y, today))
         E["renewals"].sort(key=lambda r: r["end_date"])
         E["lapsed"].sort(key=lambda r: r["end_date"], reverse=True)
@@ -193,7 +199,8 @@ def people_years(out: dict, donations: list, accts: list, back: int = 0) -> None
             r["by_year"] = by.get((ent, aid), {})
             a, s = id2acct.get(aid) or {}, gave.get(aid, {}).get(ent, {})
             r["no_renewal"] = a.get("no_renewal") or ""
-            r["pool"] = "1" if donor_renewal.is_pool(a) else ""
+            # nobody to ask again: an anonymous pool, or a corpus donor (never due to renew, never lapsed)
+            r["pool"] = "1" if donor_renewal.is_pool(a) or corpus.is_donor(aid) else ""
             y = giving_export.year_of(ent, back)
             r["expected"] = donor_renewal.expected(a, s, ent, y, today)
             r["expected_set"] = "1" if donor_renewal.override(a, ent, y) else ""
@@ -229,6 +236,7 @@ def attach(out: dict, grants: list, accts: list, donations: list, back: int) -> 
     grant_stages(out, grants, accts, back, donations=donations)
     people_years(out, donations, accts, back)
     received_by_grant(out, donations)
+    corpus.giving_rows(out, grants, accts, donations, back)
     return out
 
 

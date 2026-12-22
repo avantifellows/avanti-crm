@@ -30,6 +30,7 @@ import datetime as _dt
 import os
 
 import account_gifts
+import corpus
 import fx
 import grant_funnel
 import grant_renewals
@@ -133,9 +134,11 @@ def is_pool(acct: dict) -> bool:
 
 def stage(acct: dict, gave: dict, today: _dt.date | None = None) -> str:
     """standing() for one account. An anonymous pool is Committed in a year it brought money in, and
-    never due to renew or lapsed."""
+    never due to renew or lapsed. Nor is a corpus donor: their stage is corpus.STAGE unless they gave this year."""
     st = standing(gave, acct.get("no_renewal") or "", today)
-    return "" if is_pool(acct) and st != "Committed" else st
+    if st == "Committed":
+        return st
+    return "" if is_pool(acct) else corpus.STAGE if corpus.is_donor(acct.get("account_id")) else st
 
 
 def is_recurring(dates: list, today: _dt.date) -> bool:
@@ -252,7 +255,7 @@ def _live_grant(grants: list, f: dict, today: _dt.date) -> bool:
 def covers(acct: dict, grants: list, f: dict, today: _dt.date) -> bool:
     """Does the donor's giving, rather than a grant, say when they renew? True for an individual with
     no live grant, and for an organisation that never held a won one; never for an anonymous pool."""
-    if is_pool(acct) or _live_grant(grants, f, today):
+    if is_pool(acct) or corpus.is_donor(acct.get("account_id")) or _live_grant(grants, f, today):
         return False
     return (acct.get("type") or "") == "Individual" or not any(
         grant_renewals.won(g.get("status"), f) for g in grants if not (g.get("archived") or "").strip())

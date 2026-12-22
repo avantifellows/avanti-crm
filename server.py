@@ -53,7 +53,7 @@ import partner_links, ea_links       # contacts.partner_id: two-way contact link
 import private_contacts, google_contacts, google_tasks_sync  # per-user PRIVATE address book (owner-gated) + its Google sync; CRM tasks → Google Tasks
 import contact_phones, email_sync    # admin-only contact phones; per-mailbox Gmail sync health (banner, DM, Team page)
 import donor_hints, mailing_list_admin, student_stories, event_attendance_rpc, contact_picker, contact_profile, contact_photo, event_profiles, agent_rpc, agent_permissions, giving_vehicle, account_people, cultivation, giving_history, grant_renewals, money_refresh, recon_pending, receipt_queue, receipt_recipient, account_gifts, donor_portal, gift_receipts, giving, giving_recurring, donation_pan, fundraisers, fundraiser_links, fundraiser_page, give_home, deploy_button, deploy_pause, rpc_profile, thank_you, media_library, photo_gallery, summaries, account_events, flag_suppressions, grant_view, flag_tasks, giving_stages  # giving_stages: the Renewals and Lapsed lanes of Giving, each grant's weighted ask; flag_tasks: tasks linked to flags, closed with a note (grant page PR 5); grant_view: getGrantPage, everything the grant page draws in one call; flag_suppressions: Don't flag / Not needed with a note, and admin defaults by kind of grant; account_events: the timeline, one row per email (collapse); summaries: AI summaries per account / contact / active grant; photo_gallery: /photos?ids= page the connector links to; media_library: field-photo originals in GCS + the `media` table + the connector's photo fetch; thank_you: a thank-you's greeting name + partner cc; rpc_profile: slow-RPC log + admin profiler; fundraiser_links: fundraisers on the account pages + Accounts list; giving / giving_recurring / donation_pan / fundraisers / give_home: the /give pages, their recurring gifts, donor PANs, fundraiser pages, the general donate pages and the public Google sign-in; deploy_button: the admin Deploy page; deploy_pause: the CRM pauses while a deploy runs; account_gifts: what counts as an account's giving (gift / match / pending), for every page that shows it; receipt_queue: Bank Recon's receipts queue; recon_pending: pending gifts on Bank deposits; agent_rpc: connector bridge; money_refresh: Bank Recon's one pull-everything button; student stories; event guest menu; stored LinkedIn profiles; contact_photo: set one contact's photo (web + connector); event guest book; people behind family foundations / DAFs; account_people: who to talk to at an account
-import location_resolve, contact_segments  # free-text location -> geoname_id; the Contacts list's six-way Segment
+import location_resolve, contact_segments, corpus  # free-text location -> geoname_id; the Contacts list's six-way Segment; corpus gifts
 import grant_budget_flags             # per-grant 'No budget' / 'Amount Mismatch' against the budget app
 import db_backup                      # debounced + rotated on-disk restore points before merges
 
@@ -76,7 +76,7 @@ ENUMS = {
     "grant_status": ["Qualified lead", "Outreach made", "In conversation", "Concept note",
                      "Renewal due", "Sent", "Final stages of approval", "Approved", "Signed",
                      "Grant Complete / Ended", "Rejected", "Deprioritized", "On hold"],   # Deprioritized = WE decided not to pursue (≠ Rejected = they said no)
-    "grant_type": ["CSR", "Corporate", "Individual", "Foundation", "Award", "Platform", "Revenue"],
+    "grant_type": ["CSR", "Corporate", "Individual", "Foundation", "Award", "Platform", "Revenue", "Corpus interest"],
     "line_item_adherence": ["Yes", "No"],   # donor holds us to each line item? blank = not set
     "utilisation": ["Full utilisation", "Carry forward allowed"], "mou_status": _gmu.MOU_STATUSES,   # blank = not set
     "surplus_use": ["Yes", "No"],   # may the money go to reserves / surplus? blank = not set
@@ -1038,8 +1038,8 @@ def getPipeline(user, back=0):
     ind_grant_open: dict = {}
     # Grants — keep Institutional types separate, individuals roll up below.
     for g in _rows("grants"):
-        if str(g.get("archived") or "").strip():
-            continue  # archived grants don't count toward rollups/lists
+        if str(g.get("archived") or "").strip() or corpus.is_interest(g):
+            continue  # archived grants, and a corpus's interest (its own panel), don't count toward rollups/lists
         ent = g.get("entity") or "AF India"
         if ent not in out:
             continue
@@ -1226,7 +1226,7 @@ def getPipeline(user, back=0):
     # Every live grant of the entity, not only those on this year's view: a grant whose money is in
     # another year is still a grant record, so its funder's gifts are not "no-grant" giving.
     grant_accts = {ent: {g.get("account_id") or name2id.get(g.get("account") or "") for g in _rows("grants")
-                         if (g.get("entity") or "AF India") == ent and not str(g.get("archived") or "").strip()}
+                         if (g.get("entity") or "AF India") == ent and not str(g.get("archived") or "").strip() and not corpus.is_interest(g)}
                    for ent in out}
     inst_rollup: dict = {}
     for d in _donations():
@@ -1824,7 +1824,7 @@ def _next_gift_map():
         if str(g.get("archived") or "").strip():
             continue
         st = (g.get("status") or "").strip().lower()
-        if st in ("rejected", "declined"):
+        if st in ("rejected", "declined") or corpus.is_interest(g):
             continue
         aid = name2id.get(g.get("account") or "")
         if not aid:
@@ -2032,7 +2032,7 @@ def _giving_maps(accounts=None, donations=None):
             received.setdefault(aid, {}).setdefault(cur, 0.0)
             received[aid][cur] += amt
     for g in _rows("grants"):
-        if str(g.get("archived") or "").strip():
+        if str(g.get("archived") or "").strip() or corpus.is_interest(g):
             continue
         aid = name2id.get(g.get("account") or "")
         ent = (g.get("entity") or "").strip()
@@ -2084,7 +2084,7 @@ def listContacts(user):
     behind = giving_vehicle.people_map(accts)
     donor_cids, donor_aids = set(), set()   # who gave, by contact and by account_id
     for d in dons:
-        if (d.get("tag_type") or "") not in _NON_DONATION_TAGS:
+        if (d.get("tag_type") or "") not in NOT_A_DONOR_TAGS:
             donor_cids.add(d.get("contact_id") or "")
             donor_aids.add(d.get("account_id") or "")
     evs = {e["event_id"]: e for e in _rows("events")}
@@ -3049,7 +3049,7 @@ def getDonorFull(user, accId):
     _pa = p["account"]
     # Derived funnel position for the stage chip, and the Renewal box of a donor who gives without a grant.
     _dr = donor_renewal.for_page(_pa, p.get("grants", []), _donations())
-    p["derived_stage"], p["renewal"] = _account_stage(_pa, p.get("grants", []), _dr["stage"]), _dr["box"]
+    p["derived_stage"], p["renewal"], p["corpus"] = _account_stage(_pa, p.get("grants", []), _dr["stage"]), _dr["box"], corpus.for_account(accId, p.get("grants", []), _donations())
     # Funder type for the header chip — rolled up from the account's live grants, exactly
     # as the Accounts list and Giving page do it (funder_type owns the rule).
     p["funder_type"] = funder_type.for_account(
@@ -4976,7 +4976,7 @@ def _fmt_money(amount, currency):
 
 
 from constants import (NON_DONATION_TAGS as _NON_DONATION_TAGS,
-                        NOISE_TAG_SET, NO_DONOR_TAGS,
+                        NOISE_TAG_SET, NO_DONOR_TAGS, NOT_A_DONOR_TAGS,
                         GIVING_GRANT_FIELDS as _GIVING_GRANT_FIELDS,
                         DEAD_GRANT_STATUS as _DEAD_GRANT_STATUS,
                         is_generic_descriptor,
@@ -7233,11 +7233,11 @@ def _account_stage(acc, grants, gave="", today=None):
     "Deprioritized"); it outranks Contact so DIV/Dharma/Elevate-type "we passed" funders
     are visible and filterable, not silently dropped back to Contact. Distinct from a
     Rejected grant (they declined us), which carries no dedicated account state.
-    `grants` = the account's grant rows. A committed grant with a blank or future end_date
-    counts as current; only a *past* end_date reads as Lapsed, so a missing date never
-    produces a false 'Lapsed'. `gave` = donor_renewal.standing, what an Individual's gifts say:
+    `grants` = the account's grant rows. A committed grant counts as current until its end_date is
+    past, so a missing date never reads as Lapsed. `gave` = donor_renewal.standing, what an Individual's gifts say:
     Committed (gave this year), Renewals (last year, not yet this year) or Lapsed (before that,
-    or Not renewing). A live ask outranks the last two: they are being worked."""
+    or Not renewing). A live ask outranks the last two: they are being worked. `Corpus donor`
+    (corpus.py) replaces those two for whoever gave an endowment; its interest is no commitment."""
     from datetime import date
     today = today or date.today().isoformat()
     is_ind = (acc.get("type") or "") == "Individual"
@@ -7249,18 +7249,18 @@ def _account_stage(acc, grants, gave="", today=None):
         e = str(g.get("end_date") or "")[:10]
         return bool(e) and e < today
     f = _funnel()
-    active = [g for g in grants if not str(g.get("archived") or "").strip()]
+    active = [g for g in grants if not str(g.get("archived") or "").strip() and not corpus.is_interest(g)]
     approved = [g for g in active if _st(g) in f["committed"]]
     pipeline = [g for g in active if _st(g) in f["pipeline"]]
     cultivation = [g for g in active if _st(g) in f["cultivation"]]
     committed_now = [g for g in approved if not _ended(g)]   # blank end_date = still current
-    if committed_now or (is_ind and gave == "Committed"):
+    if committed_now or (gave == "Committed" and (is_ind or corpus.is_donor(acc.get("account_id")))):
         return "Committed"
     if pipeline:                            # live proposal
         return "Pipeline"
     if cultivation:                         # early ask = being worked
         return "Cultivation"
-    if is_ind:
+    if is_ind or gave == corpus.STAGE:
         if gave:
             return gave
     elif approved:                          # org had committed grant(s), all now ended
@@ -7817,7 +7817,7 @@ RPC = {f.__name__: f for f in [
     declineCalendar, ingestCalendar, revokeGmail, tokenScopes, bulkSetGrantStatus,
     getLists, saveListOption, setListOptionActive, reorderList,
     recomputeEngagement, grant_fields.writeGrantFields,
-    donor_renewal.setDonorRenewal,
+    donor_renewal.setDonorRenewal, corpus.addCorpusGift,
     bulkSetInlineField, mergeHighConfidenceDuplicates,
     migrateGrantFunnel, getHostOptions, morningPreview, sendTestDMs,
     getDriveTree, getCommsEngagements, detectCommsEngagements, assistantChat,

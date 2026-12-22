@@ -125,7 +125,7 @@ function _drawDonor(){
   var lifeArr=totals.map(function(t){return t.display;});var lifetimeStr=(lifeArr.join(' · ')||'—')+_pendingSuffix(p.donations);
   var lastGift=donations.filter(function(d){return d.kind!=='pending';})[0];var _lgDate=lastGift?String(lastGift.date||'').slice(0,10):'';
   var _lgSum=lastGift?donations.reduce(function(s,x){return s+(String(x.date||'').slice(0,10)===_lgDate?(+x.amount||0):0);},0):0;
-  var live=gActive.filter(function(g){return LIVE[g.status];});
+  var live=gActive.filter(function(g){return LIVE[g.status]&&!_isCorpusInterest(g);});
   var pipe=gActive.filter(function(g){return _gfBucket(g.status)==='pipeline';}).sort(function(x,y){return _gtotal(y)-_gtotal(x);});var topAsk=pipe[0];
   // AF India donors book grant money in INR (USD grants converted). India = any grant not
   // explicitly AF USA (grant entity defaults to AF India). What counts as given: account_given.js.
@@ -284,7 +284,7 @@ function _drawDonor(){
   grantsSec+='</div>';
 
   // ── Giving: what came in, and for a donor with no grant, their renewal (donor_renewal.js) ──
-  var givingSec=_donorRenewalCard(aid,p.renewal)+'<div class="card ring-soft p-5 mb-4">'+_aHead('',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
+  var givingSec=_corpusCard(p.corpus)+_donorRenewalCard(aid,p.renewal)+'<div class="card ring-soft p-5 mb-4">'+_aHead('',G.note||'',_aBtn('_openGivingPage(\''+esc(aid)+'\')','Giving page ↗',false,'The donor\u2019s public giving page: a no-login link with their AF USA and AF India gifts and receipt downloads'))+
     '<div class="flex flex-wrap gap-x-10 gap-y-2 text-sm"><div><div class="text-xs text-zinc-500">'+G.cardLabel+'</div><div class="text-lg font-semibold num">'+(G.kind==='none'?'<span class="text-zinc-400 font-normal">Not given yet</span>':G.big)+'</div>'+(G.sub?'<div class="text-xs text-zinc-500">'+G.sub+'</div>':'')+'</div>'+
     '<div><div class="text-xs text-zinc-500">'+G.lastLabel+'</div><div class="text-lg font-semibold num">'+G.lastBig+'</div>'+(G.lastSub?'<div class="text-xs text-zinc-500">'+G.lastSub+'</div>':'')+'</div></div></div>';
   if(donations.length){givingSec+='<div class="card ring-soft mb-4 overflow-hidden"><div class="px-5 py-4 flex items-center justify-between border-b border-zinc-100"><div class="font-semibold">Donations <span class="text-zinc-400 font-normal">· '+(p.donations.total_rows||donations.length)+'</span></div><div class="text-sm text-zinc-500">'+esc(lifetimeStr)+'</div></div><div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Date</th><th>Platform</th><th>Entity</th><th>Legal entity</th><th>Tag</th><th class="text-right">Amount</th><th>Receipt</th></tr></thead><tbody>';

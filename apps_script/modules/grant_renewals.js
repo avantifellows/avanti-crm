@@ -32,7 +32,8 @@ function _grDraw(gid,grants){
   var h=row('Renews',renews)+
     (pg&&can?'<div class="text-right -mt-1 mb-1"><a class="text-xs text-teal-700 hover:underline cursor-pointer" onclick="go(\'grant\',\''+esc(pg.grant_id)+'\')">open it ↗</a></div>':'')+
     row('Renewed by',by.length?by.map(function(b){return '<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'grant\',\''+esc(b.grant_id)+'\')">'+esc(nm(b))+'</a>';}).join('<br>'):'<span class="text-zinc-400">—</span>');
-  if(me.mirror==='1'){h+='<div class="text-xs text-zinc-600 mt-2">'+_crMirrorChip()+' '+esc(_CR_MIRROR_TIP)+'</div>';}
+  if(_isCorpusInterest(me))h+='<div class="text-xs text-zinc-600 mt-2">Interest on a corpus gift: it comes in every year, so there is nothing to renew.</div>';
+  else if(me.mirror==='1'){h+='<div class="text-xs text-zinc-600 mt-2">'+_crMirrorChip()+' '+esc(_CR_MIRROR_TIP)+'</div>';}
   else if(_GR_RENEWABLE[me.status]&&!by.length){
     if(me.no_renewal==='1')h+='<div class="text-xs text-zinc-500 mt-2">Marked as not being renewed.'+(can?' <a class="text-teal-700 hover:underline cursor-pointer" onclick="_grNoRenewal(\''+esc(gid)+'\',false)">Undo</a>':'')+'</div>';
     else if(can)h+='<div class="flex items-center gap-2 mt-2"><button onclick="_grStart(\''+esc(gid)+'\')" class="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800" title="Create next year’s ask for this grant, already linked: it starts the day after this one ends, or at the start of next year if that has passed">Start renewal</button>'+

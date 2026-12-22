@@ -181,6 +181,9 @@ for one fiscal year from AF India's audited accounts, which is how giving before
 CRM. **Workplace matches** (folded) lists matches this organisation paid for its employees: soft
 credit, not counted in its own giving.
 
+A donor who gave an endowment has a **Corpus** card at the top of this box: the gift, and the interest
+it earns each year. Neither is in Given till date. See [Corpus gifts](page:corpus-gifts).
+
 **Giving page ↗** opens the donor's public [giving page](page:donor-giving-page): a no-login link
 with their AF USA and AF India gifts and receipt downloads.
 
