@@ -187,15 +187,24 @@ def test_rpc_admin_gated_and_registered(db, monkeypatch):
         server.importStripeFC("viewer@x")
 
 
-AF_INDIA_MEMO = ("ONLINE INTERNATIONAL WIRE TRANSFER A/C: STATE BANK OF INDIA KOLKATA INDIA "
-                 "70007-1 IN BEN:/40073046486 AVANTI FELLOWS REF: GRANT REQUEST FROM AVANTI FELLOWS")
+# Wire memos in the bank's real shape, with FAKE account numbers and a fake bank. The test is
+# the matching rule (beneficiary account, never the name), not any real account.
+FAKE_BEN = "12345678901"
+AF_INDIA_MEMO = ("ONLINE INTERNATIONAL WIRE TRANSFER A/C: EXAMPLE BANK MUMBAI INDIA "
+                 f"00000-0 IN BEN:/{FAKE_BEN} AVANTI FELLOWS REF: GRANT REQUEST FROM AVANTI FELLOWS")
 # AF USA is the ORIGINATOR here — the name matches, the beneficiary account does not.
 BREAKTHROUGH_MEMO = ("ONLINE INTERNATIONAL WIRE TRANSFER A/C: FOREIGN CUR BUS ACCT BK 1 US "
-                     "ORG: 00000080009622194 AVANTI FELLOWS USA BEN:/40020082459 BREAKTHROUGH "
+                     "ORG: 00000000000000001 AVANTI FELLOWS USA BEN:/98765432109 BREAKTHROUGH "
                      "TRUST REF: GRANT TO BREAKTHROUGH TRUST")
 
 
-def test_only_af_india_wires_are_mirrored(db):
+@pytest.fixture
+def fake_ben(monkeypatch):
+    """Point the matcher at the fake beneficiary account above."""
+    monkeypatch.setattr(fc, "AFUSA_INDIA_BEN_ACCT", FAKE_BEN)
+
+
+def test_only_af_india_wires_are_mirrored(db, fake_ben):
     """All debits are stored; only the affiliate ones become AF India income.
 
     The name is not the test — AF USA is the originator on every outbound wire, so the
@@ -220,7 +229,7 @@ def test_only_af_india_wires_are_mirrored(db):
     assert fc.mirror_india_transfers() == 0           # idempotent
 
 
-def test_a_new_transfer_is_tagged_to_the_flexible_afusa_grant(db):
+def test_a_new_transfer_is_tagged_to_the_flexible_afusa_grant(db, fake_ben):
     """Each transfer pays an AFU-* grant (donation_grants): the nightly tags new ones to AFU-ORG."""
     webdb.insert("grants", {"grant_id": "GR-AFUORG", "grant_code": "AFU-ORG", "account": "AF USA",
                             "grant_name": "AFU Flexible", "status": "Approved", "entity": "AF India",
