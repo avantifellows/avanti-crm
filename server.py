@@ -30,6 +30,7 @@ import datastore
 import webdb
 import list_admin
 import web_security, staging
+from team_notes import addNote, deleteNote, editNote
 import grant_funnel                   # grant-status funnel: buckets, probabilities, phase columns
 import account_stage
 import donor_renewal                  # donors who give without a grant: due to renew, expected amount
@@ -6220,25 +6221,6 @@ def setAccountTaskOwner(user, taskId, initials):
     return {"ok": True, "persisted": bool(r.get("parquet"))}
 
 
-def addNote(user, tab, key, idv, note):
-    note = str(note or "").strip()
-    if not note:
-        raise ValueError("Empty note")
-    table = {"Donor_Profile": "donor_notes", "Contact_Profile": "contact_notes"}.get(tab)
-    if not table:
-        raise ValueError("Unknown notes table")
-    webdb.insert(table, {key: idv, "ts": webdb.now_ts(), "user": user, "note": note})
-    webdb.log(table, str(idv), "note", note[:80], user)
-    # Mirror notes to GCS for the nightly run. The account's AI summary picks the note up in
-    # the 10-minute refresh (summaries.refresh_dirty), not here.
-    try:
-        import webdata
-        webdata.export_notes_for_bridge()
-    except Exception as e:  # noqa: BLE001 — logged; the note itself is saved
-        print(f"[addNote] note bridge skipped: {type(e).__name__}: {e}", file=sys.stderr)
-    return {"ok": True}
-
-
 def pinNote(user, accId, ts, pinned=True):
     """Pin (or unpin) a donor note as the account's standing steer. At most one
     pinned per account — pinning clears the others. The pinned note is shown on top
@@ -7592,29 +7574,6 @@ def setSummary(user, accId, text):
             c.execute('INSERT INTO donor_notes(account_id, ts, "user", note, pinned) '
                       "VALUES(?,?,?,?,'1')", (accId, webdb.now_ts(), user, text))
     webdb.log("donor_notes", accId, "pin-edit", text[:80], user)
-    return {"ok": True}
-
-
-def deleteNote(user, tab, key, idv, ts):
-    """Delete a team note (e.g. an incorrect web-research note) by its timestamp."""
-    table = {"Donor_Profile": "donor_notes", "Contact_Profile": "contact_notes"}.get(tab)
-    if not table:
-        raise ValueError("Unknown notes table")
-    with webdb._conn() as c:
-        c.execute(f'DELETE FROM "{table}" WHERE "{key}"=? AND ts=?', (idv, ts))
-    webdb.log(table, str(idv), "note-delete", str(ts), user)
-    return {"ok": True}
-
-
-def editNote(user, tab, key, idv, ts, text):
-    """Edit a team note's text in place (keeps its timestamp + author)."""
-    table = {"Donor_Profile": "donor_notes", "Contact_Profile": "contact_notes"}.get(tab)
-    if not table:
-        raise ValueError("Unknown notes table")
-    with webdb._conn() as c:
-        c.execute(f'UPDATE "{table}" SET note=? WHERE "{key}"=? AND ts=?',
-                  ((text or "").strip(), idv, ts))
-    webdb.log(table, str(idv), "note-edit", (text or "")[:60], user)
     return {"ok": True}
 
 
