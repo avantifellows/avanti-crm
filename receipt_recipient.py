@@ -67,11 +67,12 @@ def _candidates(row: dict, contacts: list | None = None, acct: dict | None = Non
     acct = _account(row) if acct is None else acct
     name = (acct.get("account_name") or "").strip().lower()
     if name:
-        found = ([c for c in contacts if name in (c.get("account") or "").lower()]
-                 if contacts is not None
+        found = (contacts if contacts is not None
                  else webdb.rows("contacts", "LOWER(account) LIKE ?", ("%" + name + "%",)))
         for c in found:
-            if (c.get("archived") or "").strip() != "1":
+            # The whole name: "Asha Rao" is not "Asha Rao (Pune)", a different donor.
+            on = name in [n.strip() for n in (c.get("account") or "").lower().split(",")]
+            if on and (c.get("archived") or "").strip() != "1":
                 _add(c)
     return cands
 

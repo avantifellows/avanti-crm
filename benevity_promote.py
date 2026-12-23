@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 import account_names
+import donor_match
 import webdb
 
 REPO = Path(__file__).resolve().parent
@@ -119,7 +120,7 @@ def run(apply: bool = False) -> dict:
 
     rows = [d for d in webdb.rows("donations")
             if d.get("platform") in ("Benevity-USA", "Benevity-India")
-            and not (d.get("account_id") or "")
+            and not (d.get("account_id") or "") and not donor_match.held(d)
             and (d.get("donor_name") or "").strip()
             and "anonymous" not in (d.get("donor_name") or "").lower()]
 

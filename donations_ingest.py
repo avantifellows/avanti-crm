@@ -26,6 +26,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import donor_match
 import webdb
 from constants import secret_path
 
@@ -613,15 +614,23 @@ def build_match_indexes():
         if n:  alias_by_norm.setdefault(n,  val)
         if nd and nd != n:
             alias_by_norm.setdefault(nd, val)
-    return acct_by_norm, contact_by_norm, contact_by_email, contact_account_lookup, alias_by_norm
+    return (acct_by_norm, contact_by_norm, contact_by_email, contact_account_lookup, alias_by_norm,
+            donor_match.People(accts, contacts))
 
 
 def match_donation(d: dict, idx) -> dict:
     """Annotate the donation with account_id/contact_id/unmapped. Lookup
     order: alias table → email → contact-name → account-name. All exact
     normalized matches (no fuzzy). Workplace-Match rows credit the EMPLOYEE
-    (donor-primary), with the employer recorded as text — see the WM branch."""
-    acct_by_norm, contact_by_norm, contact_by_email, contact_account, alias_by_norm = idx
+    (donor-primary), with the employer recorded as text — see the WM branch.
+
+    A name (alias, contact or account) that points to a person whose email we hold does not
+    credit them when the gift came from a different one: the email's own contact is used if there
+    is one, else the gift stays untagged with the match in tag_hint for a person to confirm
+    (donor_match.py)."""
+    acct_by_norm, contact_by_norm, contact_by_email, contact_account, alias_by_norm = idx[:5]
+    people = idx[5] if len(idx) > 5 else donor_match.People([], [], [])
+    email = d.get("donor_email") or ""
     def _lookup(idx_map, key):
         """Try both _norm and _norm_donor so honorifics on either side
         ('Dr. Foo' donor row → 'Foo' account, or vice versa) still hit."""
@@ -656,19 +665,31 @@ def match_donation(d: dict, idx) -> dict:
                 aid, cid = aid or a[0], cid or a[1]
                 if aid:
                     break
+    by_email = people.contact_for(email) or contact_by_email.get(email.lower().strip(), "")
+    held = ("", "")                 # the match a different email stopped
+    if people.differs(email, aid, cid):
+        held, aid, cid = (aid, cid), "", ""
     # 2. email
-    if not cid and d.get("donor_email"):
-        cid = contact_by_email.get(d["donor_email"].lower().strip(), "")
+    if not aid:
+        aid = people.account_for(email)
+    if not cid:
+        cid = by_email
     # 3. contact name → contact → its account
-    if not cid and d.get("donor_name"):
+    if not cid and not any(held) and d.get("donor_name"):
         cid = _lookup(contact_by_norm, d["donor_name"]) or ""
+        if people.differs(email, "", cid):
+            held, cid = ("", cid), ""
     if cid and not aid:
         acct_name = contact_account.get(cid, "")
         if acct_name:
             aid = _lookup(acct_by_norm, acct_name) or ""
     # 4. account name
-    if not aid and d.get("account_name"):
+    if not aid and not any(held) and d.get("account_name"):
         aid = _lookup(acct_by_norm, d["account_name"]) or ""
+        if people.differs(email, aid):
+            held, aid = (aid, ""), ""
+    if any(held) and not aid and not cid:
+        d["tag_hint"] = people.suggestion(email, *held)
     d["account_id"] = aid
     d["contact_id"] = cid
     return d
@@ -730,7 +751,7 @@ def restore_manual_tags(row: dict, snapshot: dict) -> None:
                 row[k] = prev[k]
         if prev.get("tag_type") and prev["tag_type"] != row.get("tag_type"):
             row["tag_type"] = prev["tag_type"]
-    elif prev.get("contact_id"):
+    elif prev.get("contact_id") and not donor_match.held(row):
         row["contact_id"] = prev["contact_id"]
 
 

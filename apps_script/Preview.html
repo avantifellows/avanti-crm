@@ -4319,7 +4319,7 @@ function _applyAdjustment(){
   });
 }
 // Manual-tag modal for direct-credit Chase rows that don't auto-tag.
-function _openTagModal(donationId, bankRef, amount, date, curAcctId, curAcctName, curTagType){
+function _openTagModal(donationId, bankRef, amount, date, curAcctId, curAcctName, curTagType, currency){
   var existing=document.getElementById('tagModal');
   if(existing)existing.remove();
   var html='<div id="tagModal" class="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onclick="if(event.target===this)this.remove();">'+
@@ -4329,7 +4329,7 @@ function _openTagModal(donationId, bankRef, amount, date, curAcctId, curAcctName
         '<button onclick="document.getElementById(\'tagModal\').remove()" class="text-zinc-400 hover:text-zinc-600 text-xl leading-none">×</button>'+
       '</div>'+
       '<div class="mb-3 p-3 rounded-lg bg-zinc-50 border border-zinc-200 text-sm">'+
-        '<div><b>'+esc(date)+'</b> · '+esc(money(amount,"USD"))+'</div>'+
+        '<div><b>'+esc(date)+'</b> · '+esc(money(amount,currency||"USD"))+'</div>'+
         '<div class="text-zinc-600 mt-1">'+esc(bankRef)+'</div>'+
       '</div>'+
       '<div class="mb-3" id="tagAcctWrap">'+

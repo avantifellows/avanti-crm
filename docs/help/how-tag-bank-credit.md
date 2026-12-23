@@ -69,6 +69,28 @@ a donation will still get a suggestion. Use the status dropdown for those as usu
 the past year, about half of the untagged credits got a right suggestion and one in 57 got a wrong
 one, so always check.
 
+## "Same person? …" — the name fits a donor, the email doesn't
+
+Two people can share a name. When a gift comes in under the name of someone already in the CRM, but
+from an **email address we don't have for them**, the CRM no longer credits them by itself. The gift
+waits as **No donor yet**, with **Same person? <name>** beside it in Transactions. This covers
+gifts from the giving pages, Stripe and Razorpay, and uploaded files that carry the donor's email.
+
+Click it. The dialog shows both addresses: the one the gift came from and the one we have.
+
+- **Same person:** press **Tag**. The CRM remembers the new address, so their next gift from it is
+  credited without asking.
+- **Someone else:** type a name that tells the two apart, such as *Asha Rao (Pune)*, choose
+  **+ Create … as a new account**, then press **Tag**. The new donor's contact is made with the
+  gift's email. Their receipt still carries the name they gave, without the part in brackets.
+
+Until you choose, the gift counts toward nobody and its US tax receipt waits. If you choose more
+than two weeks after the gift, send the receipt yourself from the **Receipts** tab.
+
+A gift is **not** held when we have no email for that donor, when the gift came without one, when its
+email is already on a contact (it goes to that person, whatever name was typed), or when the name is
+a company's. To avoid being asked, add a donor's other addresses to **Other emails** on their contact.
+
 ## Match before you tag
 
 Confirm it's really that donor — check the **bank reference**, **amount**, and **date** against
