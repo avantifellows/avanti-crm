@@ -632,9 +632,11 @@ path already excludes it, and `_donations_by_account` skips it explicitly in cas
 an account (a negative would otherwise *subtract* from that account's giving).
 
 `mirror_india_transfers()` then books the affiliate wires as AF India inbound income against
-`AFU-MIRROR`, matching `constants.AFUSA_INDIA_BEN_ACCT` — the **beneficiary account**, never the payee
-name, because AF USA is the originator on every outbound wire and its name appears in third-party
-regrants too. It shares an id scheme with the older hand-transcribed
+`AFU-MIRROR`, matching org config `afusa_india_beneficiary_account` — the **beneficiary account**, never
+the payee name, because AF USA is the originator on every outbound wire and its name appears in
+third-party regrants too. If that setting is blank or not 9–18 digits, no transfer is booked: the pull
+still stores the debits and matches donors, then the job fails naming the setting. The next run with the
+setting in place books anything missed, because every stored debit is checked each time. It shares an id scheme with the older hand-transcribed
 `webdb._migrate_afusa_india_transfers`, so whichever runs first wins and neither double-counts.
 
 ## Archived records

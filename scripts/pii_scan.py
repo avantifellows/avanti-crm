@@ -33,7 +33,9 @@ Rules (each finding names its rule):
   pan         Indian PAN (5 letters, 4 digits, 1 letter; 4th letter = holder type).
   aadhaar     12-digit Aadhaar numbers that pass the Verhoeff checksum.
   ifsc        Indian bank branch codes (4 letters, a zero, 6 letters or digits).
-  bank-acct   9–18 digit numbers written next to "account"/"a/c"/"acct".
+  bank-acct   9–18 digit numbers written next to "account"/"a/c"/"acct" (including
+              `X_ACCT = "…"`), or after a wire memo's BEN:/ or ORG:. Placeholders pass:
+              12345678901, 98765432109, 00000000000000001.
   ipv4        public IPv4 addresses (private, loopback and RFC 5737 doc ranges pass).
   name        a full name or email address of a real CRM contact, account or team
               member, or an id that spells one. Needs the local name
@@ -98,7 +100,23 @@ PHONE_US_RE = re.compile(r"(?<![\w.])(?:\+?1[\s.-]?)?\(?([2-9]\d{2})\)?[\s.-]([2
 PAN_RE = re.compile(r"\b[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]\b")
 AADHAAR_RE = re.compile(r"(?<![\w.])[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?![\w.])")
 IFSC_RE = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")
-BANK_ACCT_RE = re.compile(r"(?i)\b(?:a/c|acct|account)(?:\s*(?:no|number|#))?\.?\s*[:#-]?\s*(\d{9,18})\b")
+# "account no: 123…", "A/C 123…", and an assignment such as `BEN_ACCT = "123…"` (the `_`
+# before the keyword and the `= "` after it are what the first version of this rule missed).
+BANK_ACCT_RE = re.compile(
+    r"(?i)(?:\b|_)(?:a/c|acct|account)(?:\s*(?:no|number|#))?\.?[\"']?\s*[:#=-]?\s*[\"']?(\d{9,18})\b")
+# Wire-memo notation: beneficiary "BEN:/123…" and originator "ORG: 123…" account numbers.
+WIRE_ACCT_RE = re.compile(r"(?i)\b(?:BEN|ORG)\s*:\s*/?\s*(\d{9,18})\b")
+
+
+_ASCENDING = "1234567890" * 2
+
+
+def _fake_acct(digits: str) -> bool:
+    """The placeholder account numbers fixtures use: a run of ascending or descending
+    digits (12345678901), or at most two distinct digits (00000000000000001)."""
+    return len(set(digits)) <= 2 or digits in _ASCENDING or digits in _ASCENDING[::-1]
+
+
 IPV4_RE = re.compile(r"(?<![\w.])((?:\d{1,3}\.){3}\d{1,3})(?![\w.])")
 
 
@@ -242,9 +260,10 @@ def scan_text(text: str, allow: dict[str, set[str]], names_re: "NameMatcher | No
         for m in IFSC_RE.finditer(line):
             if m.group(0).lower() not in ok_lit:
                 yield n, "ifsc", m.group(0)
-        for m in BANK_ACCT_RE.finditer(line):
-            if m.group(1) not in ok_lit:
-                yield n, "bank-acct", m.group(1)
+        for rx in (BANK_ACCT_RE, WIRE_ACCT_RE):
+            for m in rx.finditer(line):
+                if not _fake_acct(m.group(1)) and m.group(1) not in ok_lit:
+                    yield n, "bank-acct", m.group(1)
         for m in IPV4_RE.finditer(line):
             if _public_ip(m.group(1)) and m.group(1) not in ok_lit:
                 yield n, "ipv4", m.group(1)

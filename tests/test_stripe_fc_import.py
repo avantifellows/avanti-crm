@@ -187,15 +187,55 @@ def test_rpc_admin_gated_and_registered(db, monkeypatch):
         server.importStripeFC("viewer@x")
 
 
-AF_INDIA_MEMO = ("ONLINE INTERNATIONAL WIRE TRANSFER A/C: STATE BANK OF INDIA KOLKATA INDIA "
-                 "70007-1 IN BEN:/40073046486 AVANTI FELLOWS REF: GRANT REQUEST FROM AVANTI FELLOWS")
+# Wire memos in the bank's real shape, with FAKE account numbers and a fake bank. The test is
+# the matching rule (beneficiary account, never the name), not any real account.
+FAKE_BEN = "12345678901"
+AF_INDIA_MEMO = ("ONLINE INTERNATIONAL WIRE TRANSFER A/C: EXAMPLE BANK MUMBAI INDIA "
+                 f"00000-0 IN BEN:/{FAKE_BEN} AVANTI FELLOWS REF: GRANT REQUEST FROM AVANTI FELLOWS")
 # AF USA is the ORIGINATOR here — the name matches, the beneficiary account does not.
 BREAKTHROUGH_MEMO = ("ONLINE INTERNATIONAL WIRE TRANSFER A/C: FOREIGN CUR BUS ACCT BK 1 US "
-                     "ORG: 00000080009622194 AVANTI FELLOWS USA BEN:/40020082459 BREAKTHROUGH "
+                     "ORG: 00000000000000001 AVANTI FELLOWS USA BEN:/98765432109 BREAKTHROUGH "
                      "TRUST REF: GRANT TO BREAKTHROUGH TRUST")
 
 
-def test_only_af_india_wires_are_mirrored(db):
+@pytest.fixture
+def fake_ben():
+    """Point the matcher at the fake beneficiary account above."""
+    import org_config
+    with org_config.override(afusa_india_beneficiary_account=FAKE_BEN):
+        yield
+
+
+@pytest.mark.parametrize("bad", [None, "", "   ", "7", "not-a-number"])
+def test_an_unset_account_books_nothing_and_says_so(db, bad):
+    import org_config
+    fc.import_transactions([_txn("fc_india", -20000000, AT, desc=AF_INDIA_MEMO),
+                            _txn("fc_pay", -90000, AT, desc="GUSTO PAYROLL")])
+    with org_config.override(afusa_india_beneficiary_account=bad):
+        with pytest.raises(fc.MissingOrgConfig, match="afusa_india_beneficiary_account"):
+            fc.mirror_india_transfers()
+    assert webdb.rows("donations", "source=?", ("afusa_india_transfer",)) == []
+
+
+def test_run_finishes_the_pull_then_fails_when_the_account_is_unset(db, monkeypatch):
+    monkeypatch.setattr(fc.stripe_fc, "linked_accounts", lambda: [{"id": "fca_1", "last4": "0000"}])
+    monkeypatch.setattr(fc.stripe_fc, "account_status", lambda: {})
+    monkeypatch.setattr(fc.stripe_fc, "record_refresh_ok", lambda a: None)
+    monkeypatch.setattr(fc, "_subscribe", lambda a: None)
+    monkeypatch.setattr(fc, "_refresh", lambda a: "succeeded")
+    monkeypatch.setattr(fc, "_list_transactions", lambda a, s: [_txn("fc_x", -20000000, AT, desc=AF_INDIA_MEMO)])
+    done = []
+    monkeypatch.setattr(fc, "_reconcile", lambda t: done.append(1) or t)
+    with pytest.raises(fc.MissingOrgConfig):
+        fc.run()
+    assert len(_fc_rows()) == 1 and done == [1]
+    # the setting comes back: the transfer that was missed is booked, once
+    import org_config
+    with org_config.override(afusa_india_beneficiary_account=FAKE_BEN):
+        assert fc.mirror_india_transfers() == 1 and fc.mirror_india_transfers() == 0
+
+
+def test_only_af_india_wires_are_mirrored(db, fake_ben):
     """All debits are stored; only the affiliate ones become AF India income.
 
     The name is not the test — AF USA is the originator on every outbound wire, so the
@@ -220,7 +260,7 @@ def test_only_af_india_wires_are_mirrored(db):
     assert fc.mirror_india_transfers() == 0           # idempotent
 
 
-def test_a_new_transfer_is_tagged_to_the_flexible_afusa_grant(db):
+def test_a_new_transfer_is_tagged_to_the_flexible_afusa_grant(db, fake_ben):
     """Each transfer pays an AFU-* grant (donation_grants): the nightly tags new ones to AFU-ORG."""
     webdb.insert("grants", {"grant_id": "GR-AFUORG", "grant_code": "AFU-ORG", "account": "AF USA",
                             "grant_name": "AFU Flexible", "status": "Approved", "entity": "AF India",
@@ -283,7 +323,7 @@ def test_refresh_refused_or_broken_is_not_fatal(monkeypatch):
     assert fc._refresh("fca_1", sleep=lambda s: None) == "error"
 
 
-def test_run_refreshes_before_listing(db, monkeypatch):
+def test_run_refreshes_before_listing(db, monkeypatch, fake_ben):
     import stripe_fc
     calls = []
     monkeypatch.setattr(stripe_fc, "linked_accounts", lambda: [{"id": "fca_1", "last4": "2194"}])
@@ -300,7 +340,7 @@ def test_run_refreshes_before_listing(db, monkeypatch):
     assert "fca_1" in stripe_fc.last_refresh_ok()
 
 
-def test_run_failed_refresh_keeps_last_success(db, monkeypatch):
+def test_run_failed_refresh_keeps_last_success(db, monkeypatch, fake_ben):
     """A failed refresh must not overwrite the last good one — the health probe reads it."""
     import stripe_fc
     monkeypatch.setattr(stripe_fc, "linked_accounts", lambda: [{"id": "fca_1", "last4": "2194"}])

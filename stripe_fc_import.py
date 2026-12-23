@@ -44,9 +44,27 @@ from datetime import datetime, timezone
 
 import requests
 
+import org_config
 import stripe_fc
 import webdb
-from constants import AFUSA_INDIA_BEN_ACCT
+
+# Org config key for AF India's bank account, a JSON string of digits (see mirror_india_transfers).
+INDIA_BEN_KEY = "afusa_india_beneficiary_account"
+
+
+class MissingOrgConfig(RuntimeError):
+    """A setting this job cannot safely run without is blank or malformed."""
+
+
+def india_beneficiary_account() -> str:
+    """AF India's account as a wire memo shows it. Raises unless it is 9-18 digits: a blank
+    value is a substring of every memo and would book every debit as AF India income."""
+    acct = str(org_config.get(INDIA_BEN_KEY, "") or "").replace(" ", "")
+    if not re.fullmatch(r"\d{9,18}", acct):
+        raise MissingOrgConfig(f"org config '{INDIA_BEN_KEY}' is not set to a 9-18 digit account; "
+                               "no AF USA to AF India transfer was booked")
+    return acct
+
 
 SOURCE = "stripe_fc"
 OVERLAP_DAYS = 7  # re-scan a week back each run; idempotency de-dupes the overlap.
@@ -387,6 +405,7 @@ def mirror_india_transfers() -> int:
     the two can never double-count: whichever runs first wins and the other is ignored.
     Returns the number of new rows."""
     made = 0
+    ben = india_beneficiary_account()      # raises before anything is read or written
     with webdb._conn() as c:
         cols = [r[1] for r in c.execute("PRAGMA table_info(donations)").fetchall()]
         debits = c.execute(
@@ -399,7 +418,7 @@ def mirror_india_transfers() -> int:
         tgrant = donation_grants.transfer_grant()   # the AFU grant a transfer pays (donations.grant_id)
         for d in debits:
             memo = f"{d[2] or ''} {d[3] or ''}"
-            if AFUSA_INDIA_BEN_ACCT not in memo.replace(" ", ""):
+            if ben not in memo.replace(" ", ""):
                 continue
             usd = abs(float(d[1] or 0))
             rid = f"DON-AFUSAIND-{str(d[0]).replace('-', '')}-{int(usd)}"
@@ -413,7 +432,7 @@ def mirror_india_transfers() -> int:
                        tag_source="stripe_fc_mirror", tagged_by="system", tagged_at=ts, grant_id=tgrant,
                        ingested_at=ts,
                        notes="AF USA → AF India operating transfer, matched automatically on "
-                             f"beneficiary a/c ····{AFUSA_INDIA_BEN_ACCT[-5:]}. "
+                             f"beneficiary a/c ····{ben[-5:]}. "
                              "Tagged to AFU-ORG (flexible org-wide funding).")
             ic = [k for k in cols if k in row]
             c.execute(f"INSERT OR IGNORE INTO donations ({','.join(ic)}) "
@@ -476,7 +495,11 @@ def run(full_history: bool = False) -> dict:
     total["pending"] = len(pending)
     # Affiliate transfers are the one debit we also book as AF India income (see
     # mirror_india_transfers). Every other debit stays a Bank-Debit and nothing else.
-    total["india_transfers_mirrored"] = mirror_india_transfers()
+    config_error = None
+    try:
+        total["india_transfers_mirrored"] = mirror_india_transfers()
+    except MissingOrgConfig as e:          # finish the pull, then fail the job (below)
+        config_error = e
     total = _reconcile(total)
     # Record a successful pull so the admin page can show "last synced" + flag staleness.
     webdb.config_set(stripe_fc.LAST_PULL_KEY, webdb.now_iso(), "system")
@@ -484,6 +507,8 @@ def run(full_history: bool = False) -> dict:
               f"accounts={total['accounts']} fetched={total['fetched']} "
               f"inserted={total['inserted']} skipped_existing={total['skipped_existing']} "
               f"skipped_cross={total['skipped_cross_source']} refresh={total['refresh']}", "system")
+    if config_error:
+        raise config_error
     return total
 
 

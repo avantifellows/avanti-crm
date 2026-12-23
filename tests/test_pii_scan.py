@@ -52,3 +52,28 @@ def test_refresh_keeps_names_already_on_the_list(tmp_path, monkeypatch):
     monkeypatch.setattr(pii_scan, "NAMES_FILE", names)
     pii_scan.refresh_names(db)
     assert {"Asha Example", "Ravi Test"} <= set(names.read_text().splitlines())
+
+
+# Built at runtime so this file's own source never holds a flaggable number.
+_ACCT = "4" + "0081726354"            # an invented 11-digit account number
+
+
+def test_bank_account_in_a_wire_memo_is_flagged():
+    memo = f'MEMO = "WIRE A/C: EXAMPLE BANK ORG: 0000{_ACCT} AVANTI BEN:/{_ACCT} ACME TRUST"'
+    assert [r for r, _ in _hits(memo, None)] == ["bank-acct", "bank-acct"]
+
+
+def test_bank_account_assigned_to_an_acct_constant_is_flagged():
+    assert [r for r, _ in _hits(f'INDIA_BEN_ACCT = "{_ACCT}"', None)] == ["bank-acct"]
+    assert [r for r, _ in _hits(f"# account no: {_ACCT}", None)] == ["bank-acct"]
+
+
+def test_placeholder_account_numbers_pass():
+    for fake in ("12345678901", "98765432109", "00000000000000001"):
+        assert _hits(f'X = "BEN:/{fake} ORG: {fake}"', None) == []
+        assert _hits(f'BEN_ACCT = "{fake}"', None) == []
+
+
+def test_ids_that_merely_mention_account_are_not_bank_numbers():
+    assert _hits(f'account_id = "{_ACCT}"', None) == []
+    assert _hits(f"channel {_ACCT}", None) == []
