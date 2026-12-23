@@ -101,7 +101,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                     "generateSummary", "assistantChat", "helpChat",
                     "classifyCommsPosts", "detectCommsEngagements",
                     "ingestCalendar", "ingestContactProfile",
-                    "recomputeEngagement", "startEmailSearch", "getEmailSearch", "importMailchimp",
+                    "recomputeEngagement", "searchEmails", "importMailchimp",
                     "syncStudentStories", "addInstruction", "rereadStoryPhotos", "promoteDiscoveries",
                     "reclassifyDonorFiles", "rescreenRejectedContacts", "mergeHighConfidenceDuplicates",
                     "migrateGrantFunnel", "migrateLocationsToGeoname",

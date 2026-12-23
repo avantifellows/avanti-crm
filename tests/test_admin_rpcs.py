@@ -16,9 +16,9 @@ import server  # noqa: E402
 import webdb  # noqa: E402
 from tests.conftest import PREVIEW_HTML, preview_js  # noqa: E402
 
-ADMIN, ADMIN2 = "admin@example.org", "second-admin@example.org"
+ADMIN = "admin@example.org"
 EDITOR, VIEWER, FINANCE = "editor@example.org", "viewer@example.org", "finance@example.org"
-METHODS = ("startEmailSearch", "getEmailSearch", "importMailchimp", "migrateGrantFunnel",
+METHODS = ("searchEmails", "importMailchimp", "migrateGrantFunnel",
            "mergeHighConfidenceDuplicates", "recomputeEngagement")
 
 
@@ -29,7 +29,7 @@ def db(tmp_path, monkeypatch):
     monkeypatch.setenv("AVANTI_SQLITE_PATH", p)
     webdb.ensure_schema()
     with webdb._conn() as c:
-        for i, (email, role) in enumerate(((ADMIN, "admin"), (ADMIN2, "admin"), (EDITOR, "editor"),
+        for i, (email, role) in enumerate(((ADMIN, "admin"), (EDITOR, "editor"),
                                            (VIEWER, "viewer"), (FINANCE, "finance"))):
             c.execute("INSERT INTO team (team_id, initials, name, email, role, active, agent_write) "
                       "VALUES (?,?,?,?,?,'1','1')", (f"TM-{i}", f"T{i}", f"Test {role} {i}", email, role))
@@ -61,20 +61,6 @@ def test_other_calls_keep_their_rule(db):
 def test_the_connector_agrees(db, method):
     can = lambda tier: agent_permissions.allowed(method, tier, plain_read=method in server._READ_OK)  # noqa: E731
     assert can("admin") and not can("editor") and not can("finance") and not can("")
-
-
-def test_a_search_answers_only_the_admin_who_started_it(db, monkeypatch):
-    import email_engine
-    monkeypatch.setattr(email_engine.EmailEngine, "search",
-                        lambda self, q, **k: {"messages": [{"subject": "Test"}], "errors": [], "users": ["asha"]})
-    job = _rpc("startEmailSearch", ["from:example.org"], ADMIN)[0]["result"]["job_id"]
-    for _ in range(100):
-        got = _rpc("getEmailSearch", [job], ADMIN)[0]["result"]
-        if got["status"] != "running":
-            break
-        __import__("time").sleep(0.02)
-    assert got["status"] == "done" and got["messages"] == [{"subject": "Test"}]
-    assert _rpc("getEmailSearch", [job], ADMIN2)[0]["result"] == {"status": "unknown"}
 
 
 def test_the_nightly_engagement_step_still_runs_with_no_user(db):

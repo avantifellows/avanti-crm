@@ -13,7 +13,7 @@ RPCs with their own admin check (saveTeamMember, setFlagDefault, …) are not li
 from __future__ import annotations
 
 ADMIN_ONLY = frozenset({
-    "startEmailSearch", "getEmailSearch",     # a live search of every connected inbox (email_search.py)
+    "searchEmails",                           # searches the stored donor emails (email_search.py)
     "importMailchimp",                        # creates and updates contacts from the whole audience
     "migrateGrantFunnel",                     # one-off relabel of every grant
     "mergeHighConfidenceDuplicates",          # merges accounts and contacts in bulk

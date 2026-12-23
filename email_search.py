@@ -1,54 +1,64 @@
-"""Email search: a live Gmail search across every connected inbox, 1:1 mail included. Admins only
-(admin_rpcs.ADMIN_ONLY), because it reads other people's mail and not just the donor context the
-nightly job keeps.
+"""Email search: the donor emails already in the CRM, and nothing else.
 
-The search pages through the Gmail API and can take a minute, so startEmailSearch runs it on a
-thread and returns a job id, and the page polls getEmailSearch. Jobs are kept in memory only (the
-newest KEEP), and each answers only the admin who started it. Nothing is written to the nightly dumps.
+It never opens anyone's Gmail. It reads the `emails` table (subject and Gmail's preview, about the
+last 90 days; cleanup.EMAIL_RETENTION_DAYS) and only the messages the nightly run matched to a live
+account, which are the ones that account's page already lists under Activity. Private mail stays out
+twice over: gmail_pull does not store a one-to-one unless an outside organisation or a shared team
+mailbox is on it, and a stored message that matched no account is not searched or counted here.
+
+Until Dec 2026 this ran a live search of every connected inbox, one-to-one mail included.
+Who may call it is admin_rpcs.ADMIN_ONLY.
 """
 from __future__ import annotations
 
-import threading
-import traceback
-import uuid
+import html
+import re
 
+import discovery_owner
 import webdb
+from apierrors import UserError
 
-KEEP = 50
-_jobs: dict = {}   # job_id -> {status, query, by, started, messages, errors, users, error}
-
-
-def startEmailSearch(user, query, days=3650):
-    """Start a Gmail search across EVERY authorized inbox (EmailEngine.search, min_people=1 so 1:1
-    mail is included). Returns {job_id}; poll with getEmailSearch. Admins only."""
-    query = (query or "").strip()
-    if not query:
-        raise ValueError("Enter a search query, e.g. from:example.org OR to:example.org")
-    try:
-        days = int(days or 3650)
-    except (TypeError, ValueError):
-        days = 3650
-    job_id = "ES-" + uuid.uuid4().hex[:10]
-    _jobs[job_id] = {"status": "running", "query": query, "by": user, "started": webdb.now_iso()}
-    for k in sorted(_jobs, key=lambda j: _jobs[j]["started"])[:-KEEP]:   # drop the oldest
-        _jobs.pop(k, None)
-    threading.Thread(target=_run, args=(job_id, query, days), daemon=True).start()
-    return {"job_id": job_id}
+LIMIT = 200
+_COLS = ("subject", "snippet", "sender", "sender_name", "to_recipients", "cc_recipients")
 
 
-def _run(job_id, query, days):
-    job = _jobs[job_id]
-    try:
-        from email_engine import EmailEngine
-        job.update(EmailEngine().search(query, users="all", days=days, min_people=1, cap=200))
-        job["status"] = "done"
-    except Exception as e:  # noqa: BLE001 — logged, and shown on the page as the job's error
-        print(f"[email-search {job_id}] failed: {type(e).__name__}: {e}\n{traceback.format_exc()}")
-        job.update(status="error", error=f"{type(e).__name__}: {e}")
+def _terms(query) -> list[str]:
+    """Words, and "quoted phrases" kept whole. Every one must be in the email."""
+    return [t for t in ((a or b).strip() for a, b in re.findall(r'"([^"]*)"|([^\s"]+)', str(query or ""))) if t]
 
 
-def getEmailSearch(user, jobId=""):
-    """Poll a search you started: {status: running|done|error|unknown, messages, errors, users,
-    query}. Someone else's job reads as unknown. Admins only."""
-    job = _jobs.get(jobId)
-    return job if job and job["by"] == user else {"status": "unknown"}
+def _like(term: str) -> str:
+    return "%" + re.sub(r"([\\%_])", r"\\\1", term) + "%"
+
+
+def searchEmails(user, query):
+    """Stored donor emails holding every word of `query` in the subject, preview or addresses, newest
+    first: {query, total, emails: [{ts, sent, sender, to, subject, snippet, accounts, link}]}, at most
+    LIMIT of them. One email that reached several inboxes is one result, and `link` (Gmail) is set
+    only when the caller's own inbox has it."""
+    query = str(query or "").strip()
+    terms = _terms(query)
+    if not terms or max(map(len, terms)) < 2:
+        raise UserError("Type at least two letters: a word, a name or an email address.")
+    if not webdb.has_table("emails"):
+        return {"query": query, "total": 0, "emails": []}
+    text = " || ' ' || ".join(f"IFNULL({c},'')" for c in _COLS)
+    with webdb._conn() as c:
+        live = dict(c.execute("SELECT account_id, account_name FROM accounts WHERE IFNULL(archived,'')=''").fetchall())
+        rows = [dict(r) for r in c.execute(
+            "SELECT * FROM emails WHERE IFNULL(matched_account_ids,'')<>'' AND "
+            + " AND ".join([f"({text}) LIKE ? ESCAPE '\\'"] * len(terms)) + " ORDER BY ts DESC", [_like(t) for t in terms])]
+    mine, found = discovery_owner.mailbox_slug(user), {}
+    for r in rows:
+        accounts = [{"id": a, "name": live[a]} for a in str(r["matched_account_ids"]).split(",") if a in live]
+        if not accounts:
+            continue
+        own = bool(mine) and str(r.get("viewing_user") or "").lower() == mine
+        key = (r["ts"], r["subject"], r["snippet"])
+        e = found.setdefault(key, {
+            "ts": str(r["ts"] or ""), "sent": str(r.get("is_sent") or "").lower() in ("1", "true"),
+            "sender": r.get("sender_name") or r.get("sender") or "", "to": r.get("to_recipients") or "",
+            "subject": r.get("subject") or "", "snippet": html.unescape(r.get("snippet") or ""), "accounts": accounts, "link": ""})
+        if own:
+            e["link"] = f"https://mail.google.com/mail/u/0/#all/{r['message_id']}"
+    return {"query": query, "total": len(found), "emails": list(found.values())[:LIMIT]}
