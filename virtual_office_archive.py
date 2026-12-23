@@ -1,7 +1,7 @@
-"""Auto-archive My Tax Filer / MyStartupCFO (now Numera) check & document attachments to Drive.
+"""Auto-archive the virtual office's check & document attachments to Drive.
 
-AF USA's outsourced finance ops (My Tax Filer — mytaxfiler.com — and MyStartupCFO's
-virtual-office team, now Numera — numerafinance.com; see SENDERS) email scanned donor
+AF USA's outsourced virtual office (Numera — numerafinance.com — formerly MyStartupCFO; see
+SENDERS; My Tax Filer until Oct 2026) email scanned donor
 CHECKS and supporting DOCUMENTS (grant letters, payout notices, W-9s, donor
 guidelines) to the AF USA leads. This module sweeps every authorised inbox for
 that correspondence, pulls each attachment ONCE, files it into
@@ -11,14 +11,13 @@ that correspondence, pulls each attachment ONCE, files it into
         └── Documents/    <- letters, payout summaries, forms, guidelines
         └── virtual_office_attachments.csv   <- index (chain link + gdrive link + body)
 
-and maintains the CSV index. Runs 12-hourly as one idempotent step of
-vm/cron/refresh_checks.sh (which then OCRs + enriches the checks).
+and maintains the CSV index. Runs when an admin presses it (mail_searches.py), which then OCRs the checks.
 
 IDEMPOTENCY — the whole point.
   Each uploaded file carries its attachment's sha256 in Drive `appProperties`.
   Every run lists what's already in Checks/ + Documents/, collects those hashes,
   and skips any attachment it has seen. So re-running never duplicates, and a new
-  check emailed today lands tonight. (No local state — cron is stateless.)
+  check is filed on the next run. (No local state.)
 
 CLASSIFICATION is best-effort and honest about it. My Tax Filer names files well
 ("… Check #199372 amount $18,000", "Summary of payouts", "W-9"), so the filename
@@ -55,11 +54,11 @@ import drive_config
 import email_common
 import gmail_pull
 
-# Addresses, or whole domains (Gmail's from:/to: match a bare domain). Whole domains, so a
-# cheque from any of the team's addresses is caught, not only the shared inbox: My Tax Filer
-# (Ronalen and colleagues) and Numera, MyStartupCFO's name since Oct 2026, whose
-# virtualofficeservices@ moved to numerafinance.com.
-SENDERS = ["mytaxfiler.com", "virtualofficeservices@mystartupcfo.com", "numerafinance.com"]
+# Addresses, or whole domains (Gmail's from:/to: match a bare domain). Numera is MyStartupCFO's name
+# since Oct 2026: its whole domain, so a cheque from any of the team is caught. Under the old name only
+# the virtual-office address, because the rest of that domain is bookkeeping mail (20 times as much).
+# My Tax Filer was dropped in Dec 2026, on the owner's word: it no longer handles our cheques.
+SENDERS = ["numerafinance.com", "virtualofficeservices@mystartupcfo.com"]
 # Thread-based: any thread with a message FROM or TO either party — captures the
 # whole exchange (AF's replies carry attachments too).
 _ADDR_OR = " OR ".join(f"from:{s} OR to:{s}" for s in SENDERS)

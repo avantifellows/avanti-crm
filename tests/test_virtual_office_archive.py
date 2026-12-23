@@ -81,7 +81,8 @@ def test_query_covers_senders_both_ways():
         assert f"to:{s}" in voa.QUERY
     # MyStartupCFO became Numera (Oct 2026): the virtual-office team writes from that domain
     assert "from:numerafinance.com" in voa.QUERY and "to:numerafinance.com" in voa.QUERY
-    assert "from:mytaxfiler.com" in voa.QUERY        # any My Tax Filer address, not only taxpro@
+    assert "from:virtualofficeservices@mystartupcfo.com" in voa.QUERY     # its virtual office, not its bookkeepers
+    assert "from:mystartupcfo.com" not in voa.QUERY and "mytaxfiler" not in voa.QUERY
 
 
 # ── a run that died mid-upload leaves filed-but-unindexed scans; the next run indexes them ──

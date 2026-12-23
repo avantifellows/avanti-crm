@@ -16,12 +16,13 @@ One search runs at a time. The cheque search takes several minutes.
 | Search | What it looks for | Whose mail |
 |---|---|---|
 | **India 80G receipts** | PDFs on emails from our own domain with "80G" in the subject | The one mailbox copied on every receipt |
-| **US cheque scans** | Attachments on threads with our outsourced finance firms | Every connected mailbox, because scans reach different people |
+| **US cheque scans** | Attachments on threads with Numera or the MyStartupCFO virtual office | Every connected mailbox, because scans reach different people |
 | **Fidelity grant reports** | Fidelity Charitable's "Grant Details Report", one per run | The AF USA mailbox |
 | **Weekly US donation report** | The accountant's "Donation receipt report" | The mailboxes it is sent to |
 | **Grant documents** | Attachments to or from a donor whose grant is missing its agreement, proposal, budget or reports | Every connected mailbox |
 
-**✓ Verify sends** on the Receipts view works the same way: admins only, when pressed.
+**✓ Verify sends** on the Receipts view is separate: any editor can press it, and it reads only the mailbox
+the CRM sends receipts from.
 
 ## What to expect
 

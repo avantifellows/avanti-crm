@@ -418,7 +418,7 @@ var _RQ_TABS=[
   {k:'ready',l:'Ready to send',tip:'Not emailed yet. PDFs are made automatically every six hours once a gift has a donor and is in the bank; one tagged since then gets its PDF when you send it.'},
   {k:'waiting',l:'On its way',tip:'Not in the bank yet. It moves to Ready to send once the money lands.'},
   {k:'skipped',l:'Skipped',tip:'Not emailed, by choice. The receipt is still made and on record, and on the donor\'s Giving page; it just isn\'t sent, and Verify sends doesn\'t look for it. Unskip puts it back on Ready to send.'},
-  {k:'sent',l:'Sent',tip:'Emailed from the CRM, or found in sent mail. Each night every sent receipt is looked up in our mailboxes: green ✓ = the email is there, amber ⚠ = marked sent but no mailbox has it, grey = not checked yet.'},
+  {k:'sent',l:'Sent',tip:'Emailed from the CRM, or found in sent mail. Verify sends looks each one up in the CRM\'s sending mailbox: green ✓ = the email is there, amber ⚠ = marked sent but it isn\'t there, grey = not checked yet.'},
   {k:'void',l:'Void',tip:'Receipts that no longer stand: the gift was refunded, or re-tagged as not a gift. The number is kept so the sequence is accounted for, the PDF is renamed VOID, and the account log says whether it had been emailed. The donor is not told automatically.'}];
 var _RQ_DOC={tax:'Tax receipt',daf:'DAF acknowledgement',ack:'Acknowledgement',fdn:'Foundation confirmation'};
 function _rqSince(){var y=new Date().getFullYear();return [{value:y+'-01-01',label:'This year'},{value:(y-1)+'-01-01',label:'Since last year'},{value:'2011-01-01',label:'All time'}];}
@@ -455,7 +455,7 @@ function _rqDraw(d){
     '<div class="flex flex-wrap items-center gap-2">'+_reconSeg(_RQ_TABS.map(function(t){return {k:t.k,l:t.l+' · '+(c[t.k]||0),tip:t.tip};}),CUR_RQ_TAB,'_rqSetTab')+
       '<span style="width:170px;display:inline-block">'+tbSelect('rqSinceSel',_rqSince(),CUR_RQ_SINCE,"_rqSetSince(document.getElementById('rqSinceSel').value)")+'</span></div>'+
     '<div class="flex flex-wrap items-center gap-2">'+
-      (window.ME&&ME.can_admin?'<button id="rqCheckBtn" onclick="_rqCheckEmail()" class="px-3 py-2 rounded-lg border border-zinc-300 bg-white text-sm hover:bg-zinc-50" title="Look for each filed receipt\'s email in our mailboxes. Marks receipts sent from Gmail as sent, and flags any marked sent that no mailbox has. Runs only when an admin presses it.">✓ Verify sends</button>':'')+
+      '<button id="rqCheckBtn" onclick="_rqCheckEmail()" class="px-3 py-2 rounded-lg border border-zinc-300 bg-white text-sm hover:bg-zinc-50" title="Look for each filed receipt\'s email in the CRM\'s sending mailbox, crm@avantifellowsusa.org. Marks any it finds as sent, and flags any marked sent that it doesn\'t have. Runs only when you press it.">✓ Verify sends</button>'+
       (canSend?'<button onclick="_rqSkipSelected()" title="Don\'t email the ticked receipts. They stay on record and on the donor\'s Giving page; Unskip from the Skipped tab." class="px-3 py-2 rounded-lg border border-zinc-300 bg-white text-sm hover:bg-zinc-50">Skip selected</button>':'')+
       (canSend?'<button id="rqSendBtn" onclick="_rqSendSelected()" title="Emails go from crm@avantifellowsusa.org, to and cc as each row shows (Recipients… to change)" class="px-3 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800">✉ Send selected</button>':'')+
     '</div></div>';
@@ -489,11 +489,11 @@ function _rqDraw(d){
   if(window._rqReport)_rqShowReport(window._rqReport);
 }
 // Sent date, coloured by the sent-mail check (receipt_verified): green = found in a mailbox,
-// amber ⚠ = marked sent but no mailbox has it, grey = not checked yet (runs nightly).
+// amber ⚠ = marked sent but not there, grey = not checked yet (Verify sends).
 function _rqSentMark(sent,v){
   var d=esc(sent.slice(0,10));
   if(/^found/.test(v))return '<span class="text-xs text-emerald-700 mr-1" title="'+esc(v.replace(/^found/,'Email found'))+'">✓ '+d+'</span>';
-  if(/^missing/.test(v))return '<span class="text-xs text-amber-700 mr-1" title="Marked sent '+d+', but no connected mailbox has the email — '+esc(v)+'">⚠ '+d+'</span>';
+  if(/^missing/.test(v))return '<span class="text-xs text-amber-700 mr-1" title="Marked sent '+d+', but the CRM\'s sending mailbox doesn\'t have the email — '+esc(v)+'">⚠ '+d+'</span>';
   return '<span class="text-xs text-zinc-500 mr-1" title="Marked sent '+esc(sent.slice(0,16))+' · not yet checked against sent mail (checked nightly)">✓ '+d+'</span>';
 }
 // The row's own action: Send (files the PDF first if needed), View when filed, ⋯ for the rest.
@@ -715,7 +715,7 @@ function _rqSendSelected(){
   };
   next();
 }
-// ✓ Verify sends: a background job (minutes: a search per receipt per mailbox); poll until done.
+// ✓ Verify sends: a background job (one mailbox, the one receipts are sent from); poll until done.
 function _rqCheckEmail(){
   var b=document.getElementById('rqCheckBtn');if(b){b.disabled=true;b.textContent='Verifying sends…';}
   run('startReceiptEmailCheck',[CUR_RQ_SINCE],function(r){
@@ -742,7 +742,7 @@ function _rqShowReport(s){
     '<div class="text-zinc-600">'+(s.newly_found||[]).length+' found in sent mail and now marked sent · '+(s.confirmed||[]).length+' confirmed · '+(s.not_sent||0)+' not sent yet'+
     ((s.unchecked||0)?' · '+s.unchecked+' could not be checked':'')+'</div>';
   if((s.newly_found||[]).length)h+='<div class="mt-2 font-medium">Found and marked sent</div><ul class="list-disc ml-5 text-zinc-600">'+li(s.newly_found,function(x){return esc([x.donor,x.receipt_no,x.date,'from '+x.mailbox+' to '+x.to].filter(Boolean).join(' · '));})+'</ul>';
-  if((s.marked_but_not_found||[]).length)h+='<div class="mt-2 font-medium text-rose-700">Marked sent, but no mailbox has the email</div><ul class="list-disc ml-5 text-zinc-600">'+li(s.marked_but_not_found,function(x){return esc([x.donor,x.receipt_no||x.file,'marked '+String(x.marked_sent).slice(0,10)].filter(Boolean).join(' · '));})+'</ul>';
+  if((s.marked_but_not_found||[]).length)h+='<div class="mt-2 font-medium text-rose-700">Marked sent, but not in the CRM\'s sending mailbox</div><ul class="list-disc ml-5 text-zinc-600">'+li(s.marked_but_not_found,function(x){return esc([x.donor,x.receipt_no||x.file,'marked '+String(x.marked_sent).slice(0,10)].filter(Boolean).join(' · '));})+'</ul>';
   if((s.errors||[]).length)h+='<div class="mt-2 text-rose-700">Mailboxes it couldn\'t read: '+esc(s.errors.map(function(e){return e.mailbox;}).join(', '))+'</div>';
   el.innerHTML=h+'</div>';
 }

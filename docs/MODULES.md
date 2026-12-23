@@ -192,8 +192,8 @@ contact's owner, else its account's FR POC) mapped to the team member's name.
 
 **Contact details from email signatures (`signature_enrich.py`, Oct 2026).** Nightly step
 `signature_enrich` (after `link_orphans`): for contacts missing job_title / organisation / linkedin,
-fetch the newest message FROM them in any connected staff inbox (`from:` search, format=full, held in
-memory), cut quoted history (`signature_block`), keep the last 14 lines, and have the model return
+take the newest stored, account-matched email FROM them (`emails`) and open that one message by id in the
+inbox it was stored from (format=full, held in memory; no search since Dec 2026), cut quoted history (`signature_block`), keep the last 14 lines, and have the model return
 title / organisation / linkedin / phone / location, 8 signatures per call. Writes fill BLANKS only:
 job_title, linkedin, location_note via `getFormConfig` + `saveRecord`, organisation via
 `setInlineField`, phone via `contact_phones.store` (the admin-only table). User `signature` in the
@@ -467,7 +467,8 @@ but our own presence** — those become unattributed, which is the honest answer
 concerns no donor. It is also where the 695 phantom needs above came from.
 
 Expect visible knock-on the first nightly run after this ships: `activity`
-(`last_contact_on`, Warm/Cold/Dormant), the account activity feeds and `account_brief` are all
+(`last_contact_on`, Warm/Cold/Dormant; the nightly `last_contact` step also keeps the date on individuals'
+contacts, from the same stored mail, because that mail is deleted after about 90 days), the account activity feeds and `account_brief` are all
 keyed on `matched_account_ids`, so AF USA's feed shrinks sharply and its last-contact date
 moves. That is the correction landing, not data loss — the mail is still in `emails`, just no
 longer claimed by an account it was never about.
@@ -3154,12 +3155,12 @@ platform entry / pending / partial); five-column tables that fit the screen; 50 
 both tables: they live only in the **Receipts** view, by state (`ready` / `not_generated` /
 `waiting` / `sent`), with bulk **Send selected** (sequential `sendReceipt`) and **✓ Check email**
 (`startReceiptEmailCheck` / `getReceiptEmailCheck`, a background job): each filed receipt's
-Drive file name is searched (`filename:"<exact name>"` from an Avanti address) in every connected
-mailbox; found-but-unmarked → `receipt_sent_at` set + logged, marked-but-not-found → reported.
+Drive file name is searched (`filename:"<exact name>"` from an Avanti address) in the CRM's sending
+mailbox only (`_sending_mailbox`, `receipts.SENDER_EMAIL`; every connected mailbox before Dec 2026); found-but-unmarked → `receipt_sent_at` set + logged, marked-but-not-found → reported.
 Gmail matches only the exact name (a `date_donor` fragment doesn't; a donor slug alone over-matches).
 The three RPCs are in `agent_rpc.FINANCE`. The result is stored in `donations.receipt_verified`
 (`found <date> in <mailbox>` / `missing (checked <date>)`; blank = unchecked); a found receipt is
-not searched again, and `missing` is only written on a pass with no mailbox errors. Admins only, and only
+not searched again, and `missing` is only written on a pass with no mailbox errors. Editors, and only
 when pressed (Dec 2026; it ran nightly before).
 The searches are batched (Nov 2026): one Gmail query per 15 file names (`_NAME_CHUNK`) or 10 donor
 addresses (`_ADDR_CHUNK`) per mailbox, each hit credited back by its attachment names / To-Cc line,
@@ -3966,9 +3967,8 @@ least the search's minimum, 90 days the first time). Who pressed it is in `chang
 **Rule: a new search of people's mail goes in this list, never in cron.** Tests: `tests/test_mail_searches.py`.
 
 ## Virtual Office archive (auto-filed checks & documents, July 2026)
-AF USA's outsourced finance team — **My Tax Filer** (the whole `mytaxfiler.com` domain) and
-**MyStartupCFO**, now **Numera** (`office@example.com` + the whole
-`numerafinance.com` domain, Nov 2026) — emails scanned donor **checks** and **documents**. `virtual_office_archive.py` sweeps every authorized inbox
+AF USA's outsourced virtual office, **Numera** (`numerafinance.com`; formerly **MyStartupCFO**, whose
+virtual-office address still counts; My Tax Filer was dropped Dec 2026) — emails scanned donor **checks** and **documents**. `virtual_office_archive.py` sweeps every authorized inbox
 for that correspondence and files each attachment into the AF USA shared-drive folder
 **"11 - Virtual Office"** (`drive_config.VIRTUAL_OFFICE`) → `Checks/` + `Documents/`, plus
 a `virtual_office_attachments.csv` index (email-chain link + Drive link + body).

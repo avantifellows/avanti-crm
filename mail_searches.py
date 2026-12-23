@@ -4,7 +4,8 @@ Until Dec 2026 these ran from cron, two to four times a day or nightly, over eve
 The owner's rule since then: a search of people's mail for receipts, cheques and the like is
 something a person starts, not a timer. The scheduled jobs that used them carry on with what is
 already in Drive or the CRM (scanned cheques, filed receipts, classified files); none opens a mailbox.
-"Verify sends" (receipt_queue.startReceiptEmailCheck) follows the same rule from its own button.
+"Verify sends" (receipt_queue.startReceiptEmailCheck) is also only by button; it reads just the CRM's own
+sending mailbox.
 
 One search runs at a time, in a niced child process (`python -m mail_searches KEY`), because the
 cheque sweep takes minutes and the web app shares the machine. Each run is a job_runs row (job
@@ -108,7 +109,7 @@ def _grant_documents(days: int) -> str:
 SEARCHES = {
     "receipts_80g": ("India 80G receipts", "PDFs on emails from our own domain with “80G” in the subject",
                      "One mailbox: the one copied on every receipt", 0, _receipts_80g),
-    "cheques": ("US cheque scans", "Attachments on threads with our outsourced finance firms",
+    "cheques": ("US cheque scans", "Attachments on threads with Numera or the MyStartupCFO virtual office",
                 "Every connected mailbox: scans reach different people", 14, _cheques),
     "fidelity": ("Fidelity grant reports", "Fidelity Charitable’s “Grant Details Report” emails, one report per run",
                  "One mailbox: the AF USA one", 45, _fidelity),

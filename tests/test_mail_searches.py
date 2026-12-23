@@ -91,8 +91,7 @@ def test_a_run_without_mail_keeps_the_donor_the_report_named(db):
     assert not db.one("donations", "donation_id", "U2")["tag_hint"]        # its cheque evidence is gone
 
 
-@pytest.mark.parametrize("call", [lambda: M.listMailSearches(EDITOR), lambda: M.runMailSearch(EDITOR, "cheques"),
-                                  lambda: __import__("receipt_queue").startReceiptEmailCheck(EDITOR)])
+@pytest.mark.parametrize("call", [lambda: M.listMailSearches(EDITOR), lambda: M.runMailSearch(EDITOR, "cheques")])
 def test_only_an_admin_can_search_mail(db, call, monkeypatch):
     monkeypatch.setattr(M.subprocess, "Popen", lambda *a, **k: pytest.fail("started"))
     with pytest.raises(PermissionError, match="Only an admin"):

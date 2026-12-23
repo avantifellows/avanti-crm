@@ -132,23 +132,18 @@ confirmation lists who it goes to and who is copied. On a workplace match the ro
 employee's account; the employer's document still goes to the employer. If there is **no email on
 file**, add one on the contact first.
 
-**✓ Verify sends** (admins only) confirms what actually went out. It searches every connected mailbox for an
-email from an Avanti address carrying each filed receipt's PDF (by its exact file name). A
-receipt someone sent from their own Gmail is found there and marked sent; one marked sent that no
-mailbox has is flagged. It takes a minute or two and runs in the background.
+**✓ Verify sends** confirms what actually went out. It looks in one mailbox, **crm@avantifellowsusa.org**, which every
+receipt is sent from, for the email carrying each filed receipt's PDF (by its exact file name), or for a
+receipt-like email to that donor within 120 days after the gift. A match moves the gift to **Sent**; hover
+its ✓ to see the date it found.
 
-It also finds receipts **sent by hand**, the ones someone wrote from their own mailbox (for
-example ops@example.org) with their own PDF or none. For a gift still on Ready to send,
-it looks for an email from an Avanti address **to that donor**, within 120 days after the gift,
-whose subject reads like a receipt or a donation thank-you ("receipt", "acknowledgement", "Thank
-you for your…"). A PDF on its own doesn't count: board papers and updates go to donors too. A match moves the gift to **Sent**; hover
-its ✓ to see which mailbox, date and subject it found.
+It runs when you press it, not on a timer. On the **Sent** tab the date shows the result: green **✓** = the
+email is there, amber **⚠** = marked sent but it isn't there (worth resending, unless someone sent it from their own
+mailbox), grey **✓** = not checked yet. A receipt once found isn't searched again. If the mailbox can't be read,
+nothing is marked missing.
 
-It runs only when an admin presses it, so a receipt sent by hand stays on **Ready to send** until then. On the **Sent** tab the
-date shows what it found: green **✓** = the email is in a mailbox (hover to see which), amber
-**⚠** = marked sent but no connected mailbox has it (worth resending), grey **✓** = not checked
-yet. A receipt once found isn't searched again. If a mailbox can't be read, nothing
-is marked missing.
+A receipt someone sends from their **own** mailbox isn't found, so it stays on **Ready to send**: press
+**Skip** so the donor doesn't get it twice.
 
 **Payment-method line (editable).** The receipt shows how the gift arrived — e.g.
 *Wire — Vanguard Charitable*, *Check #1042*, *ACH — <originator>* — derived from the

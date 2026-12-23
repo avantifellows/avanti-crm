@@ -22,9 +22,9 @@ Money is 6-hourly and checks 12-hourly (time-sensitive); the heavy pipeline + do
 enrichment run once nightly. Staggered so no two heavy runs overlap on the 1 GB VM.
 
 **No task searches people's mail for paperwork (Dec 2026).** 80G receipts, cheque scans, Fidelity reports,
-the weekly donation report, grant documents and sent receipts are searched for only when an admin presses it
-([`mail_searches.py`](../../mail_searches.py)). The mail that cron still reads is the nightly `pipeline` (donor
-threads), `last_contact` and `signature_enrich`.
+the weekly donation report and grant documents are searched for only when an admin presses it
+([`mail_searches.py`](../../mail_searches.py)). Only the nightly `pipeline` reads inboxes. `last_contact` reads
+the donor emails it stored, and `signature_enrich` opens those same emails by id; neither searches.
 
 **Cron is the only scheduler (Nov 2026).** The web server used to run its own daily pass at
 05:30 IST. Its jobs are now steps in these chains, called as `python -m housekeeping step <name>`:

@@ -33,7 +33,8 @@ Excluded automatically:
   1:1 correspondence is never read
 
 **Email signatures (Oct 2026).** For a contact with a blank job title, organisation or LinkedIn,
-the nightly job reads the **newest message that person sent** to a connected inbox, in memory, cuts
+the nightly job takes the **newest donor email from them that the CRM already keeps** and opens that one
+message, in memory. It does not search inboxes, and mail the CRM did not keep is never opened. It cuts
 it down to its last lines (the signature), and asks the model for the title, organisation, LinkedIn,
 phone and location written there. Only those fields are kept, filling blanks and never overwriting
 what the team typed; the message itself is not stored. A phone number goes to the admin-only phone
@@ -41,7 +42,7 @@ table, not the shared contact. `signature_checks` records that an address was lo
 so it isn't read again for 120 days (`signature_enrich.py`).
 
 **Paperwork searches (Dec 2026).** An admin can search connected mailboxes for 80G receipts, cheque scans,
-Fidelity reports, the weekly donation report, grant documents and receipts we sent. These can open
+Fidelity reports, the weekly donation report and grant documents. These can open
 one-to-one emails and save the matching attachments to Drive. None runs on a timer, and each run is logged
 with who started it (`mail_searches.py`; docs/help/search-email-paperwork.md).
 
