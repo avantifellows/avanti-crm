@@ -46,13 +46,15 @@ from apierrors import UserError
 AUTO_CODE_RE = re.compile(r"^GR-[0-9a-f]{4,}$", re.I)
 
 # Flexibility is the CRM's own assertion about a grant, and it lives on the grant:
-# `grants.grant_flexibility` ("Flexible", "Restricted", "Flexible to be used within
-# CoEs", blank). It is NOT read off `grants.cost_centre`, which names BUDGET-APP cost
+# `grants.grant_flexibility`, one of FLEXIBILITY or blank (nobody has said). It is NOT read off `grants.cost_centre`, which names BUDGET-APP cost
 # centres — rule 4 of the CRM/budget contract (the internal BUDGET-APP-INTEGRATION doc, not in this repo) keeps
 # what a grant is FOR in the CRM, so deciding a CRM-owned property from a budget-owned
 # name string is a defect. It is also how one funder's ORG grant passed as flexible for months: the
 # grant names 36 centres and carries 6 DLIs, but its tag was written "Flexible".
-# "Not Flexible" / "Non-flexible" are real stored values, so "flex" alone isn't enough.
+# It was free text until Dec 2026, and "Not Flexible" / "Non-flexible" were real stored values, so
+# "flex" alone isn't enough. The list is fixed here, not in Admin → Lists: a third choice needs a
+# decision about which side is_flexible puts it on.
+FLEXIBILITY = ["Flexible", "Restricted"]
 _FLEX_RE = re.compile(r"flex", re.I)
 _NOT_FLEX_RE = re.compile(r"\b(?:not|non)[- ]?\s*flex", re.I)
 
@@ -91,6 +93,25 @@ def is_flexible(grant) -> bool:
     answer."""
     v = str(grant.get("grant_flexibility") or "")
     return bool(_FLEX_RE.search(v)) and not _NOT_FLEX_RE.search(v)
+
+
+def tidy_flexibility() -> None:
+    """Store "Flexible " and "restricted" as the list spells them. Runs once per database
+    (webdb._once), when the field became a dropdown. Spelling only: a blank stays blank, and
+    anything that is not one of the two answers is counted and left for a person to read."""
+    import webdb
+    by_key = {v.lower(): v for v in FLEXIBILITY}
+    fixed = left = 0
+    for g in webdb.rows("grants"):
+        raw = str(g.get("grant_flexibility") or "")
+        val = by_key.get(raw.strip().lower(), "")
+        if val and val != raw:
+            webdb.update_fields("grants", "grant_id", g["grant_id"], {"grant_flexibility": val})
+            fixed += 1
+        elif raw.strip() and not val:
+            left += 1
+    if fixed or left:
+        print(f"[grant_flexibility] {fixed} respelled, {left} not on the list (left as they are)")
 
 
 def flex_tag_conflict(grant) -> str:

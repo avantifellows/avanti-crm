@@ -61,12 +61,13 @@ now show no cost centre until somebody tags the centres they actually fund.
 
 ## Editing it
 
-Flexibility is editable **in place on the grant page**, like every other field there — click it and
-pick. It used to be reachable only through a separate edit form, which is a good part of why SAM-ORG
+Flexibility is a dropdown **on the grant page**, with two answers: **Flexible** and **Restricted**.
+Leave it on **—** until somebody has read the agreement: blank means nobody has said yet, and the CRM
+never fills it in for you. *Flexible* is our word for unrestricted money. It used to be reachable only through a separate edit form, which is a good part of why SAM-ORG
 stayed mis-flagged: the person who spotted it could not fix it where they saw it.
 
-Anything containing "flexible" counts as flexible, except "Not flexible" and "Non-flexible", which
-mean what they say.
+Until December 2026 this was a box you typed in, so one answer could be stored two ways. Anything
+longer than the one word goes in the line below it.
 
 ## What it can be used for
 

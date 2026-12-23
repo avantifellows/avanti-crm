@@ -81,7 +81,7 @@ ENUMS = {
     "grant_type": ["CSR", "Corporate", "Individual", "Foundation", "Award", "Platform", "Revenue", "Corpus interest"],
     "line_item_adherence": ["Yes", "No"],   # donor holds us to each line item? blank = not set
     "utilisation": ["Full utilisation", "Carry forward allowed"], "mou_status": _gmu.MOU_STATUSES,   # blank = not set
-    "surplus_use": ["Yes", "No"],   # may the money go to reserves / surplus? blank = not set
+    "surplus_use": ["Yes", "No"], "grant_flexibility": _gg.FLEXIBILITY,   # may the money go to reserves / surplus?; blank = not set
     "currency": ["INR", "USD"], "entity": ["AF India", "AF USA"], "yes": ["1"],   # yes = a TEXT flag offered as Yes / blank
     "likelihood": ["High", "Medium", "Low"], "task_status": ["Open", "Doing", "Done", "Cancelled"],
     "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -171,7 +171,7 @@ SCHEMA = {
         {"name": "fy27_carry", "label": "FY27 carry forward", "type": "number"},
         # No FR POC here: a grant's fundraising owner IS its account's (see _grant_fr_poc).
         {"name": "ops_poc", "label": "Ops POC", "type": "ref", "ref": ("team", "team_id"), "team_dept": "Operations"},
-        {"name": "grant_flexibility", "label": "Grant flexibility", "type": "text"},
+        {"name": "grant_flexibility", "label": "Grant flexibility", "type": "enum", "enum": "grant_flexibility"},
         {"name": "flexibility_description", "label": "What it can be used for", "type": "multiline"},
         {"name": "line_item_adherence", "label": "Donor requires line-item adherence", "type": "enum", "enum": "line_item_adherence"},
         {"name": "utilisation", "label": "Utilisation rule", "type": "enum", "enum": "utilisation"},

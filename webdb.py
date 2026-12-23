@@ -478,6 +478,7 @@ def _run_schema_and_migrations():
     _migrate_freeze_budget_lines()
     _migrate_grant_type_from_account()
     _once("grant_fc_nfc_from_account", __import__("grant_fcra").backfill)   # FC/NFC moved to the grant (Dec 2026)
+    _once("grant_flexibility_tidy", __import__("grant_guards").tidy_flexibility)   # flexibility became a dropdown (Dec 2026)
     _migrate_wm_employer_account()
     _migrate_normalize_other_emails()
     _migrate_normalize_contact_phones()
