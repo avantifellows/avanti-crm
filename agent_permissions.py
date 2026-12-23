@@ -87,21 +87,21 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                     "declineContacts", "bulkSetContactList", "bulkSetGrantStatus", "bulkSetInlineField",
                     "bulkTaskAction", "deleteNote", "deleteReporting", "deleteReportingSeries",
                     "removeStory", "markDuplicateFiles"})),
-    "outbound": ("Outbound", "Calendar invites, Mailchimp, mailing lists, donor-page links, the Google "
+    "outbound": ("Outbound", "Calendar invites, the push to Mailchimp, mailing lists, donor-page links, the Google "
                  "Contacts push, Google Tasks, fundraiser pages (approve, publish, pitch, photos)",
                  frozenset({E, A}), frozenset({
                      "sendCalendarInvite", "declineCalendar", "mintDonorToken", "getDonorPageUrl",
-                     "syncMailchimp", "importMailchimp", "setContactList", "createMailingList",
+                     "syncMailchimp", "setContactList", "createMailingList",
                      "setContactsSyncLive", "syncMyGoogleTasks", "googleTasksStatus", "saveFundraiser",
                      "setFundraiserStatus", "setFundraiserPhoto", "getFundraiserPitch", "saveFundraiserPitch",
                      "setFundraiserPitchPhoto", "setFundraiserDeck"})),
     "ai_jobs": ("AI and heavy jobs", "Regenerate summaries, "
-                "calendar/Drive/profile ingest, recomputes, email search, one-shot migrations and seeds",
+                "calendar/Drive/profile ingest, recomputes, email search, the Mailchimp pull, one-shot migrations and seeds",
                 frozenset({A}), frozenset({
                     "generateSummary", "assistantChat", "helpChat",
                     "classifyCommsPosts", "detectCommsEngagements",
                     "ingestCalendar", "ingestContactProfile",
-                    "recomputeEngagement", "startEmailSearch",
+                    "recomputeEngagement", "startEmailSearch", "getEmailSearch", "importMailchimp",
                     "syncStudentStories", "addInstruction", "rereadStoryPhotos", "promoteDiscoveries",
                     "reclassifyDonorFiles", "rescreenRejectedContacts", "mergeHighConfidenceDuplicates",
                     "migrateGrantFunnel", "migrateLocationsToGeoname",

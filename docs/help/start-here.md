@@ -24,7 +24,7 @@ follows.
 ## Finding your way around
 
 - **Left nav** — the views, grouped: the main work (Giving, Accounts, Contacts, Institutions),
-  Comms, Finance (Cost Centres, Bank Recon), Documents (Email search, Learn, Drive), Cleanup
+  Comms, Finance (Cost Centres, Bank Recon), Documents (Learn, Drive, and Email search for admins), Cleanup
   (Duplicates, Bin), and Admin.
 - **Top search (⌘K)** — the fastest way anywhere. Type a donor, contact, grant, or topic and jump
   straight to it. See [find anything](page:how-search).

@@ -3951,7 +3951,8 @@ and **1:1 mail is included** (`min_people=1`, unlike the nightly pull's 3+ filte
   **writes nothing** — it can't clobber the nightly dumps.
 - **In-app:** `startEmailSearch` runs it as a **background job** (the pull
   paginates the API and can take ~a minute); `getEmailSearch` polls
-  (`renderEmailSearch`). The web RPC is login-gated.
+  (`renderEmailSearch`). Both live in `email_search.py`, are **admin-only**, and a job answers only
+  the admin who started it.
 - **External / scripts:** `EmailEngine().search(query, users="all")` or
   `python email_engine.py --search --query "…" [--json]` — needs
   `AVANTI_GCS_BUCKET` + `gcloud` ADC so the tokens sync down. Gmail-only (the
@@ -4510,7 +4511,7 @@ X-Acting-User: owner@example.org             (the connector's OAuth subject)
 `GET /api/agent/methods` (same headers) lists what that person may call, with arguments and docs.
 
 - **One dispatch.** The route hands off to `server.run_rpc`, which `/api/rpc` also uses: registry,
-  `_rpc_allowed` (viewers read, editors write), the worker-thread offload, error shape.
+  `_rpc_allowed` (viewers read, editors write, only admins call `admin_rpcs.ADMIN_ONLY`), the worker-thread offload, error shape.
 - **Gates, all fail-closed:** loopback peer carrying no Cloudflare/proxy header (`_PROXY_HEADERS`;
   cloudflared on this VM hands every crm.avantifellows.org request to `localhost:8080`, so until 8 Dec 2026
   internet traffic WAS loopback and only the token stopped it) → bearer token (unset in prod → refused) →

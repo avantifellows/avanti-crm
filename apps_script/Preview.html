@@ -1310,7 +1310,7 @@ var NAV=[
   {key:'compliance',label:'Compliance Tracker',icon:icon('cal')},
   {section:'Documents'},
   {key:'donorfiles',label:'Donor Files',icon:icon('folder')},
-  {key:'emailsearch',label:'Email search',icon:icon('search')},
+  {key:'emailsearch',label:'Email search',icon:icon('search'), admin:true},   // reads every connected inbox (admin_rpcs.py)
   {key:'learn', label:'Learn',     icon:icon('book')},
   {key:'drive', label:'Drive',     icon:icon('folder')},
   {section:''},
@@ -1411,8 +1411,9 @@ document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&(e.ke
 document.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('#usearch,#usearchResults')))_uClose();});
 
 // Ad-hoc email search across every authorized inbox (startEmailSearch background
-// job → poll getEmailSearch). Gmail search syntax; includes 1:1 mail.
+// job → poll getEmailSearch). Gmail search syntax; includes 1:1 mail. Admins only: the server refuses anyone else.
 function renderEmailSearch(){
+  if(!(window.ME&&ME.can_admin)){setView('<div class="card ring-soft p-10 text-center text-zinc-400 text-sm">Admins only. To see a donor’s recent emails, open their account page.</div>');return;}
   var h='<div class="mb-5"><div class="text-xs uppercase tracking-wider text-zinc-500 font-semibold mb-1">Email</div>'+
     '<h1 class="text-2xl font-semibold">Search inboxes</h1>'+
     '<div class="text-sm text-zinc-500 mt-1">Searches every authorized Gmail inbox (including 1:1 mail). Gmail search syntax — e.g. <code class="px-1 rounded bg-zinc-100">from:cisco.com OR to:cisco.com</code>.</div></div>';

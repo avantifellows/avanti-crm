@@ -2,6 +2,13 @@
 
 Search across every authorised inbox — including one-to-one mail — using Gmail's own search syntax.
 
+**Admins only.** It reads the team's own mail, so only admins see it in the menu or can run it. Each
+search answers only the admin who started it.
+
+**Not an admin?** Open the donor's account page: **Activity** lists its latest emails, Discord messages
+and notes, with a link to open each email in Gmail. There is no search over those yet. For anything
+older, search your own Gmail or ask an admin.
+
 ![Email search](img/email-search.png)
 
 ## What it's for

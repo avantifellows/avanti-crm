@@ -29,7 +29,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 import datastore
 import webdb
 import list_admin
-import web_security, staging
+import web_security, staging, admin_rpcs, email_search
 import grant_funnel                   # grant-status funnel: buckets, probabilities, phase columns
 import account_stage
 import donor_renewal                  # donors who give without a grant: due to renew, expected amount
@@ -1405,52 +1405,6 @@ def getDashboard(user, back=0, counts=True):
     page renders without them and fetches getNeedsCounts after."""
     return {"pipeline": getPipeline(user, back), "counts": getNeedsCounts(user) if counts else None,
             "back": back, "budget_feed": _budget_api.feed_status(_CC_FY)}
-
-
-# --- ad-hoc email search (interactive, across every authorized inbox) ---------
-_email_search_jobs: dict = {}   # job_id -> {status, query, by, started, messages, errors, users, error}
-_EMAIL_SEARCH_MAX = 50          # keep the most recent N jobs in memory
-
-
-def startEmailSearch(user, query, days=3650):
-    """Kick off a Gmail search across EVERY authorized inbox (EmailEngine.search,
-    min_people=1 so 1:1 mail is included too) as a BACKGROUND job — the search
-    paginates the Gmail API and can take many seconds. Returns {job_id}; poll with
-    getEmailSearch. Reads only; writes nothing to the nightly dumps."""
-    import threading
-    import uuid
-    query = (query or "").strip()
-    if not query:
-        raise ValueError("Enter a search query, e.g. from:cisco.com OR to:cisco.com")
-    try:
-        days = int(days or 3650)
-    except (TypeError, ValueError):
-        days = 3650
-    job_id = "ES-" + uuid.uuid4().hex[:10]
-    _email_search_jobs[job_id] = {"status": "running", "query": query, "by": user,
-                                  "started": webdb.now_iso()}
-    if len(_email_search_jobs) > _EMAIL_SEARCH_MAX:   # trim oldest
-        for k in sorted(_email_search_jobs, key=lambda j: _email_search_jobs[j].get("started", ""))[:-_EMAIL_SEARCH_MAX]:
-            _email_search_jobs.pop(k, None)
-
-    def _run():
-        try:
-            from email_engine import EmailEngine
-            res = EmailEngine().search(query, users="all", days=days, min_people=1, cap=200)
-            _email_search_jobs[job_id].update(status="done", **res)
-        except Exception as e:  # noqa: BLE001
-            import traceback
-            print(f"[email-search {job_id}] failed: {type(e).__name__}: {e}\n{traceback.format_exc()}")
-            _email_search_jobs[job_id].update(status="error", error=f"{type(e).__name__}: {e}")
-
-    threading.Thread(target=_run, daemon=True).start()
-    return {"job_id": job_id}
-
-
-def getEmailSearch(user, jobId=""):
-    """Poll an ad-hoc email search → {status: running|done|error|unknown, messages,
-    errors, users, query}."""
-    return _email_search_jobs.get(jobId) or {"status": "unknown"}
 
 
 def searchAccounts(user, q=""):
@@ -5595,8 +5549,8 @@ def importMailchimp(user):
     """Pull the kept Mailchimp audiences (Master + 3 event audiences; Alumni
     excluded) → CRM contacts + mailing-list memberships. Matches on email or
     creates; unsub/cleaned imported suppressed. Idempotent — safe to re-run, and
-    it IS the interim re-sync until two-way sync (P5) lands. Editor-only (not in
-    _READ_OK). Returns run() stats.
+    it IS the interim re-sync until two-way sync (P5) lands. Admins only
+    (admin_rpcs). Returns run() stats.
 
     Returns: {pulled, created, matched, suppressed, list_rows_added, catalog_added}."""
     import mailchimp_api
@@ -7733,7 +7687,7 @@ RPC = {f.__name__: f for f in [
     importBonterraCSV, importGiveFreelyCSV, importChaseCSV, importChasePDF,
     importRazorpayAPI, stripeFcStart, stripeFcSave, importStripeFC, stripeFcStatus, money_refresh.refreshMoneyFeeds, receipt_queue.listReceiptQueue, receipt_queue.skipReceipt, receipt_recipient.setReceiptRecipients, rpc_profile.profileRpc, receipt_queue.startReceiptEmailCheck, receipt_queue.getReceiptEmailCheck, donor_hints.getDonorHintNever, donor_hints.setDonorHintNever,
     generateReceipt, sendReceipt, setReceiptMethod, setReceiptType, mintDonorToken, getDonorPageUrl, setAccountType, account_edit.setAccountField, account_edit.renameAccount, enrichChecks,
-    importStripeAPI, searchAccounts, searchContacts, searchGrants, getHelp, searchHelp, helpChat, searchDonorTargets, startEmailSearch, getEmailSearch, accountForInstitution, getChannels, resolveTagging, resolveQuestion, bulkIgnoreTagging, bulkTaskAction, addDepositAdjustment, getDonationHistory,
+    importStripeAPI, searchAccounts, searchContacts, searchGrants, getHelp, searchHelp, helpChat, searchDonorTargets, email_search.startEmailSearch, email_search.getEmailSearch, accountForInstitution, getChannels, resolveTagging, resolveQuestion, bulkIgnoreTagging, bulkTaskAction, addDepositAdjustment, getDonationHistory,
     getCostCentreFunding, _budget_api.getProjectionStatus, _bu.getGrantBudget, _bu.setGrantBudgetCheck, getExpenseHeads, setExpenseHeadTag, getCommsStream, classifyCommsPosts, setCommsTag, setCommsTags, promoteDiscoveries,
     setInlineField, setInlineFields, task_grid.setInlineCells, _gg.suggestGrantCode, gazetteer.searchLocations, searchPrivateContacts, contact_phones.getContactPhone, contact_phones.setContactPhone, contact_phones.agentWhatsappLinks, agent_permissions.getAgentPermissions, agent_permissions.setAgentPermission, donation_pan.getDonationPan, donation_pan.listDonationPans, fundraisers.listFundraisers, fundraisers.getFundraiser, fundraisers.saveFundraiser, fundraisers.setFundraiserStatus, fundraisers.setFundraiserPhoto, fundraiser_page.getFundraiserPitch, fundraiser_page.saveFundraiserPitch, fundraiser_page.setFundraiserPitchPhoto, fundraiser_page.setFundraiserDeck, deploy_button.getDeployStatus, deploy_button.startDeploy, contact_phones.backfillPhonesFromMyContacts, google_contacts.declineContacts, google_contacts.bookPhonesPlan, google_contacts.contactsSyncStatus, google_contacts.contactsPushReport, google_contacts.contactsPushDryRun, google_contacts.setContactsSyncLive, google_tasks_sync.googleTasksStatus, google_tasks_sync.syncMyGoogleTasks, email_sync.emailSyncStatus,
     student_stories.listStudentStories, student_stories.setStoryStudent, student_stories.syncStudentStories, student_stories.searchStudents, student_stories.editStory, student_stories.tagPostStudent, student_stories.removeStory, student_stories.removeStoryPhoto, student_stories.rereadStoryPhotos, student_stories.listPostStudents, event_attendance_rpc.setEventAttendance, contact_picker.pickContacts, giving_vehicle.setGivingVehicle, giving_vehicle.setVehiclePerson, account_people.setAccountPerson, account_people.setAccountPersonRole, giving_history.getGivingHistory, cultivation.setAccountCultivation, cultivation.setDecisionMaker, cultivation.getAccountContactsBrief, grant_renewals.setRenews, grant_renewals.setNoRenewal, grant_renewals.setRenewalStatus, grant_renewals.startRenewal, giving_stages.setDonorNoRenewal, donation_grants.setDonationGrant, grant_disbursements.getGrantDisbursements, grant_disbursements.addGrantDisbursement, grant_disbursements.addGrantDisbursements, grant_disbursements.editGrantDisbursement, grant_disbursements.removeGrantDisbursement, grant_money.getGrantMoney, grant_move.getGrantMove, grant_move.moveGrant, grant_move.getGrantCodeChange, grant_move.changeGrantCode, receipt_link.receiptCandidates, receipt_link.attachReceipt, receipt_link.uploadReceipt, unlinked_gifts.listUnlinkedGifts, ea_links.setContactEA, ea_links.agentSetEA, mailing_list_admin.createMailingList, agent_rpc.agentPatch, agent_rpc.agentPatchGrantMoney, agent_rpc.agentAddNote, agent_rpc.agentSetPartner, agent_rpc.agentRenameContact, agent_rpc.agentDeleteNote, agent_rpc.agentSetAccountPeople, contact_profile.ingestContactProfile, contact_photo.setContactPhoto, contact_photo.agentSetContactPhoto, event_profiles.getEventGuestProfiles, media_library.getFieldPhoto, flag_suppressions.dontFlag, flag_suppressions.setNotNeeded, flag_suppressions.liftSuppression, flag_suppressions.setFlagDefault, flag_tasks.addFlagTask, flag_tasks.closeTask, flag_tasks.getGrantTasks,
@@ -7765,7 +7719,7 @@ _READ_OK = {
     "getFormConfig", "getChangelog", "getUsage", "listEvents", "getEventFull",
     "suggestGrantCode",
     "getDonations", "getContactDonations", "getReconciliation", "getBankRecon",
-    "searchAccounts", "searchContacts", "searchGrants", "getHelp", "searchHelp", "helpChat", "searchDonorTargets", "getEmailSearch", "accountForInstitution",
+    "searchAccounts", "searchContacts", "searchGrants", "getHelp", "searchHelp", "helpChat", "searchDonorTargets", "accountForInstitution",
     "getChannels", "getDonationHistory", "getCostCentreFunding", "getGrantBudget", "getExpenseHeads", "listBudgetLines", "getCommsStream", "getFieldPhoto",
     "getUnresolvedLocations", "previewLocationMigration",
     "getCommsEngagements", "getCommsPlan", "getCommsGrid", "getAgreements", "getComplianceTracker", "assistantChat",
@@ -7777,9 +7731,9 @@ _READ_OK = {
 
 
 def _rpc_allowed(method: str, user: str) -> bool:
-    """A viewer may call read RPCs; editors may call anything. Default-deny: an
+    """A viewer may call read RPCs; editors anything but admin_rpcs.ADMIN_ONLY. Default-deny: an
     unknown/new method is treated as a write (editor-only)."""
-    return method in _READ_OK or _is_editor(user)
+    return _is_admin(user) if method in admin_rpcs.ADMIN_ONLY else method in _READ_OK or _is_editor(user)
 
 
 # ---------------------------------------------------------------------------
@@ -8702,7 +8656,7 @@ async def run_rpc(method, args, user):
         return JSONResponse({"error": "not signed in"}, status_code=401)
     # 403 (not 200) so a denial is a real failure, not a silent success the SPA sniffs.
     if not _rpc_allowed(method, user):
-        return JSONResponse({"error": "read-only access — ask an FR admin for edit rights"}, status_code=403)
+        return JSONResponse({"error": admin_rpcs.refusal(method)}, status_code=403)
     try:
         # Run the (synchronous) RPC on a worker thread so one slow call (big scan, Drive/GCS fetch)
         # doesn't block the single event loop and freeze every other user's request and the co-hosted
