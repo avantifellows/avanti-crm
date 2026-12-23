@@ -31,11 +31,14 @@ if(typeof document!=='undefined'&&document.head&&document.getElementById&&!docum
 function _gbMonthLabel(ym){var m=/^(\d{4})-(\d{2})$/.exec(ym||'');if(!m)return ym||'';
   return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+' '+m[1];}
 
-// o: {g, id, cur, curY, yl (year label fn), utilised (getGrantFull.utilised)}; b = getGrantFull.budget.
+// o: {g, id, cur, year {nn, label}, pull {label, matches}, utilised (getGrantFull.utilised)}; b =
+// getGrantFull.budget. year = the year shown, whose columns an edit here saves to. pull = the year the
+// Budget app's figures are for; when it is another year (budget_utilisation.pull_year) they are shown
+// under their own year, and nothing is worked out between them and this year's budget.
 function _grantBudgetHtml(b,o){
-  b=b||{};var g=o.g,id=o.id,y=o.curY;
+  b=b||{};var g=o.g,id=o.id,y=o.year.nn;
   var bud=gnum(g['fy'+y+'_amount']),cf=gnum(g['fy'+y+'_carry']),funds=bud+cf;
-  var head='<div class="flex flex-wrap items-baseline justify-between gap-2 mb-3"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Budget and utilisation · '+esc(o.yl(y))+(o.cur?' <span class="text-zinc-400 normal-case font-normal">· '+esc(o.cur)+'</span>':'')+'</div>';
+  var head='<div class="flex flex-wrap items-baseline justify-between gap-2 mb-3"><div class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Budget and utilisation · '+esc(o.year.label)+(o.cur?' <span class="text-zinc-400 normal-case font-normal">· '+esc(o.cur)+'</span>':'')+'</div>';
   var lbl='class="py-1 pr-4 text-zinc-500"',num='class="py-1 text-right num"';
   var rows='<tr><td '+lbl+'>Budget</td><td '+num+'>'+_inlineText('grant',id,'fy'+y+'_amount',bud||'','set','',o.cur)+'</td></tr>'+
     '<tr><td '+lbl+' title="Unspent money this grant brought into the year. It belongs on the grant still spending the money, never on a newer grant that replaced it.">Carry forward</td><td '+num+'>'+_inlineText('grant',id,'fy'+y+'_carry',cf||'','set','',o.cur)+'</td></tr>'+
@@ -49,19 +52,21 @@ function _grantBudgetHtml(b,o){
       '</tbody></table><div class="text-xs text-zinc-400 mt-2">'+(g.grant_code?'Not in the daily Budget app pull, so actuals are entered by hand.':'No grant code, so the Budget app\u2019s actuals cannot be matched to this grant.')+'</div></div>';
   }
   var thru=_gbMonthLabel(b.actuals_through),lapsed=Math.round((b.months_closed||0)*100/12);
-  var eoy=b.actuals+b.projection,uPct=_gbPct(b.actuals,funds),ePct=_gbPct(eoy,funds);
+  var eoy=b.actuals+b.projection,same=o.pull.matches,pl=same?'':' ('+esc(o.pull.label)+')';
+  var uPct=same?_gbPct(b.actuals,funds):null,ePct=same?_gbPct(eoy,funds):null;
   head+='<div class="text-xs text-zinc-400">Actuals through '+esc(thru)+' · Budget app, pulled '+esc(String(b.pulled_at||'').slice(0,10))+'</div></div>';
-  rows+='<tr class="border-t border-zinc-200"><td '+lbl+' title="Booked in Tally to this grant, '+esc(thru)+' and before.">Actuals to date</td><td '+num+'>'+esc(money(b.actuals,'INR'))+'</td><td class="py-1 pl-4 text-right">'+_gbPctCell(uPct)+'</td><td class="py-1 pl-2 text-xs text-zinc-400">utilised · '+lapsed+'% of the year gone</td></tr>'+
-    '<tr><td '+lbl+' title="Actuals plus the Budget app\u2019s projection for the months not yet closed.">Year-end (projected)</td><td '+num+'>'+esc(money(eoy,'INR'))+'</td><td class="py-1 pl-4 text-right">'+_gbPctCell(ePct,ePct>100)+'</td><td class="py-1 pl-2 text-xs text-zinc-400">of funds</td></tr>';
+  rows+='<tr class="border-t border-zinc-200"><td '+lbl+' title="Booked in Tally to this grant, '+esc(thru)+' and before.">Actuals to date'+pl+'</td><td '+num+'>'+esc(money(b.actuals,'INR'))+'</td>'+(same?'<td class="py-1 pl-4 text-right">'+_gbPctCell(uPct)+'</td><td class="py-1 pl-2 text-xs text-zinc-400">utilised · '+lapsed+'% of the year gone</td>':'')+'</tr>'+
+    '<tr><td '+lbl+' title="Actuals plus the Budget app\u2019s projection for the months not yet closed.">Year-end (projected)'+pl+'</td><td '+num+'>'+esc(money(eoy,'INR'))+'</td>'+(same?'<td class="py-1 pl-4 text-right">'+_gbPctCell(ePct,ePct>100)+'</td><td class="py-1 pl-2 text-xs text-zinc-400">of funds</td>':'')+'</tr>';
   var h='<div class="card ring-soft p-5 mb-4">'+head+'<table class="text-sm"><tbody>'+rows+'</tbody></table>';
+  if(!same)h+='<div class="mt-3 text-sm rounded-lg px-3 py-2 bg-zinc-50 text-zinc-600">The Budget app\u2019s figures here are still for '+esc(o.pull.label)+', so they are not measured against the '+esc(o.year.label)+' budget above.</div>';
   // What the year-end figure means for this grant's money, by its utilisation rule.
   var gap=funds-eoy;
   if(ePct!=null&&ePct<100){
     var lost=/full/i.test(g.utilisation||'');
     h+='<div class="mt-3 text-sm rounded-lg px-3 py-2 '+(lost?'bg-amber-50 border border-amber-200 text-amber-900':'bg-zinc-50 text-zinc-600')+'">'+
       esc(money(gap,'INR'))+' projected unspent at year end'+(lost?' — this grant\u2019s rule is Full utilisation, so unspent money is lost.':(/carry/i.test(g.utilisation||'')?', to carry forward.':'.'))+'</div>';
-  }else if(_gbOver(eoy,funds))h+='<div class="mt-3 text-sm rounded-lg px-3 py-2 bg-red-50 border border-red-200 text-red-800">Projected to overspend by '+esc(money(-gap,'INR'))+'.</div>';
-  if(Math.abs((b.funds||0)-funds)>1)h+='<div class="mt-2 text-xs text-zinc-500">The Budget app holds '+esc(money(b.funds,'INR'))+' for this grant; the % above are against the CRM\u2019s '+esc(money(funds,o.cur))+'.</div>';
+  }else if(same&&_gbOver(eoy,funds))h+='<div class="mt-3 text-sm rounded-lg px-3 py-2 bg-red-50 border border-red-200 text-red-800">Projected to overspend by '+esc(money(-gap,'INR'))+'.</div>';
+  if(same&&Math.abs((b.funds||0)-funds)>1)h+='<div class="mt-2 text-xs text-zinc-500">The Budget app holds '+esc(money(b.funds,'INR'))+' for this grant; the % above are against the CRM\u2019s '+esc(money(funds,o.cur))+'.</div>';
   // Donor line items: the line budget is the Budget app's (the donor's), not editable here.
   var lines=(b.lines||[]).filter(function(l){return l.funds||l.actuals||l.projection;});
   if(lines.length){
@@ -71,7 +76,7 @@ function _grantBudgetHtml(b,o){
     var tot={line:'Total',funds:b.funds||0,actuals:b.actuals||0,projection:b.projection||0};
     var u={unit:pageUnit(lines.concat(tot).map(function(l){return Math.max(l.funds,l.actuals+l.projection);}))},M=function(v){return esc(fmtMoney(v,'INR',u));};
     var sum=function(l){return l.actuals+l.projection;},gapOf=function(l){return sum(l)-l.funds;};   // over budget is positive
-    h+='<div class="mt-5 text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Line items</div>'+table([
+    h+='<div class="mt-5 text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-1">Line items'+pl+'</div>'+table([
       {label:'Line item',kind:'lead',cell:function(l){return esc(l.line||'(grant level)');}},
       {label:'Committed Budget',kind:'num',cell:function(l){return M(l.funds);}},
       {label:'Actuals'+(thru?' (till '+thru+')':''),sub:b.months_closed?b.months_closed+' of 12 months, FY'+String(b.fy||'').slice(-2):'',kind:'num',cell:function(l){return M(l.actuals);}},

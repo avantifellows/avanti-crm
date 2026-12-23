@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import flag_engine
 import flag_suppressions
+import giving_export
 import webdb
 from apierrors import UserError
 
@@ -149,6 +150,9 @@ def grant_core(user, grant_id: str) -> dict:
     acct = next((a for a in server._rows("accounts")
                  if (a.get("account_name") or "") == acct_name), None)
     return {"grant": g, "utilised": server._gmu.view(g, server._funds_available),
+            # The year the Budget box shows and saves to, and whether the pull is for that year.
+            "this_year": giving_export.this_year(g.get("entity")),
+            "pull_year": server._bu.pull_year(g.get("entity")),
             "account_id": acct.get("account_id") if acct else "",
             "account_name": acct_name,
             # The grant's FR POC IS the account's (see server._grant_fr_poc): sent alongside so

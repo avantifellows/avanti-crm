@@ -254,7 +254,7 @@ in Renewal), not in a bar at the top.
 **The account page is one column too (18 Dec 2026)** (`renderDonor` / `_drawDonor`,
 `apps_script/modules/account_page.js`): header (name, stage and engagement chips, a meta line
 with type · funder type · FR POC · Board POC · location · last contact, and **one summary line of
-links**, *Given · live grants and FY27 available · open ask · next task*, that replaced the five KPI
+links**, *Given · live grants and this year's available · open ask · next task*, that replaced the five KPI
 tiles; Drive / Merge / Archive or Unarchive beside the name, which is itself click-to-edit) → **Needs attention** (grouped by grant, below) →
 **Tasks** (the task card `id="dTasks"`) → **Details** (a three-column grid,
 each label above its control, one column on a phone; the rare fields under *Show 3 more fields*) → **People** (the contacts table with the Role dropdown, + Contact and Assign

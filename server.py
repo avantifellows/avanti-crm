@@ -3010,8 +3010,8 @@ def getDonorFull(user, accId):
     p = getDonorProfile(user, accId)
     # Same two budget-app warnings the Giving list carries, on the account's own grant rows.
     _bc, _bcm = grant_budget_flags.context(_CC_FY)
-    p["grants"] = [dict(g, budget_flags=grant_budget_flags.flags(   # money: Received and Pending (grant_money)
-        g, _grant_phase(g.get("status")), _funds_available(g, _CC_FY_YEAR), _bc, _bcm), money=grant_money.summary(g))
+    p["grants"] = [dict(g, budget_flags=grant_budget_flags.flags(   # money: Received and Pending (grant_money); this_year: per grant, the entities' years differ
+        g, _grant_phase(g.get("status")), _funds_available(g, _CC_FY_YEAR), _bc, _bcm), money=grant_money.summary(g), this_year=giving_export.this_year(g.get("entity")))
         for g in p.get("grants", [])]
     p["todos"] = getTodos(user, accId)
     p["activity"] = getActivity(user, accId)

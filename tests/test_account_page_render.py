@@ -85,7 +85,8 @@ def _render(payload: dict, tab: str | None = None, readonly: bool = False, extra
 
 def _grant(gid, name, status, **kw):
     g = {"grant_id": gid, "grant_name": name, "grant_code": "EXF-" + gid, "status": status,
-         "entity": "AF India", "currency": "INR", "fy27_amount": "500000", "archived": ""}
+         "entity": "AF India", "currency": "INR", "fy27_amount": "500000", "archived": "",
+         "this_year": {"nn": 27, "label": "FY27"}}     # server.getDonorFull adds it (giving_export.this_year)
     g.update(kw)
     return g
 

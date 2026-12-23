@@ -1190,7 +1190,11 @@ different calendars: AF USA = calendar year** (the `fyNN_amount` column means
 `giving_export.today()`, feeds `current_year` / `year_of` (which column) and `year_bounds`
 (which gift dates), so AF USA rolls to `fy27` on 1 Jan and AF India to `fy28` on 1 Apr, and the
 grant column, the donation windows (`_giving_maps`, `_fy_windows`) and the labels can't
-disagree. The test suite pins the clock to 15 Dec 2026 (`tests/conftest.py`);
+disagree. The grant page's Budget box, the account page's *available* figures and
+`priorities._uncommitted_grants` use the same clock through `giving_export.this_year(entity)`
+(`{nn, label}`): the server sends it with each grant (`this_year` in `grant_core` and
+`getDonorFull`) and the pages never work a year out. The account page totals per label, so an
+account with grants from both entities never shows one year's name on a mixed total. The test suite pins the clock to 15 Dec 2026 (`tests/conftest.py`);
 `tests/test_giving_year_roll.py` moves it across both roll-overs. Cost Centres is the
 deliberate exception: it follows `_CC_FY_YEAR`, the Budget app's export year.
 `getPipeline` reads the entity-correct column (`_gfield`), and the
@@ -4167,6 +4171,12 @@ a clean fraction of commitment (per-grant ratio 10–33×) and the % column alre
 The donor line-item → canonical-head mapping (plan §2–3) shipped in the **Budgets** module below.
 
 ## Grant budget and utilisation (`budget_utilisation.py` — Dec 2026)
+**Whose year.** The budget is for the entity's current year (`this_year`); the pull is for
+`budget_utilisation.FY`, bumped by hand each April. `pull_year(entity)` says whether they are the same
+twelve months. When they are not (AF India from 1 April until the bump), the box marks the pull's
+figures with their own year and shows no percentages, overspend or unspent note. AF USA grants are not
+in the pull, so theirs stay hand-entered, with the as-of date's year.
+
 The grant page's **Budget and utilisation** section (`apps_script/modules/grant_budget.js`,
 `_grantBudgetHtml`, section key `funds`) sets the grant's own budget (the CRM's `fyNN_amount` +
 `fyNN_carry`) against **actuals** (Tally, to the last closed month) and the **year-end** figure (actuals +

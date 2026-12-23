@@ -15,6 +15,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 import corpus
+import giving_export
 import org_config
 import server
 import datastore
@@ -163,8 +164,9 @@ def _uncommitted_grants() -> list[dict]:
         if grant_funnel.bucket(g.get("status"), f) != "pipeline":
             continue
         cur = (g.get("currency") or "INR").strip() or "INR"
+        yr = giving_export.this_year(g.get("entity"))     # per grant: the two entities' years differ
         try:
-            amt = float(str(g.get("fy27_amount") or 0).replace(",", "") or 0)
+            amt = float(str(g.get("fy%d_amount" % yr["nn"]) or 0).replace(",", "") or 0)
         except ValueError:
             amt = 0.0
         if amt < UNCOMMITTED_MIN.get(cur, 1e7):
@@ -174,7 +176,7 @@ def _uncommitted_grants() -> list[dict]:
         from formatting import money
         out.append(_norm({
             "owner": g.get("fr_poc", ""), "account_id": aid,
-            "text": f"Close {acc}: {money(amt, cur)} uncommitted ({g.get('grant_name', '')[:40]})",
+            "text": f"Close {acc}: {money(amt, cur)} uncommitted for {yr['label']} ({g.get('grant_name', '')[:40]})",
         }, kind="uncommitted"))
     return out
 

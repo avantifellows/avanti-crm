@@ -180,6 +180,12 @@ the grant's **MoU status** (the MoU summary stays in its own box).
   - **Year-end (projected)** is actuals plus the Budget app's projection for the months not yet
     closed, as a % of funds.
 
+  The year is the current one, and it changes by itself: AF USA on 1 January, AF India on 1 April. An
+  amount you type is saved under the year in the heading. The Budget app's figures can move to the new
+  year later than the budget does. Until they do, they are marked with their own year, *Actuals to date
+  (FY27)*, and no percentages are shown, because last year's spending says nothing about this year's
+  budget.
+
   Under them: a note of the money **projected unspent** at year end (amber when the grant's
   utilisation rule is *Full utilisation*, because that money is lost), or of a projected
   **overspend**; a **Line items** table (below); and **Expense heads** (staff, travel, books…) with

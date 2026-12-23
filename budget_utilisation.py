@@ -294,6 +294,18 @@ def fy_year(fy: str = FY) -> int:
     return int(fy[-2:])
 
 
+def pull_year(entity, fy: str = FY) -> dict:
+    """{label, matches}: the year the pull's figures are for, and whether that is the year the
+    grant page shows a budget for (giving_export.year_of). The pull is always one April-March
+    year, bumped by hand (FY above), so from 1 April until that bump an AF India grant's FY28
+    budget sits beside FY27 actuals; an AF USA budget is a calendar year and never matches.
+    The page then names the pull's year and shows no percentages."""
+    import giving_export as ge
+    nn = fy_year(fy)
+    return {"label": ge.year_label("AF India", nn),
+            "matches": ge.year_bounds(entity, ge.year_of(entity)) == ge.year_bounds("AF India", nn)}
+
+
 def utilised_context(fy: str = FY) -> dict:
     """Built ONCE per list request (server.getPipeline): every pulled grant by CRM code, the
     pull's year and its actuals cut-off. Empty `by_code` before the first pull."""

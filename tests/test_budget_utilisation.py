@@ -142,8 +142,8 @@ def _line_table(lines, as_html=False, **over):
               "projection": sum(l[3] for l in lines), "heads": [], "check": None,
               "lines": [dict(zip(("line", "funds", "actuals", "projection"), l)) for l in lines]}, **over)
     js = _LINES_STUBS + "".join((mods / f).read_text() + "\n" for f in ("fmt.js", "ui_table.js", "grant_budget.js"))
-    js += ("console.log(_grantBudgetHtml(" + json.dumps(b) + ",{g:{fy27_amount:'1000000'},id:'GR-EXF',cur:'INR',curY:27,"
-           "yl:function(y){return 'FY'+y;}}));")
+    js += ("console.log(_grantBudgetHtml(" + json.dumps(b) + ",{g:{fy27_amount:'1000000'},id:'GR-EXF',cur:'INR',"
+           "year:{nn:27,label:'FY27'},pull:{label:'FY27',matches:true}}));")
     html = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
     if as_html:
         return html
