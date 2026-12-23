@@ -95,3 +95,55 @@ def test_name_fills_only_when_it_is_the_email_address(crm_full):
     with webdb._conn() as c:
         assert c.execute("SELECT full_name FROM contacts WHERE contact_id='C-1'").fetchone()[0] == "Leela Nair"
     assert "full_name" not in se.apply("C-1", {"full_name": "Someone Else"})   # a real name stays
+
+
+def _payload(body):
+    return {"payload": {"mimeType": "text/plain", "body": {"data": base64.urlsafe_b64encode(body.encode()).decode()}}}
+
+
+class _Gmail:
+    """Serves messages by id, and fails the test on any search."""
+    def __init__(self, box, msgs, opened):
+        self.box, self.msgs, self.opened = box, msgs, opened
+
+    def users(self):
+        return self
+
+    messages = users
+
+    def list(self, **k):
+        pytest.fail("searched a mailbox")
+
+    def get(self, userId, id, format):
+        self.opened.append((self.box, id))
+        self.hit = self.msgs[id]
+        return self
+
+    def execute(self):
+        return self.hit
+
+
+def test_only_stored_donor_mail_is_opened_and_never_searched(crm_full, monkeypatch):
+    import pandas as pd
+    import email_common
+    import gmail_pull
+    import webdb
+    people = {"C-SIG1": "jane@donor.test", "C-SIG2": "private@else.test", "C-SIG3": "nomail@else.test"}
+    for cid, mail in people.items():
+        webdb.insert("contacts", {"contact_id": cid, "full_name": mail, "primary_email": mail,
+                                  "created_by": "t", "created_at": webdb.now_iso()})
+    row = {"is_sent": 0, "to_recipients": "asha@example.org", "cc_recipients": ""}
+    with webdb._conn() as c:
+        pd.DataFrame([
+            {**row, "message_id": "new", "ts": "2026-12-20", "sender": "Jane@donor.test", "viewing_user": "asha", "matched_account_ids": "ACC-1"},
+            {**row, "message_id": "old", "ts": "2026-12-01", "sender": "jane@donor.test", "viewing_user": "ravi", "matched_account_ids": "ACC-1"},
+            {**row, "message_id": "priv", "ts": "2026-12-21", "sender": "private@else.test", "viewing_user": "ravi", "matched_account_ids": ""},
+        ]).to_sql("emails", c, if_exists="replace", index=False)
+    opened, asked = [], []
+    msgs = {"asha": {"new": _payload("> only a quote")}, "ravi": {"old": _payload(BODY), "priv": _payload(BODY)}}
+    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: [(b, b) for b in ("asha", "ravi", "meera")])
+    monkeypatch.setattr(gmail_pull, "service_from_user_token", lambda path: _Gmail(path, msgs[path], opened))
+    monkeypatch.setattr(se, "parse_signatures", lambda batch: asked.extend(batch) or {})
+    assert se.run(dry_run=True)["looked"] == 1
+    assert opened == [("asha", "new"), ("ravi", "old")]          # newest first; the older one had the signature
+    assert [a["email"] for a in asked] == ["jane@donor.test"] and "Corporate Philanthropy Manager" in asked[0]["signature"]

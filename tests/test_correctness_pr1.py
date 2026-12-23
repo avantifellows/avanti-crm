@@ -2,7 +2,7 @@
 
 Each test is a way the CRM wrote false data or hid a failure:
   * the overlay let a BLANK pipeline value replace a stored summary / last-contact date;
-  * find_last_contact marked real contacts Inactive when a Gmail search failed;
+  * find_last_contact marked real contacts Inactive when a Gmail search failed (it reads stored mail now);
   * Mailchimp created contacts with a raw insert (no saveRecord) and rewrote every match nightly;
   * pipeline steps 0a / 9 / 9b could fail and the run still went green;
   * the backup's prune swallowed every delete failure.
@@ -37,30 +37,6 @@ def test_a_blank_overlay_value_never_hides_a_stored_one(crm_full, monkeypatch):
     assert a["summary"] == "Stored summary" and a["last_contact_on"] == "2026-11-01"
 
 
-class _Box:
-    def __init__(self, hits=None, boom=False):
-        self.hits, self.boom = hits or {}, boom
-
-    def users(self):
-        return self
-
-    def messages(self):
-        return self
-
-    def list(self, userId, q, maxResults):
-        if self.boom:
-            raise RuntimeError("gmail 503")
-        email = q.split("from:")[1].split()[0]
-        self._out = {"messages": [{"id": email}]} if email in self.hits else {}
-        return self
-
-    def get(self, userId, id, format, metadataHeaders):
-        self._out = {"internalDate": str(self.hits[id])}
-        return self
-
-    def execute(self):
-        return self._out
-
 
 def _individual(cid, email):
     webdb.insert("accounts", {"account_id": "ACC-" + cid, "account_name": "Person " + cid,
@@ -69,26 +45,34 @@ def _individual(cid, email):
                               "primary_email": email, "created_by": "t", "created_at": webdb.now_iso()})
 
 
-def test_a_failed_search_never_marks_a_contact_inactive(crm_full, monkeypatch):
-    import find_last_contact as flc
-    _individual("C-IND-1", "one@x.test")
-    monkeypatch.setattr(flc, "MAILBOXES", ["owner", "meera"])
-    monkeypatch.setattr(flc, "_services", lambda: [("owner", _Box()), ("meera", _Box(boom=True))])
-    res = flc.run()
-    assert res["inactive"] == 0 and res["unsure"] == 1 and res["errors"] == 1
-    assert not (webdb.one("contacts", "contact_id", "C-IND-1").get("comm_status") or "")
+def _stored_mail(*rows):
+    import pandas as pd
+    with webdb._conn() as c:
+        pd.DataFrame([{"message_id": f"m{i}", "ts": ts, "sender": frm, "to_recipients": to, "cc_recipients": "",
+                       "matched_account_ids": acc} for i, (ts, frm, to, acc) in enumerate(rows)]
+                     ).to_sql("emails", c, if_exists="replace", index=False)
 
 
-def test_inactive_needs_every_mailbox(crm_full, monkeypatch):
+def test_last_contact_comes_from_stored_donor_mail_and_only_moves_forward(crm_full, monkeypatch):
+    import email_common
     import find_last_contact as flc
-    _individual("C-IND-2", "two@x.test")
-    monkeypatch.setattr(flc, "MAILBOXES", ["owner", "meera"])
-    monkeypatch.setattr(flc, "_services", lambda: [("owner", _Box())])        # meera's token is gone
-    res = flc.run()
-    assert res["inactive"] == 0 and res["missing_mailboxes"] == ["meera"]
-    monkeypatch.setattr(flc, "_services", lambda: [("owner", _Box()), ("meera", _Box())])
-    assert flc.run()["inactive"] == 1
-    assert webdb.one("contacts", "contact_id", "C-IND-2")["comm_status"] == "Inactive"
+    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: pytest.fail("opened a mailbox"))
+    for cid, mail in (("C-IND-1", "one@x.test"), ("C-IND-2", "two@x.test"), ("C-IND-3", "three@x.test")):
+        _individual(cid, mail)
+    webdb.update_fields("contacts", "contact_id", "C-IND-2", {"last_contact_on": "2026-12-20"})
+    _stored_mail(("2026-12-01 10:00:00+00:00", "one@x.test", "asha@example.org", "ACC-C-IND-1"),
+                 ("2026-12-09 10:00:00+00:00", "asha@example.org", "one@x.test", "ACC-C-IND-1"),
+                 ("2026-12-10 10:00:00+00:00", "two@x.test", "asha@example.org", "ACC-C-IND-2"),
+                 ("2026-12-11 10:00:00+00:00", "three@x.test", "asha@example.org", ""))      # matched no account
+    before = webdb.one("contacts", "contact_id", "C-IND-1").get("last_contact_on") or ""
+    assert flc.run(dry_run=True)["updated"] == 1
+    assert (webdb.one("contacts", "contact_id", "C-IND-1").get("last_contact_on") or "") == before
+    assert flc.run()["updated"] == 1
+    got = {c: webdb.one("contacts", "contact_id", c) for c in ("C-IND-1", "C-IND-2", "C-IND-3")}
+    assert got["C-IND-1"]["last_contact_on"] == "2026-12-09" and got["C-IND-1"]["comm_status"] == "Active"
+    assert got["C-IND-2"]["last_contact_on"] == "2026-12-20"                  # an older email never moves it back
+    assert not got["C-IND-3"].get("last_contact_on") and got["C-IND-3"].get("comm_status") != "Inactive"
+    assert flc.run()["updated"] == 0
 
 
 def _mc_people(*emails):

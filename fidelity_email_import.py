@@ -306,12 +306,12 @@ def import_report(text: str, report_no: str, filename: str) -> dict:
 def run(days: int = LOOKBACK_DAYS, reconcile: bool = False) -> dict:
     """Read the oldest new Grant Details Report in the last `days` → DAF gifts. Returns
     {reports, inserted, already_read, waiting, imported: [...], errors: [...]} and, when the
-    report failed, error (a one-line summary for the Pull latest toast). With reconcile=True,
+    report failed, error (a one-line summary for the page). With reconcile=True,
     finishes with reconcile_only.run.
 
     One report per run: on 6 Nov 2026 the second passcode of a run never arrived, so the second
     report failed (and would have failed the money chain) while nothing was wrong. The others
-    wait for the next run (`waiting`), six hours later or the next ⟳ Pull latest."""
+    wait for the next press of the search (`waiting`)."""
     import gcs_sync
     if gcs_sync._read_only():
         return {"skipped": "staging: never sends passcode emails or writes imports"}
@@ -327,7 +327,7 @@ def run(days: int = LOOKBACK_DAYS, reconcile: bool = False) -> dict:
             for name, data in decrypt(svc, _portal_link(svc, rep["msg_id"]), used):
                 imported.append(import_report(data.decode("utf-8-sig", "replace"),
                                               rep["report_no"], name))
-        except Exception as e:  # noqa: BLE001 — reported in the result; the cron step exits 1
+        except Exception as e:  # noqa: BLE001 — reported in the result; the search is shown as failed
             traceback.print_exc()
             errors.append({"report_no": rep["report_no"], "date": rep["date"],
                            "error": f"{type(e).__name__}: {e}"})

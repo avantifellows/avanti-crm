@@ -591,7 +591,7 @@ def test_an_account_may_have_more_than_one_drive_root():
                                                   "ROOT-A2": "ACC-A"}
 
 
-# ---- the nightly task: three ways it would silently do nothing -------------------------
+# ---- the nightly task: ways it would silently do nothing -------------------------
 def _task_body():
     import pathlib
     return (pathlib.Path(__file__).parent.parent / "vm/cron/tasks/doc_sweep.sh").read_text()
@@ -602,32 +602,10 @@ def _executed_lines():
             if ln.strip() and not ln.strip().startswith("#")]
 
 
-def test_the_nightly_task_rescans():
-    """The mailbox scan is cached per mailbox in ~/doc_sweep_state.json with no notion of when it
-    ran. Without --rescan the nightly replays the FIRST night's hits forever and quietly stops
-    finding new mail — no error, just a gather that never grows."""
-    gather = [ln for ln in _executed_lines() if "--gather" in ln]
-    assert gather and all("--rescan" in ln for ln in gather)
-
-
 def test_the_nightly_task_points_at_the_canonical_db():
     """Bare, webdb reads data/tables/crm.sqlite — a stale mirror whose grants all have a blank
     status — so gap_map() returns nothing and the run prints a confident '0 open field(s)'."""
     assert any("AVANTI_SQLITE_PATH=/data/crm.sqlite" in ln for ln in _executed_lines())
-
-
-def test_link_runs_before_gather():
-    """A gathered file has no description until the hourly classifier reads it, so gathering
-    first and linking second would link nothing on the night it matters."""
-    body = _task_body()
-    assert body.index("--link") < body.index("--gather")
-
-
-def test_the_gather_is_bounded():
-    """~970MB box, and the web app holds most of it; the backfill that built this corpus was run
-    on a laptop for that reason."""
-    assert any("--limit" in ln for ln in _executed_lines() if "--gather" in ln)
-    assert any("--since-days 3" in ln for ln in _executed_lines())
 
 
 def test_the_task_is_in_the_nightly_chain():

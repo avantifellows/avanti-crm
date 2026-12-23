@@ -13,7 +13,7 @@ CHAIN=money
 T="$(dirname "$0")/../tasks"
 
 # Every step is FENCED (guard.sh): a failure is recorded and the chain carries on, then fails at
-# the end. One feed's outage (Chase FC, Razorpay, Microsoft's encrypted-mail page for Fidelity)
+# the end. One feed's outage (Chase FC, Razorpay)
 # used to stop every step behind it, so a bank-feed hiccup also skipped Stripe and the reconcile.
 fenced bank_pull "$T/bank_pull.sh"
 fenced razorpay  "$T/razorpay_pull.sh"
@@ -37,7 +37,7 @@ fenced fundraiser_digest ./venv/bin/python -m housekeeping step fundraiser_diges
 fenced chariot   "$T/chariot_pull.sh"
 fenced reconcile "$T/reconcile.sh"
 fenced receipts  "$T/receipts_autogen.sh"
-# Last: it reconciles itself when it adds gifts.
-fenced fidelity  "$T/fidelity_pull.sh"
+# No step here opens a mailbox (Dec 2026): 80G receipts and Fidelity reports that arrive by email are
+# searched for only when an admin presses it (mail_searches.py).
 
 chain_ok

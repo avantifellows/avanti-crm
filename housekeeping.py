@@ -83,7 +83,7 @@ def _server():
 
 def _80g():
     import india_80g_receipts
-    return {k: v for k, v in india_80g_receipts.run(apply_changes=True).items() if not k.startswith("_")}
+    return {k: v for k, v in india_80g_receipts.run(apply_changes=True, mail=False).items() if not k.startswith("_")}
 
 
 def _stories():

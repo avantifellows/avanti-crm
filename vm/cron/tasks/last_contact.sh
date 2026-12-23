@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Refresh last-contact dates from the configured staff Gmail mailboxes.
+# Keep last-contact dates from the donor emails the pipeline stored tonight. Opens no mailbox.
 set -e
 . "$(dirname "$0")/../lib.sh"
 echo "=== $(date -u) last_contact ==="

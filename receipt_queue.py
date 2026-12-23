@@ -248,14 +248,26 @@ def _find_one_name(svc, name: str) -> dict | None:
     return {"date": _when(h), "to": h.get("to", "")}
 
 
+def _sending_mailbox() -> tuple[list, list]:
+    """([(token_path, label)], errors) for the mailbox every receipt is sent from (receipts.SENDER_EMAIL),
+    the only one this check reads (Dec 2026; it searched every staff inbox before). Not connected is an
+    error, so nothing gets marked missing for a mailbox nobody looked in."""
+    import discovery_owner
+    import email_common
+    import receipts
+    slug = discovery_owner.mailbox_slug(receipts.SENDER_EMAIL)
+    box = [(p, label) for p, label in email_common.discover_user_tokens("token") if label == slug]
+    return box, [] if box else [{"mailbox": slug, "error": "not connected"}]
+
+
 def _find_sent(names: dict) -> tuple[dict, list]:
     """{donation_id: {date, to, mailbox}} for each name found in a mailbox, plus per-mailbox
     errors. Stops looking for a receipt once one mailbox has it. The newest matching email wins
     (Gmail lists newest first)."""
-    import email_common
     import gmail_pull
-    found, errors = {}, []
-    for token_path, label in email_common.discover_user_tokens("token"):
+    found = {}
+    boxes, errors = _sending_mailbox()
+    for token_path, label in boxes:
         todo = [(d, n) for d, n in names.items() if n and d not in found]
         if not todo:
             break
@@ -341,7 +353,6 @@ def _find_sent_to_donor(items: list[dict]) -> tuple[dict, list]:
     One search per (mailbox, chunk of donor addresses), from the chunk's earliest gift; each hit
     is credited to the chunk's addresses on its To/Cc line (the per-gift window is applied below).
     A hit naming none of them falls back to one search per address for that chunk."""
-    import email_common
     import gmail_pull
     from datetime import datetime, timedelta
     by_addr: dict[str, list[dict]] = {}
@@ -351,6 +362,7 @@ def _find_sent_to_donor(items: list[dict]) -> tuple[dict, list]:
             by_addr.setdefault(a, []).append(it)
     addrs = sorted(by_addr)
     hits: dict[str, list[dict]] = {}
+    boxes, _ = _sending_mailbox()                # "not connected" is _find_sent's to report, once
     errors = []
 
     def _search(svc, label, chunk: list[str]) -> bool:
@@ -375,7 +387,7 @@ def _find_sent_to_donor(items: list[dict]) -> tuple[dict, list]:
                                                "subject": h.get("subject", "")})
         return stray
 
-    for token_path, label in email_common.discover_user_tokens("token"):
+    for token_path, label in boxes:
         try:
             svc = gmail_pull.connect(token_path)
             for i in range(0, len(addrs), _ADDR_CHUNK):
@@ -430,7 +442,7 @@ def autogenerate(since=AUTOGEN_SINCE) -> dict:
 
 
 def check_sent(user, since="") -> dict:
-    """Run the check (the job's body: Check email, and nightly as the system). Each filed receipt
+    """Run the check (the job's body: Verify sends). Each filed receipt
     not yet confirmed is looked up; the result goes in receipt_verified ("found <date> in
     <mailbox>" / "missing (checked <date>)"). Found but not marked sent → receipt_sent_at = the
     email's date. Marked sent but found nowhere → reported and marked missing; never un-sent.
@@ -477,7 +489,8 @@ def check_sent(user, since="") -> dict:
 
 
 def startReceiptEmailCheck(user, since=""):
-    """Start check_sent as a background job → {job_id}; poll getReceiptEmailCheck. Editors only."""
+    """Start check_sent as a background job → {job_id}; poll getReceiptEmailCheck. Editors only,
+    and only when pressed. It reads one mailbox, the one the CRM sends receipts from."""
     import threading
     import uuid
     import server

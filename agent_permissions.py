@@ -105,7 +105,8 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                     "syncStudentStories", "addInstruction", "rereadStoryPhotos", "promoteDiscoveries",
                     "reclassifyDonorFiles", "rescreenRejectedContacts", "mergeHighConfidenceDuplicates",
                     "migrateGrantFunnel", "migrateLocationsToGeoname",
-                    "seedDonorFiles", "undoLearntDomains"})),
+                    "seedDonorFiles", "undoLearntDomains",
+                    "listMailSearches", "runMailSearch"})),   # staff mailboxes: mail_searches.py
     "admin_settings": ("Admin settings", "Dropdown lists, the AI-summary switch, sync and token status, "
                        "Discord suggestions, test DMs, the profiler, deploy status, this grid (read)",
                        frozenset({A}), frozenset({

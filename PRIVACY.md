@@ -33,12 +33,18 @@ Excluded automatically:
   1:1 correspondence is never read
 
 **Email signatures (Oct 2026).** For a contact with a blank job title, organisation or LinkedIn,
-the nightly job reads the **newest message that person sent** to a connected inbox, in memory, cuts
+the nightly job takes the **newest donor email from them that the CRM already keeps** and opens that one
+message, in memory. It does not search inboxes, and mail the CRM did not keep is never opened. It cuts
 it down to its last lines (the signature), and asks the model for the title, organisation, LinkedIn,
 phone and location written there. Only those fields are kept, filling blanks and never overwriting
 what the team typed; the message itself is not stored. A phone number goes to the admin-only phone
 table, not the shared contact. `signature_checks` records that an address was looked at, and when,
 so it isn't read again for 120 days (`signature_enrich.py`).
+
+**Paperwork searches (Dec 2026).** An admin can search connected mailboxes for 80G receipts, cheque scans,
+Fidelity reports, the weekly donation report and grant documents. These can open
+one-to-one emails and save the matching attachments to Drive. None runs on a timer, and each run is logged
+with who started it (`mail_searches.py`; docs/help/search-email-paperwork.md).
 
 **LinkedIn profiles (Oct 2026).** For contacts we are meeting, the team saves the person's public
 LinkedIn profile ("Save to PDF") and profile photo into the CRM's private storage bucket
@@ -71,7 +77,7 @@ From each staff member's Google Contacts, once they grant the Contacts permissio
 
 - Email body beyond the ~200-char snippet (a contact's signature lines are read in memory to fill
   blank fields, and not stored; see above)
-- Attachments (filename only, never contents)
+- Attachments (filename only), except those the paperwork searches above are looking for
 - Drive, or anything else outside Gmail, Calendar and Contacts
 - Discord DMs
 - Anything from inboxes whose owner hasn't authorized

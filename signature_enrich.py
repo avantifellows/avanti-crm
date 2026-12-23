@@ -5,9 +5,12 @@ an address and nothing else: one contact sat for three weeks as a bare name alth
 email she sent said "Corporate Philanthropy Manager, <her firm>" under it. 3,745 of 4,294 live contacts
 had no job title in Oct 2026.
 
-HOW. For each contact: find the newest message they sent to any connected staff inbox (`from:` search,
-one message), take the plain-text body, cut the quoted history, keep only the last lines (the
-signature), and ask the model for the fields in it. Several signatures go to the model per call.
+HOW. Only emails the CRM already keeps are read: the `emails` rows the nightly pull stored and matched to
+an account (Dec 2026; before that this searched every inbox with `from:`). For each contact: take the
+newest such email they sent, open that one message by its id in the inbox it was stored from, cut the
+quoted history, keep only the last lines (the signature), and ask the model for the fields in it. The
+message has to be opened because the CRM stores Gmail's preview, not the body. Several signatures go to
+the model per call.
 
 PRIVACY. The body is read in memory for that moment only. Nothing of it is stored: only the fields the
 model returns, on the contact, plus a row in `signature_checks` recording that the address was looked
@@ -95,19 +98,22 @@ def signature_block(body: str) -> str:
     return "\n".join(lines[-SIG_LINES:])[-SIG_CHARS:]
 
 
-def find_signature(services: list, email: str) -> str:
-    """The signature from the newest message `email` sent to any connected inbox ("" if none)."""
-    for svc in services:
+COPIES = 3               # stored emails to try per person: the newest may be a one-line phone reply
+
+
+def find_signature(service, stored: list[tuple[str, str]], email: str) -> str:
+    """The signature from the newest stored email `email` sent ("" if none). `stored` is
+    [(mailbox, message id)], newest first; `service(mailbox)` is that inbox, or None."""
+    for box, mid in stored[:COPIES]:
+        svc = service(box)
+        if svc is None:
+            continue
         try:
-            res = svc.users().messages().list(userId="me", q=f"from:{email}", maxResults=1).execute()
-            msgs = res.get("messages") or []
-            if not msgs:
-                continue
-            m = svc.users().messages().get(userId="me", id=msgs[0]["id"], format="full").execute()
+            m = svc.users().messages().get(userId="me", id=mid, format="full").execute()
             sig = signature_block(_plain_text(m.get("payload") or {}))
             if sig:
                 return sig
-        except Exception as e:  # noqa: BLE001 — one inbox failing must not stop the others
+        except Exception as e:  # noqa: BLE001 — one message (deleted since, say) must not stop the others
             logging.warning("[signature] %s: %s", email, str(e)[:160])
     return ""
 
@@ -203,7 +209,7 @@ def apply(cid: str, found: dict, dry_run: bool = False) -> dict:
 
 # ---------------------------------------------------------------- the nightly run
 def _due(limit: int, recent_days: int) -> list[dict]:
-    """Contacts to look at: new ones first, then backlog by latest email from them; skips
+    """Contacts with a stored donor email from them: new ones first, then backlog by latest email; skips
     addresses checked within RECHECK_DAYS and ones with every field already filled."""
     ensure_table()
     now = datetime.now(timezone.utc)
@@ -217,34 +223,43 @@ def _due(limit: int, recent_days: int) -> list[dict]:
             "  AND (IFNULL(c.job_title,'') = '' OR IFNULL(c.organisation,'') = '' OR IFNULL(c.linkedin,'') = '' "
             "       OR IFNULL(c.full_name,'') = '' OR c.full_name LIKE '%@%') "
             "  AND (s.email IS NULL OR s.checked_at < ?)", (recheck,))]
-        last_mail = {}
+        stored: dict[str, list] = {}
         if c.execute("SELECT 1 FROM sqlite_master WHERE name='emails'").fetchone():
-            last_mail = {r[0]: r[1] for r in c.execute(
-                "SELECT lower(sender), max(ts) FROM emails WHERE IFNULL(is_sent,0) = 0 GROUP BY lower(sender)")}
-    rows = [r for r in rows if not r["email"].endswith(("@avantifellows.org", "@avantifellowsusa.org"))]
+            for r in c.execute("SELECT lower(sender), ts, viewing_user, message_id FROM emails "
+                               "WHERE IFNULL(is_sent,0) = 0 AND IFNULL(matched_account_ids,'') <> '' ORDER BY ts DESC"):
+                stored.setdefault(r[0], []).append((r[1], r[2], r[3]))
+    rows = [{**r, "stored": [(box, mid) for _, box, mid in stored[r["email"]]], "last": str(stored[r["email"]][0][0])}
+            for r in rows if r["email"] in stored
+            and not r["email"].endswith(("@avantifellows.org", "@avantifellowsusa.org"))]
     new = sorted([r for r in rows if str(r.get("created_at") or "") >= since],
                  key=lambda r: str(r.get("created_at") or ""), reverse=True)
-    old = sorted([r for r in rows if str(r.get("created_at") or "") < since and r["email"] in last_mail],
-                 key=lambda r: str(last_mail.get(r["email"]) or ""), reverse=True)
+    old = sorted([r for r in rows if str(r.get("created_at") or "") < since], key=lambda r: r["last"], reverse=True)
     return (new + old)[:limit]
 
 
 def run(limit: int = 60, recent_days: int = 3, dry_run: bool = False, batch: int = 8) -> dict:
     import email_common
     import gmail_pull
-    services = []
-    for path, label in email_common.discover_user_tokens("token"):
-        try:
-            services.append(gmail_pull.service_from_user_token(path))
-        except Exception as e:  # noqa: BLE001
-            logging.warning("[signature] token %s unusable: %s", label, str(e)[:120])
+    paths = {label: path for path, label in email_common.discover_user_tokens("token")}
+    opened: dict = {}
+
+    def service(box):
+        if box not in opened:
+            opened[box] = None
+            try:
+                if box in paths:
+                    opened[box] = gmail_pull.service_from_user_token(paths[box])
+            except Exception as e:  # noqa: BLE001
+                logging.warning("[signature] token %s unusable: %s", box, str(e)[:120])
+        return opened[box]
+
     due = _due(limit, recent_days)
     stats = {"looked": 0, "signature": 0, "filled": 0, "fields": 0, "errors": 0, "examples": []}
     for i in range(0, len(due), batch):
         chunk, sigs = due[i:i + batch], []
         for r in chunk:
             stats["looked"] += 1
-            sig = find_signature(services, r["email"])
+            sig = find_signature(service, r["stored"], r["email"])
             if sig:
                 sigs.append({"email": r["email"], "name": r["full_name"], "signature": sig, "cid": r["contact_id"]})
         parsed = parse_signatures(sigs) if sigs else {}

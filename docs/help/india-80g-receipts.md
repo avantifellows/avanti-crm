@@ -8,12 +8,12 @@ AF India has no bank feed into the CRM. Razorpay gifts arrive by themselves, but
 
 An 80G receipt is issued only once the money is in the bank, so it is the record we use.
 
-## What happens each night
+## How receipts come in
 
-Four times a day, with the bank and payment pulls, the CRM collects every AF India 80G receipt from two places:
+The CRM collects AF India 80G receipts from two places:
 
-- the receipts equant send by email (the "80G Receipts FY …" thread, which the CRM owner is copied on), and
-- any receipt PDF filed on the Fundraising or Finance shared drive.
+- the receipts equant send by email (the "80G Receipts FY …" thread, which the CRM owner is copied on). These are read only when an admin runs [the search](page:search-email-paperwork), and
+- any receipt PDF filed on the Fundraising or Finance shared drive. These are read four times a day.
 
 The two are combined by receipt number (AF027/26-27 and so on), so a receipt in both places counts once. Then, for each receipt:
 

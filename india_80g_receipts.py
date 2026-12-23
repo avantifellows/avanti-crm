@@ -57,7 +57,10 @@ PLATFORM = "80G Receipts"
 MIN_FY = 2027                       # FY 2026-27 → 2027 (fyNN columns use the end year)
 # The mailbox copied on every equant receipt (its token label) and the address equant sends
 # from are org config: `india_80g_mailbox`, `india_80g_sender`.
-GMAIL_QUERY = "has:attachment filename:pdf after:2026/04/01 ({}80G)"
+# Sender AND subject since Dec 2026: "any PDF from that sender, or any PDF mentioning 80G" also read
+# other people's receipts and unrelated mail. Checked on 23 Dec 2026 against every PDF email from our own
+# domain that year: all 76 receipts are found this way.
+GMAIL_QUERY = "has:attachment filename:pdf after:2026/04/01 subject:80G {{{}from:avantifellows.org}}"
 # A Razorpay row and its RP receipt can be dated a few days apart (receipt date ≠ capture date).
 RP_MATCH_DAYS = 10
 
@@ -190,7 +193,7 @@ def from_gmail() -> list[dict]:
     seen = _cached("gmailmsg:")
     out, token, fresh = [], None, {}
     sender = org_config.get("india_80g_sender", "")
-    query = GMAIL_QUERY.format(f"from:{sender} OR " if sender else "")
+    query = GMAIL_QUERY.format(f"from:{sender} " if sender else "")
     while True:
         r = g.users().messages().list(userId="me", q=query, maxResults=500,
                                       pageToken=token).execute()
@@ -586,10 +589,11 @@ def apply(p: dict, receipts: dict[str, dict], svc) -> dict:
     return {"inserted": len(p["insert"]), "stamped": len(p["stamp"]), "filed": filed}
 
 
-def run(apply_changes: bool = False) -> dict:
-    """The money-chain step (`housekeeping step 80g_receipts`) and the CLI. Returns the counts + the worklists."""
+def run(apply_changes: bool = False, mail: bool = True) -> dict:
+    """The CLI, the admin's search (mail_searches.py), and with mail=False the money-chain step
+    (`housekeeping step 80g_receipts`), which reads Drive only. Returns the counts + the worklists."""
     svc = _drive()
-    receipts = collect(from_drive(svc) + from_gmail())
+    receipts = collect(from_drive(svc) + (from_gmail() if mail else []))
     match(receipts)
     p = plan(receipts)
     out = {"receipts": len(receipts), "insert": len(p["insert"]), "stamp": len(p["stamp"]),

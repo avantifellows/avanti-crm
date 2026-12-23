@@ -21,13 +21,9 @@ T="$(dirname "$0")/../tasks"
 # skipped every step after it -- the BACKUP included.
 # detect_comms was retired 22 Nov 2026: ~186 Gemini calls a night produced 367 "Suggested" comms
 # engagements, of which 1 was ever marked done. detectCommsEngagements stays as an on-demand RPC.
-# WEEKLY steps run only on Saturday's run (21:30 UTC = Sunday 03:00 IST) and are recorded as
-# skipped on the others. last_contact searches every mailbox for each account with no recorded
-# contact (105 s a night, 0 found on 22 Nov 2026); a week's delay costs nothing.
 # Since Nov 2026 cron is the only scheduler: the web app's 05:30 IST daily housekeeping is gone
 # and its jobs are steps here (`housekeeping step <name>`), so calendar contacts and classified
 # field posts are in place before promote / media_library / signature_enrich see them.
-WEEKLY=" last_contact "
 # MONDAY steps run only on Sunday's run (21:30 UTC = Monday 03:00 IST), so the email is in the
 # inbox when the week starts: the overdue list to each owner (overdue_digest.py).
 MONDAY=" overdue_digest "
@@ -35,11 +31,7 @@ HK="./venv/bin/python -m housekeeping step"   # lib.sh already renices the whole
 for step in pipeline master_photos refresh instructions calendar comms_classify \
             promote_discoveries media_library last_contact link_orphans signature_enrich \
             engagement student_stories person_asks renewal_tasks summaries \
-            mailchimp_sync doc_sweep receipts_verify overdue_digest backup; do
-  if [[ "$WEEKLY" == *" $step "* ]] && [ "$(date -u +%u)" != 6 ]; then
-    skip_step "$step" "weekly: runs on Saturday night (UTC)"
-    continue
-  fi
+            mailchimp_sync doc_sweep overdue_digest backup; do
   if [[ "$MONDAY" == *" $step "* ]] && [ "$(date -u +%u)" != 7 ]; then
     skip_step "$step" "weekly: runs on Sunday night UTC (Monday 03:00 IST)"
     continue

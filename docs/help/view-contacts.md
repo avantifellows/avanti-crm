@@ -144,8 +144,8 @@ about when you meet them). A first summary is drafted from the LinkedIn PDF when
 both on the contact page. They are what the event guest book prints, see [Events](page:view-events).
 
 **Titles and organisations from email signatures.** Each night the CRM looks at contacts with a blank
-job title, organisation or LinkedIn, reads the signature at the bottom of the newest email they sent
-us, and fills in what the signature says: title, organisation, LinkedIn, phone and location. It only
+job title, organisation or LinkedIn, reads the signature at the bottom of the newest email from them
+that the CRM already keeps under Activity, and fills in what the signature says: title, organisation, LinkedIn, phone and location. It only
 fills blanks, never changes something a person typed, and the change log shows these edits as made
 by "signature". A phone number goes to the admin-only phone field. The email itself is not kept. New
 contacts are done first; older ones are worked through a few dozen a night. Addresses that were already in the CRM as non-people have been moved to the

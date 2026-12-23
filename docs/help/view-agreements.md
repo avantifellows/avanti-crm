@@ -66,8 +66,7 @@ action proposes links from the donor's folder for you to review.
 
 ## Sweeping email for the missing pieces
 
-Most gaps on this page are documents that were emailed and never filed. `doc_sweep.py` (run on the
-VM by an admin) searches **every mailbox that has authorised Gmail**, matches each attachment to a
+Most gaps on this page are documents that were emailed and never filed. An admin can run **Grant documents** in [Search email](page:search-email-paperwork). It searches **every mailbox that has authorised Gmail**, matches each attachment to a
 grant and a specific field, skips anything Drive already holds, files the rest into the donor's
 **_From email** folder, and fills the empty link — so the row here goes green without anyone
 copying a URL by hand.

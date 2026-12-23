@@ -24,7 +24,7 @@ def test_cron_is_the_only_scheduler():
     order = nightly[nightly.index("for step in"):nightly.index("; do")].split()
     for before, after in (("pipeline", "refresh"), ("calendar", "promote_discoveries"),
                           ("comms_classify", "media_library"), ("comms_classify", "student_stories"),
-                          ("summaries", "backup"), ("receipts_verify", "backup")):
+                          ("summaries", "backup")):
         assert order.index(before) < order.index(after), f"{before} must run before {after}"
     import housekeeping
     hk = nightly[nightly.index("case"):nightly.index("esac")]

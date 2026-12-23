@@ -109,17 +109,6 @@ def test_email_check_does_not_call_a_receipt_missing_when_a_mailbox_failed(db, m
     assert not webdb.one("donations", "donation_id", "G-GHOST")["receipt_verified"]
 
 
-def test_nightly_runs_the_email_check_without_risking_the_backup():
-    import pathlib
-    chain = pathlib.Path("vm/cron/chains/nightly.sh").read_text()
-    task = pathlib.Path("vm/cron/tasks/receipts_verify.sh")
-    # Every nightly step is fenced (guard.sh `fenced`): a failed email check is recorded and the
-    # chain carries on to the backup, then fails at the end.
-    assert 'fenced "$step"' in chain
-    assert chain.index("receipts_verify") < chain.index("backup; do")
-    assert task.stat().st_mode & 0o111 and "check_sent('system'" in task.read_text()
-
-
 def test_email_check_searches_the_exact_file_name_from_an_avanti_address():
     assert receipt_queue._FROM_AVANTI == "(from:avantifellowsusa.org OR from:avantifellows.org)"
     import inspect
@@ -168,12 +157,12 @@ def test_file_name_search_is_batched_and_credits_each_hit_by_its_attachment(monk
         {"id": "m2", "to": "b@x.example.org", "rfc_date": "Sat, 24 Oct 2026 10:00:00 -0400",
          "files": ["Receipt 031 Donor.pdf", "Receipt 032 Donor.pdf"]},
     ])
-    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: [("t.json", "crm")])
+    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: [("t.json", "crm_avantifellowsusa")])
     monkeypatch.setattr(gmail_pull, "connect", lambda path: box)
     found, errors = receipt_queue._find_sent(names)
     assert not errors
     assert sorted(found) == ["D31", "D32", "D7"]
-    assert found["D7"] == {"date": "2026-10-23 10:00", "to": "a@x.example.org", "mailbox": "crm"}
+    assert found["D7"] == {"date": "2026-10-23 10:00", "to": "a@x.example.org", "mailbox": "crm_avantifellowsusa"}
     assert box.lists == 3, "40 names should cost three searches, not forty"
 
 
@@ -184,7 +173,7 @@ def test_a_loose_gmail_match_falls_back_to_one_search_per_name(monkeypatch):
     # name in the chunk, so each still-unfound name is searched on its own, as before.
     box = _FileGmail([{"id": "m1", "to": "a@x.example.org", "rfc_date": "Fri, 23 Oct 2026 10:00:00 -0400",
                        "files": ["Receipt 5 (1).pdf"]}])
-    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: [("t.json", "crm")])
+    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: [("t.json", "crm_avantifellowsusa")])
     monkeypatch.setattr(gmail_pull, "connect", lambda path: box)
     found, _ = receipt_queue._find_sent({"D5": "Receipt 5", "D6": "Receipt 6"})
     assert list(found) == ["D5"] and box.lists == 3
@@ -320,7 +309,7 @@ def test_a_receipt_sent_by_hand_is_found_by_the_email_to_the_donor(db, monkeypat
         {"id": "3", "to": "late@example.com", "date": "2026-09-20", "rfc_date": "Sun, 20 Sep 2026 10:00:00 -0400",
          "subject": "Your donation receipt"},                                      # 8 months on: not this gift
     ])
-    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: [("t.json", "meera_avantifellowsusa")])
+    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: [("t.json", "crm_avantifellowsusa")])
     monkeypatch.setattr(gmail_pull, "connect", lambda path: box)
     monkeypatch.setattr(receipt_queue, "_drive_names", lambda items: {})          # no CRM file sent
     monkeypatch.setattr(receipt_queue, "_find_sent", lambda names: ({}, []))
@@ -328,7 +317,7 @@ def test_a_receipt_sent_by_hand_is_found_by_the_email_to_the_donor(db, monkeypat
     assert [x["donation_id"] for x in rep["newly_found"]] == ["G-HAND"]
     row = webdb.one("donations", "donation_id", "G-HAND")
     assert row["receipt_sent_at"].startswith("2026-10-23")
-    assert "meera_avantifellowsusa" in row["receipt_verified"] and "Thank you for your gift!" in row["receipt_verified"]
+    assert "crm_avantifellowsusa" in row["receipt_verified"] and "Thank you for your gift!" in row["receipt_verified"]
     assert not webdb.one("donations", "donation_id", "G-INVITE")["receipt_sent_at"]
     assert not webdb.one("donations", "donation_id", "G-LATE")["receipt_sent_at"]
 
@@ -407,3 +396,22 @@ def test_every_tab_lists_the_most_recent_gift_first(db):
     _gift("G-SEP", date="2026-09-01", receipt_link="https://drive/d/c/view")
     res = receipt_queue.listReceiptQueue("u", since="2026-01-01")
     assert [x["donation_id"] for x in res["items"]["ready"]] == ["G-NOV", "G-OCT", "G-SEP"]
+
+
+def test_the_check_reads_only_the_mailbox_receipts_are_sent_from(monkeypatch):
+    import email_common
+    import gmail_pull
+    opened = []
+    monkeypatch.setattr(gmail_pull, "connect", lambda path: opened.append(path) or pytest.fail("not here"))
+    monkeypatch.setattr(email_common, "discover_user_tokens", lambda p: [("asha.json", "asha"), ("ravi.json", "ravi")])
+    item = {"donation_id": "G1", "to": "a@example.com", "date": "2026-12-01"}
+    found, errors = receipt_queue._find_sent({"G1": "r.pdf"})
+    # Not connected is an error, so check_sent marks nothing missing.
+    assert not found and errors == [{"mailbox": "crm_avantifellowsusa", "error": "not connected"}]
+    assert receipt_queue._find_sent_to_donor([item]) == ({}, []) and not opened
+    monkeypatch.setattr(gmail_pull, "connect", lambda path: opened.append(path) or 1 / 0)
+    monkeypatch.setattr(email_common, "discover_user_tokens",
+                        lambda p: [("asha.json", "asha"), ("crm.json", "crm_avantifellowsusa")])
+    receipt_queue._find_sent({"G1": "r.pdf"})
+    receipt_queue._find_sent_to_donor([item])
+    assert opened == ["crm.json", "crm.json"]

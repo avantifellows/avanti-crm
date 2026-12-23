@@ -4,7 +4,6 @@ someone opened it and uploaded the CSV the Chase credit sat under "Gifts missing
 of 28 Oct 2026). fidelity_email_import opens each new report through Microsoft's passcode page
 and adds its grants as DAF gifts, insert-only, which the reconcile links to the credit."""
 import os
-import subprocess
 import tempfile
 import time
 
@@ -273,16 +272,6 @@ def test_staging_never_sends_passcode_emails(mailbox, monkeypatch):
     monkeypatch.setenv("AVANTI_ENV", "staging")
     assert "skipped" in FE.run()
     assert mailbox[1] == []
-
-
-def test_runs_last_in_the_money_chain_and_is_executable():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    steps = [ln.split()[1] for ln in open(os.path.join(root, "vm/cron/chains/money.sh"))
-             if ln.startswith(("run_step ", "fenced "))]
-    assert steps[-1] == "fidelity" and steps.index("reconcile") < steps.index("fidelity")
-    mode = subprocess.run(["git", "ls-files", "-s", "vm/cron/tasks/fidelity_pull.sh"], cwd=root,
-                          capture_output=True, text=True).stdout.split()[:1]
-    assert mode == ["100755"]                       # deploy keeps git's mode; 644 = cron dies silently
 
 
 def test_a_tagged_employer_match_survives_the_reconcile(db):
