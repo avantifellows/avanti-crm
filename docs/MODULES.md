@@ -2506,7 +2506,7 @@ What changed in its place:
 **Notes & the pinned steer.** One **Notes** thread per account/contact (`donor_notes` /
 `contact_notes`). Any one note can be **pinned** (★) — the team's standing steer: shown
 on the account page and fed to the AI summary as the team's steer. At most one pinned per account
-(pinning moves it). `addNote` adds to the thread; `pinNote` sets the steer; the top
+(pinning moves it). `addNote` adds to the thread (`team_notes.py`, with `editNote` and `deleteNote`; `TABS` fixes each page's table and id column); `pinNote` sets the steer; the top
 "Team note" editor (`setSummary`) upserts the pinned note. (The old `summary_override`
 column is retired — migrated into a pinned note.)
 
