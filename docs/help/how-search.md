@@ -31,4 +31,4 @@ an account, a grant, or a contact, without hunting through lists.
 
 - It's quicker than the left nav for anything you can name — make ⌘K a habit.
 - Two characters minimum; each group is capped so the list stays fast.
-- For *full-text email* search (different thing), use the **Email search** view instead.
+- To search what donor *emails* say (different thing), use the **Email search** view instead (admins only).

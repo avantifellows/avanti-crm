@@ -3939,23 +3939,17 @@ point at individual docs or section folders. (The KB's doc-dig proposer, `propos
 suggested them from Drive was retired in Dec 2026; `doc_sweep.py` fills them now.) See
 the internal DRIVE_REORG doc for the full reorg story.
 
-## Email search (ad-hoc, across every authorized inbox)
-A **Search inboxes** page (left nav → Documents) runs a live **Gmail search across
-every authorized inbox** and shows the matches in-app — no CLI, no forwarding.
-Gmail search syntax (e.g. `from:cisco.com OR to:cisco.com`), a 1y/3y/10y window,
-and **1:1 mail is included** (`min_people=1`, unlike the nightly pull's 3+ filter).
-- **Engine:** `EmailEngine.search()` loops the per-user OAuth tokens (auto-synced
-  from GCS — see [SETUP_GMAIL.md](../SETUP_GMAIL.md)), tags each message with its
-  inbox, sorts newest-first, and captures per-inbox errors (a stale token shows as
-  an error, not a failure). `gmail_pull.search_messages` returns messages and
-  **writes nothing** — it can't clobber the nightly dumps.
-- **In-app:** `startEmailSearch` runs it as a **background job** (the pull
-  paginates the API and can take ~a minute); `getEmailSearch` polls
-  (`renderEmailSearch`). The web RPC is login-gated.
-- **External / scripts:** `EmailEngine().search(query, users="all")` or
-  `python email_engine.py --search --query "…" [--json]` — needs
-  `AVANTI_GCS_BUCKET` + `gcloud` ADC so the tokens sync down. Gmail-only (the
-  search is query-based).
+## Email search (the stored donor emails)
+The **Search donor emails** page (left nav → Documents, admins only) reads the `emails` table and never a
+mailbox. `email_search.searchEmails(user, query)` returns messages holding every word of the query in the
+subject, Gmail's preview or the addresses, **only where `matched_account_ids` names a live account**: the
+set the account page's Activity draws from. There is no "private" column; what keeps private mail out is
+`gmail_pull` (a one-to-one is not stored unless an outside organisation or a shared mailbox is on it) plus
+that match. Unmatched messages are neither returned nor counted. It reaches back
+`cleanup.EMAIL_RETENTION_DAYS` (90). Copies of one email in several inboxes are one result, linked to Gmail
+only from the caller's own copy. Until Dec 2026 the page ran a live Gmail search across every inbox.
+- **Scripts only:** `python email_engine.py --search --query "…"` still searches Gmail live, for a
+  maintainer with the server's credentials. No page or RPC reaches it.
 
 ## Virtual Office archive (auto-filed checks & documents, July 2026)
 AF USA's outsourced finance team — **My Tax Filer** (the whole `mytaxfiler.com` domain) and
@@ -4510,7 +4504,7 @@ X-Acting-User: owner@example.org             (the connector's OAuth subject)
 `GET /api/agent/methods` (same headers) lists what that person may call, with arguments and docs.
 
 - **One dispatch.** The route hands off to `server.run_rpc`, which `/api/rpc` also uses: registry,
-  `_rpc_allowed` (viewers read, editors write), the worker-thread offload, error shape.
+  `_rpc_allowed` (viewers read, editors write, only admins call `admin_rpcs.ADMIN_ONLY`), the worker-thread offload, error shape.
 - **Gates, all fail-closed:** loopback peer carrying no Cloudflare/proxy header (`_PROXY_HEADERS`;
   cloudflared on this VM hands every crm.avantifellows.org request to `localhost:8080`, so until 8 Dec 2026
   internet traffic WAS loopback and only the token stopped it) → bearer token (unset in prod → refused) →

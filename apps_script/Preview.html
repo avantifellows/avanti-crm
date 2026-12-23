@@ -1310,7 +1310,7 @@ var NAV=[
   {key:'compliance',label:'Compliance Tracker',icon:icon('cal')},
   {section:'Documents'},
   {key:'donorfiles',label:'Donor Files',icon:icon('folder')},
-  {key:'emailsearch',label:'Email search',icon:icon('search')},
+  {key:'emailsearch',label:'Email search',icon:icon('search'), admin:true},   // admin_rpcs.py
   {key:'learn', label:'Learn',     icon:icon('book')},
   {key:'drive', label:'Drive',     icon:icon('folder')},
   {section:''},
@@ -1410,56 +1410,38 @@ function _uSearchKey(e){var items=window._uItems||[];var box=document.getElement
 document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&(e.key==='k'||e.key==='K')){var el=document.getElementById('usearch');if(el){e.preventDefault();el.focus();el.select();}}});
 document.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('#usearch,#usearchResults')))_uClose();});
 
-// Ad-hoc email search across every authorized inbox (startEmailSearch background
-// job → poll getEmailSearch). Gmail search syntax; includes 1:1 mail.
+// Email search (email_search.py): the stored emails already matched to a donor, the ones account pages
+// list under Activity. It never opens anyone's Gmail. Admins only: the server refuses anyone else.
 function renderEmailSearch(){
-  var h='<div class="mb-5"><div class="text-xs uppercase tracking-wider text-zinc-500 font-semibold mb-1">Email</div>'+
-    '<h1 class="text-2xl font-semibold">Search inboxes</h1>'+
-    '<div class="text-sm text-zinc-500 mt-1">Searches every authorized Gmail inbox (including 1:1 mail). Gmail search syntax — e.g. <code class="px-1 rounded bg-zinc-100">from:cisco.com OR to:cisco.com</code>.</div></div>';
-  h+='<div class="card ring-soft p-4 mb-4 flex flex-wrap items-end gap-3">'+
-    '<div class="flex-1 min-w-[260px]"><label class="block text-xs uppercase tracking-wider text-zinc-500 font-semibold mb-1">Query</label>'+
-    '<input id="esq" value="'+aesc(window._esQ||'')+'" placeholder="from:cisco.com OR to:cisco.com" onkeydown="if(event.key===\'Enter\')window._esRun()" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm"></div>'+
-    '<div><label class="block text-xs uppercase tracking-wider text-zinc-500 font-semibold mb-1">Window</label>'+
-    '<select id="esdays" class="px-3 py-2 rounded-lg border border-zinc-200 text-sm bg-white">'+
-      [['365','1 year'],['1095','3 years'],['3650','10 years']].map(function(o){return '<option value="'+o[0]+'"'+(String(window._esDays||'3650')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>'+
-    '<button onclick="window._esRun()" class="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm hover:bg-teal-800">Search</button></div>';
-  h+='<div id="esStatus" class="text-sm text-zinc-500 mb-3"></div><div id="esResults"></div>';
-  setView(h);
-  window._esRun=function(){
-    var q=(document.getElementById('esq').value||'').trim();
-    window._esQ=q; window._esDays=document.getElementById('esdays').value;
-    if(!q){document.getElementById('esStatus').textContent='Enter a query.';return;}
-    document.getElementById('esStatus').innerHTML='⏳ Searching every authorized inbox… (can take up to a minute)';
-    document.getElementById('esResults').innerHTML='';
-    run('startEmailSearch',[q,window._esDays],function(r){
-      if(!r||!r.job_id){document.getElementById('esStatus').textContent='Could not start the search.';return;}
-      window._esPoll(r.job_id,0);
-    });
-  };
-  window._esPoll=function(jobId,n){
-    run('getEmailSearch',[jobId],function(j){
-      if(!j||j.status==='unknown'){document.getElementById('esStatus').textContent='Search expired — run it again.';return;}
-      if(j.status==='running'){ setTimeout(function(){window._esPoll(jobId,n+1);}, 1800); return; }
-      window._esRender(j);
-    });
-  };
-  window._esRender=function(j){
-    var st=document.getElementById('esStatus');
-    if(j.status==='error'){st.innerHTML='<span class="text-rose-600">Search failed: '+esc(j.error||'')+'</span>';return;}
-    var msgs=j.messages||[], errs=j.errors||[], users=j.users||[];
-    st.innerHTML='<b>'+msgs.length+'</b> message'+(msgs.length===1?'':'s')+' across '+users.length+' inbox'+(users.length===1?'':'es')+' for <code class="px-1 rounded bg-zinc-100">'+esc(j.query||'')+'</code>'+(errs.length?' · <span class="text-amber-600">'+errs.length+' inbox error(s)</span>':'');
-    if(!msgs.length){document.getElementById('esResults').innerHTML='<div class="card ring-soft p-10 text-center text-zinc-400 text-sm">No matching mail.</div>';return;}
-    var rows=msgs.map(function(m){
-      var who=m.is_sent?('→ '+((m.to||[]).slice(0,2).join(', '))):(m.sender||'');
-      var dir=m.is_sent?' <span class="text-[10px] px-1 rounded bg-zinc-100 text-zinc-500">sent</span>':'';
-      return '<tr><td class="num text-zinc-500 whitespace-nowrap">'+esc(String(m.date||'').slice(0,10))+'</td>'+
-        '<td class="text-zinc-500">'+esc(m.account||'')+'</td>'+
-        '<td>'+esc(who)+dir+'</td>'+
-        '<td class="font-medium">'+esc(m.subject||'(no subject)')+'<span class="block text-xs text-zinc-400 truncate" style="max-width:520px">'+esc(m.snippet||'')+'</span></td></tr>';
-    }).join('');
-    document.getElementById('esResults').innerHTML='<div class="card ring-soft overflow-hidden"><div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Date</th><th>Inbox</th><th>From / To</th><th>Subject</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+
-      (errs.length?'<div class="text-xs text-amber-600 mt-2">'+errs.map(function(e){return esc(e.user+': '+e.error);}).join(' · ')+'</div>':'');
-  };
+  if(!(window.ME&&ME.can_admin)){setView('<div class="card ring-soft p-10 text-center text-zinc-400 text-sm">Admins only. To see a donor’s recent emails, open their account page.</div>');return;}
+  setView('<div class="mb-5"><div class="text-xs uppercase tracking-wider text-zinc-500 font-semibold mb-1">Email</div>'+
+    '<h1 class="text-2xl font-semibold">Search donor emails</h1>'+
+    '<div class="text-sm text-zinc-500 mt-1">Emails the CRM has matched to a donor, from about the last 90 days: subject, preview and addresses. Nobody’s inbox is opened, and an email that matches no donor is never shown.</div></div>'+
+    '<div class="card ring-soft p-4 mb-4 flex flex-wrap items-center gap-3">'+
+    '<input id="esq" type="search" aria-label="Search donor emails" value="'+aesc(window._esQ||'')+'" placeholder="A word, a name or an address. Use &quot;quotes&quot; for an exact phrase" onkeydown="if(event.key===\'Enter\')_esRun()" class="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-zinc-200 text-sm">'+
+    '<button onclick="_esRun()" class="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm hover:bg-teal-800">Search</button></div>'+
+    '<div id="esStatus" class="text-sm text-zinc-500 mb-3"></div><div id="esResults"></div>');
+}
+function _esRun(){
+  var q=window._esQ=(document.getElementById('esq').value||'').trim(),st=document.getElementById('esStatus'),out=document.getElementById('esResults');
+  out.innerHTML='';if(!q){st.textContent='Type a word, a name or an address.';return;}
+  st.textContent='Searching…';
+  runF('searchEmails',[q],function(r){
+    if(window._esQ!==q||!document.getElementById('esResults'))return;   // a newer search, or the page was left
+    st.textContent=r.total+' email'+(r.total===1?'':'s')+(r.total>r.emails.length?', newest '+r.emails.length+' shown':'');
+    out.innerHTML=_esRows(r.emails);
+  },function(){st.textContent='';});
+}
+function _esRows(list){
+  if(!list.length)return '<div class="card ring-soft p-10 text-center text-zinc-400 text-sm">No donor email matches.</div>';
+  return '<div class="card ring-soft overflow-hidden"><div class="overflow-x-auto scroll-thin"><table class="modern"><thead><tr><th>Date</th><th>Donor</th><th>From / To</th><th>Email</th></tr></thead><tbody>'+
+    list.map(function(m){
+      return '<tr><td class="num text-zinc-500 whitespace-nowrap">'+esc(m.ts.slice(0,10))+'</td>'+
+        '<td>'+m.accounts.map(function(a){return '<a class="text-teal-700 hover:underline cursor-pointer" onclick="go(\'donor\',\''+aesc(a.id)+'\')">'+esc(a.name)+'</a>';}).join(', ')+'</td>'+
+        '<td>'+esc(m.sender)+'<span class="block text-xs text-zinc-400 truncate" style="max-width:240px">to '+esc(m.to)+'</span></td>'+
+        '<td class="font-medium">'+esc(m.subject||'(no subject)')+(m.link?' <a class="text-xs text-teal-700 hover:underline whitespace-nowrap" target="_blank" rel="noopener" href="'+esc(m.link)+'">Open in Gmail ↗</a>':'')+
+        '<span class="block text-xs font-normal text-zinc-500" style="max-width:520px">'+esc(m.snippet)+'</span></td></tr>';}).join('')+
+    '</tbody></table></div></div>';
 }
 // Team admin page (admins only — server saveTeamMember is admin-gated). initials
 // stay the stable internal key; names + department + role are edited here.

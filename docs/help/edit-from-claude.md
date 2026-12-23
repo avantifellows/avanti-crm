@@ -56,8 +56,8 @@ What each can do to start with:
 | Receipts (type, method, recipients, the PDF, skip, **send**) | yes | yes | yes |
 | Imports and adjustments (donation imports, deposit adjustments, budget feeds) | | yes | yes |
 | Clean-up (merges, duplicates, bulk edits, deletes) | yes | | yes |
-| Outbound (calendar invites, Mailchimp, mailing lists, donor-page links, fundraiser pages) | yes | | yes |
-| AI and heavy jobs (summaries, re-reads, migrations) | | | yes |
+| Outbound (calendar invites, the push to Mailchimp, mailing lists, donor-page links, fundraiser pages) | yes | | yes |
+| AI and heavy jobs (summaries, re-reads, email search, the pull from Mailchimp, migrations) | | | yes |
 | Admin settings (dropdown lists, sync status, the AI-summary switch) | | | yes |
 
 Two rows are fixed. **Reading** is open to everyone who can use the connector. **Never** is shut for
