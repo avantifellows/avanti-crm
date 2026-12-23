@@ -168,13 +168,6 @@ NOISE_TAG_SET: set[str] = {
     "Bank-Debit",
 }
 
-# The Avanti Fellows India beneficiary account, as it appears in a Chase wire memo
-# ("BEN:/40073046486 AVANTI FELLOWS"). This — NOT the name — identifies an affiliate
-# transfer: AF USA is the ORIGINATOR on every outbound wire, so "AVANTI FELLOWS USA"
-# also appears in wires to Breakthrough Trust and Udhyam. Matching on the name would
-# book a third-party regrant as affiliate income.
-AFUSA_INDIA_BEN_ACCT = "40073046486"
-
 CORPUS_TAG = "Corpus"
 
 NOT_A_DONOR_TAGS: set[str] = NOISE_TAG_SET | {"Bank-Deposit"}
