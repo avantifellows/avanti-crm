@@ -148,7 +148,9 @@ def test_priorities_pick_big_asks_by_the_grants_own_year(two_years, monkeypatch,
     _on(monkeypatch, day)
     items = [i["text"] for i in priorities._uncommitted_grants()]
     assert {re.search(r"\((.*)\)", t)[1] for t in items} == texts
-    assert all(f"uncommitted for {re.search(r'(\w+)\)$', t)[1]} (" in t for t in items), items
+    for t in items:
+        year = re.search(r"(\w+)\)$", t)[1]          # the fake grant's name ends with its year
+        assert f"uncommitted for {year} (" in t
 
 
 def test_no_fixed_year_is_left_in_the_three_places():
