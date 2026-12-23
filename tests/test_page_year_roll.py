@@ -24,6 +24,9 @@ node = pytest.mark.skipif(shutil.which("node") is None, reason="node not install
 DEC31, JAN1 = dt.date(2026, 12, 31), dt.date(2027, 1, 1)
 MAR31, APR1 = dt.date(2027, 3, 31), dt.date(2027, 4, 1)
 
+# Carry forward per grant and year, all different, so one read from the wrong year shows.
+CARRY = {"G-USA": {26: 1000, 27: 2000}, "G-IND": {27: 300000, 28: 400000}}
+
 # (day, grant, year column, label, that year's amount in two_years)
 ROLLS = [(DEC31, "G-USA", 26, "2026", 100000), (JAN1, "G-USA", 27, "2027", 70000),
          (DEC31, "G-IND", 27, "FY27", 5000000), (JAN1, "G-IND", 27, "FY27", 5000000),
@@ -33,6 +36,14 @@ ROLLS = [(DEC31, "G-USA", 26, "2026", 100000), (JAN1, "G-USA", 27, "2027", 70000
 
 def _on(monkeypatch, day):
     monkeypatch.setattr(giving_export, "today", lambda: day)
+
+
+@pytest.fixture
+def carried(two_years):  # noqa: F811
+    """two_years, with a carry forward on each grant's years."""
+    for gid, by in CARRY.items():
+        assert webdb.update_fields("grants", "grant_id", gid, {f"fy{nn}_carry": str(v) for nn, v in by.items()})
+    return two_years
 
 
 _STUBS = """
@@ -57,12 +68,13 @@ def _budget_box(page):
 
 @node
 @pytest.mark.parametrize("day,gid,nn,label,amount", ROLLS)
-def test_budget_box_shows_and_saves_the_current_year(two_years, monkeypatch, day, gid, nn, label, amount):
+def test_budget_box_shows_and_saves_the_current_year(carried, monkeypatch, day, gid, nn, label, amount):
     _on(monkeypatch, day)
-    box = _budget_box(two_years.getGrantFull(USER, gid))
+    box, carry = _budget_box(carried.getGrantFull(USER, gid)), CARRY[gid][nn]
     assert f"Budget and utilisation · {label}" in box
     assert re.findall(r'data-f="(fy\d\d_\w+)">([^<]*)', box) == [
-        (f"fy{nn}_amount", str(amount)), (f"fy{nn}_carry", "")]
+        (f"fy{nn}_amount", str(amount)), (f"fy{nn}_carry", str(carry))]
+    assert f" {amount + carry}</td>" in box, "Funds available = this year's budget + this year's carry"
 
 
 @node
@@ -85,12 +97,16 @@ def test_pull_year_matches_only_the_same_twelve_months(monkeypatch, day, entity,
 
 
 @node
-@pytest.mark.parametrize("day,same", [(MAR31, True), (APR1, False)])
-def test_actuals_of_another_year_are_named_and_not_measured(two_years, monkeypatch, day, same):
-    _on(monkeypatch, day)
+@pytest.mark.parametrize("same", [True, False])
+def test_actuals_of_another_year_are_named_and_not_measured(two_years, monkeypatch, same):
+    """On the last day of the pull's year, then the day after. The dates come from budget_utilisation.FY
+    and the answer is the server's own pull_year, so this holds after FY is bumped too."""
+    nn = bu.fy_year()
+    last = dt.date.fromisoformat(giving_export.year_bounds("AF India", nn)[1])
+    _on(monkeypatch, last if same else last + dt.timedelta(days=1))
+    webdb.update_fields("grants", "grant_id", "G-IND", {f"fy{nn}_amount": "5000000", f"fy{nn + 1}_amount": "6000000"})
     page = two_years.getGrantFull(USER, "G-IND")
-    page["pull_year"] = bu.pull_year("AF India", "2026-27")      # as if FY is not bumped yet
-    page["budget"] = {"found": True, "fy": "2026-27", "actuals_through": "2027-02", "months_closed": 11,
+    page["budget"] = {"found": True, "fy": bu.FY, "actuals_through": "2027-02", "months_closed": 11,
                       "funds": 5000000, "actuals": 7000000, "projection": 500000, "heads": [], "check": None,
                       "lines": [{"line": "Teachers", "funds": 5000000, "actuals": 7000000, "projection": 500000}]}
     box = _budget_box(page)
@@ -98,9 +114,9 @@ def test_actuals_of_another_year_are_named_and_not_measured(two_years, monkeypat
     assert "INR 7000000" in summary, "the figure itself always shows"
     assert ("utilised ·" in summary) is same and ("%" in summary) is same
     assert ("Projected to overspend" in summary) is same
-    assert ("Actuals to date (FY27)" in summary) is not same
-    assert ("still for FY27, so they are not measured against the FY28 budget" in summary) is not same
-    assert lines.startswith(" (FY27)") is not same and "50% over" in lines, "the table compares within the pull"
+    assert (f"Actuals to date (FY{nn})" in summary) is not same
+    assert (f"still for FY{nn}, so they are not measured against the FY{nn + 1} budget" in summary) is not same
+    assert lines.startswith(f" (FY{nn})") is not same and "50% over" in lines, "the table compares within the pull"
 
 
 # --- the account page -----------------------------------------------------------------------------
@@ -113,10 +129,10 @@ def _account(server, acc, extra=()):
 
 @node
 @pytest.mark.parametrize("day,gid,nn,label,amount", ROLLS)
-def test_account_page_available_is_this_years(two_years, monkeypatch, day, gid, nn, label, amount):
+def test_account_page_available_is_this_years(carried, monkeypatch, day, gid, nn, label, amount):
     _on(monkeypatch, day)
     acc, cur = ("ACC-USAORG", "USD") if gid == "G-USA" else ("ACC-INDORG", "INR")
-    v = _account(two_years, acc)
+    v, amount = _account(carried, acc), amount + CARRY[gid][nn]
     assert f"{cur} {amount} available in {label}" in v and v.count("available in") == 1
     assert re.search(rf'data-label="{label} available"[^>]*>(<[^>]*>)*{cur} {amount}<', _box(v, "grants"))
 
