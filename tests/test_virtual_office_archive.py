@@ -128,6 +128,3 @@ def test_routine_runs_read_recent_mail_and_a_full_sweep_reads_all():
     voa._sweep_mailbox(Svc(), "a@x.example.org", set(), {}, [], {}, "/tmp", since_days=14)
     voa._sweep_mailbox(Svc(), "a@x.example.org", set(), {}, [], {}, "/tmp")
     assert seen[0] == voa.QUERY + " newer_than:14d" and seen[1] == voa.QUERY
-    import pathlib
-    task = pathlib.Path("vm/cron/tasks/checks_archive.sh").read_text()
-    assert "since_days=None if full else v.ROUTINE_DAYS" in task

@@ -3159,8 +3159,8 @@ mailbox; found-but-unmarked → `receipt_sent_at` set + logged, marked-but-not-f
 Gmail matches only the exact name (a `date_donor` fragment doesn't; a donor slug alone over-matches).
 The three RPCs are in `agent_rpc.FINANCE`. The result is stored in `donations.receipt_verified`
 (`found <date> in <mailbox>` / `missing (checked <date>)`; blank = unchecked); a found receipt is
-not searched again, and `missing` is only written on a pass with no mailbox errors. The nightly
-chain runs the same `check_sent("system", AUTOGEN_SINCE)` as `receipts_verify`, before `backup`.
+not searched again, and `missing` is only written on a pass with no mailbox errors. Admins only, and only
+when pressed (Dec 2026; it ran nightly before).
 The searches are batched (Nov 2026): one Gmail query per 15 file names (`_NAME_CHUNK`) or 10 donor
 addresses (`_ADDR_CHUNK`) per mailbox, each hit credited back by its attachment names / To-Cc line,
 with the old one-query-per-name search as the fallback when a hit matches nothing in its chunk
@@ -3765,9 +3765,8 @@ CSV in GCS (`imports/fidelity/`) and inserts each grant via `fidelity_csv_import
 tagged to the donor by hand is adopted (one grant, tagged account names the report's donor): the gift takes the
 account and the credit's receipt, the credit becomes `Bank-Deposit`; else it is reported (`on_tagged_credit`). A read report is a
 `changelog` row (action `fidelity-report`), so each is decrypted once (one passcode email each). One report
-per run, oldest first; the rest wait (`waiting`), because a run's second passcode email did not arrive (6 Nov 2026). Money chain:
-`vm/cron/tasks/fidelity_pull.sh`, the LAST step (a break in Microsoft's page must not block reconcile), runs
-`--reconcile` when it adds gifts. Staging skips it. Rows are platform `Fidelity` → `receipts.variant_for` = `daf`. A blank addressee goes to Anonymous
+per run, oldest first; the rest wait (`waiting`), because a run's second passcode email did not arrive (6 Nov 2026). Runs when an
+admin presses **Search email… → Fidelity grant reports** (`mail_searches.py`), then reconciles. Staging skips it. Rows are platform `Fidelity` → `receipts.variant_for` = `daf`. A blank addressee goes to Anonymous
 with the fund's name in `notes` (never auto-matched: fund names repeat). A Chase credit tagged `Individual`, `Institution` or
 `Workplace-Match` with an account is itself the gift (`donations_ingest.DIRECT_GIFT_TAGS`): reconcile never makes it a `Bank-Deposit`.
 
@@ -3811,8 +3810,8 @@ Each PDF is parsed once: `receipt_pdf_cache` keys a Drive file by id + md5 and a
 by message id + position + name, and stores only `parse_receipt`'s fields (no PAN, no address).
 Re-reading all ~300 PDFs every day took 8 min for nothing new (22 Nov 2026).
 
-- **Sources, merged by receipt number:** PDF attachments in the CRM owner's mailbox (`GMAIL_QUERY`; equant
-  copies him on every receipt) + receipt-named PDFs on every shared drive the runner SA sees. On
+- **Sources, merged by receipt number:** PDF attachments in one mailbox (`GMAIL_QUERY`: our own
+  domain as sender **and** "80G" in the subject; read only when an admin presses it) + receipt-named PDFs on every shared drive the runner SA sees. On
   11 Nov 2026 ~40% of FY27 receipts were only in email.
 - **Parse** (`parse_receipt`, pdfplumber): receipt no, payment + issue date, donor, amount, mode,
   purpose. Never PAN or address.
@@ -3827,7 +3826,7 @@ Re-reading all ~300 PDFs every day took 8 min for nothing new (22 Nov 2026).
   drive) › `FY 2026-27` › `AF027 2026-27.pdf`, unless that name is already there; a receipt with no
   account yet goes in `FY 2026-27/Unmatched` and is moved up (same file id, so `receipt_link` holds)
   on the first run after it is tagged. Donor-folder copies are untouched.
-- **Report** (CLI dry run; in the money chain via `housekeeping step 80g_receipts`): rows to insert, RP stamps, receipts
+- **Report** (CLI dry run; in the money chain via `housekeeping step 80g_receipts`, Drive only): rows to insert, RP stamps, receipts
   with no account, receipted accounts with **no grant that FY**, email-only receipts, numbering gaps.
 - **Scope:** FY 2026-27 on (`MIN_FY`). `india_donor_backfill.plan` skips an (account, FY) that
   already has 80G rows, so the audited total never double-counts the receipts.
@@ -3914,8 +3913,8 @@ Edited by editors through `getDonorHintNever` / `setDonorHintNever` (agent_rpc `
 from the chip's ✕ or **Settings & cleanup → Never-a-donor names**; saving drops every shown hint
 that rests on a listed name. A run also clears a hint whose evidence no longer yields one.
 
-Runs in the `checks` cron chain (`vm/cron/tasks/donor_hints.sh`, after `checks_enrich`, 01:30 and
-13:30 UTC) over the last 120 days of untagged credits. `python donor_hints.py` is a dry run;
+The `checks` cron chain runs it on the cheque scans only (`--no-gmail`; a hint the report gave is left
+alone); the weekly report is read when an admin presses it (`mail_searches.py`). Both go over the last 120 days of untagged credits. `python donor_hints.py` is a dry run;
 `--apply` writes; `--no-gmail` skips the report. The rest of the CRM owner's mail is deliberately not
 read: matched on amount and date, it named the wrong donor more often than the right one
 (measured Dec 2026). Tests: `tests/test_donor_hints.py`. Learn: `docs/help/how-tag-bank-credit.md`.
@@ -3957,6 +3956,15 @@ and **1:1 mail is included** (`min_people=1`, unlike the nightly pull's 3+ filte
   `AVANTI_GCS_BUCKET` + `gcloud` ADC so the tokens sync down. Gmail-only (the
   search is query-based).
 
+## Search email for paperwork (`mail_searches.py`, Dec 2026)
+Bank Recon → **Pull latest → Search email…**, admins only. Five searches of staff mailboxes, each run only when
+pressed: India 80G receipts, US cheque scans, Fidelity grant reports, the weekly US donation report, grant
+documents. `SEARCHES` is the list (name, what it reads, shortest window, function). `runMailSearch` starts
+`python -m mail_searches KEY` as a niced child, one at a time; each run is a `job_runs` row (job
+`mail_search`) that `listMailSearches` shows and `window_days` starts from (last run that worked + 3 days, at
+least the search's minimum, 90 days the first time). Who pressed it is in `changelog`. Refused on staging.
+**Rule: a new search of people's mail goes in this list, never in cron.** Tests: `tests/test_mail_searches.py`.
+
 ## Virtual Office archive (auto-filed checks & documents, July 2026)
 AF USA's outsourced finance team — **My Tax Filer** (the whole `mytaxfiler.com` domain) and
 **MyStartupCFO**, now **Numera** (`office@example.com` + the whole
@@ -3972,14 +3980,12 @@ a `virtual_office_attachments.csv` index (email-chain link + Drive link + body).
   `Classified by` so a human can spot-check; manual fixes go in the module's small
   `OVERRIDE_DOCS` / `DROP_SHAS` maps (each keyed by sha, commented).
 - **Reads Gmail** (per-user OAuth, synced from GCS), **writes only that one Drive folder** —
-  no CRM table touched. Runs **12-hourly** as the `checks` chain (`vm/cron/tasks/checks_archive.sh`
-  → `checks_enrich.sh`: `virtual_office_archive.run(upload=True, since_days=14)` — Sunday's 01:30
-  run reads every thread, the others only threads with mail in the last 14 days — then `virtual_office.run` OCRs +
-  enriches the matched gifts); CLI dry-run: `python virtual_office_archive.py` (add `--upload` to file).
-- **A mailbox it can't read fails loudly** (Nov 2026): `checks_archive.sh` prints each
-  `MAILBOX ERROR` and exits 1 (also when no mailbox could be read at all); `chains/checks.sh`
-  still runs `checks_enrich`, then fails the chain as `STEP=checks_archive` → healthcheck alert.
-  It used to drop `errors` from its log line; no cheque was filed 24 Oct – 5 Nov 2026 unnoticed.
+  no CRM table touched. Runs only when an admin presses **Search email… → US cheque scans**
+  (`mail_searches.py`), back to the last run that worked; it then OCRs the new scans. The `checks` chain
+  OCRs what is in Drive twice a day and opens no mailbox. CLI dry run: `python virtual_office_archive.py`.
+- **Why every mailbox, and no attachment filter:** checked 23 Dec 2026, that year's cheques came from seven
+  mailboxes, and over half the filed attachments sat on a message not itself to or from those firms.
+- **A mailbox it can't read fails loudly:** the run is recorded as failed and names it.
 - **Survives a dropped connection** (Nov 2026): every Google API call retries (`RETRIES`); a
   failure inside one mailbox or one upload is recorded and the sweep carries on; the CSV is
   written for whatever uploaded. Each run also re-indexes files it filed that the CSV lacks

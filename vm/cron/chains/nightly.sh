@@ -35,7 +35,7 @@ HK="./venv/bin/python -m housekeeping step"   # lib.sh already renices the whole
 for step in pipeline master_photos refresh instructions calendar comms_classify \
             promote_discoveries media_library last_contact link_orphans signature_enrich \
             engagement student_stories person_asks renewal_tasks summaries \
-            mailchimp_sync doc_sweep receipts_verify overdue_digest backup; do
+            mailchimp_sync doc_sweep overdue_digest backup; do
   if [[ "$WEEKLY" == *" $step "* ]] && [ "$(date -u +%u)" != 6 ]; then
     skip_step "$step" "weekly: runs on Saturday night (UTC)"
     continue

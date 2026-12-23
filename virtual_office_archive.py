@@ -363,10 +363,9 @@ def _sweep_mailbox(svc, email, known, seen_run, new_rows, stats, tmpdir, since_d
 
 
 # Every run used to read every thread these senders ever sent and download every attachment to
-# hash it — 17 minutes, twice a day, for 0 new files (job_runs, 22 Nov 2026). Routine runs now
-# read the last ROUTINE_DAYS; a full sweep (Sundays, or since_days=None) still catches anything
-# that slipped through, such as a mailbox whose token was down for longer than that.
-ROUTINE_DAYS = 14
+# hash it — 17 minutes, twice a day, for 0 new files (job_runs, 22 Nov 2026). A run is now
+# given how far back to read (mail_searches.window_days: back to the last run that worked);
+# since_days=None reads everything.
 
 
 def run(upload=False, only_user=None, since_days=None):

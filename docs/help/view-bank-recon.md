@@ -65,16 +65,16 @@ Lists show 50 rows, then **Show more**. Hover any status to see what it means.
 ## Pulling the latest money
 
 New money arrives on its own every six hours. To pull it now, admins open **⟳ Pull latest** at
-the top of Bank Recon and pick **Bank, Stripe, Razorpay, Fidelity & Chariot**. It runs the same steps as the six-hourly run, in
+the top of Bank Recon and pick **Bank, Stripe, Razorpay & Chariot**. It runs the same steps as the six-hourly run, in
 order: the latest Chase credits from the bank feed, Razorpay payments (AF India), Stripe gifts
-(AF USA, including bank transfers still clearing), Fidelity grant reports, then reconcile, which links gifts to
+(AF USA, including bank transfers still clearing), DAF gifts from Chariot, then reconcile, which links gifts to
 their bank deposits. A message says how many new transactions each source brought in. If one source fails
 (say, a Razorpay key has expired), the others still run and the message names the one that failed.
 
 The same menu has **Import a file…** (Chase CSV or PDF, Benevity, Fidelity, Bonterra, Give
 Freely) and **Cheque scans**, which reads newly scanned cheques and matches them to gifts.
 
-**Fidelity grants come in by themselves.** For every batch of donor-advised-fund grants, Fidelity
+**Fidelity grants come in when an admin runs the search** ([Search email](page:search-email-paperwork)). For every batch of donor-advised-fund grants, Fidelity
 Charitable emails a Grant Details Report to owner@example.org. The email is encrypted, so the
 CRM opens it the way you would: it asks Microsoft for a one-time passcode, reads the passcode from the
 same inbox, and downloads the report. Each grant becomes a gift under the Fidelity credit it paid, as a
@@ -140,7 +140,7 @@ can **attribute it to a donor now**, before the money lands, so nothing waits on
 A donor who gives through Donorbox (or any Stripe form) **from a US bank account** pays by ACH, which
 takes about **4 business days** to clear. The gift appears on the **Stripe** tab as soon as the donor
 pays, with the **pending** status, so you can see it and tag it to the donor straight away. The CRM
-checks Stripe every six hours, or straight away with **⟳ Pull latest → Bank, Stripe, Razorpay, Fidelity & Chariot**.
+checks Stripe every six hours, or straight away with **⟳ Pull latest → Bank, Stripe, Razorpay & Chariot**.
 
 - Like a pending check, it **doesn't count** toward giving totals and **can't be receipted** yet, and
   it isn't on the donor's own page.

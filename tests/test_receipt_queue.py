@@ -109,17 +109,6 @@ def test_email_check_does_not_call_a_receipt_missing_when_a_mailbox_failed(db, m
     assert not webdb.one("donations", "donation_id", "G-GHOST")["receipt_verified"]
 
 
-def test_nightly_runs_the_email_check_without_risking_the_backup():
-    import pathlib
-    chain = pathlib.Path("vm/cron/chains/nightly.sh").read_text()
-    task = pathlib.Path("vm/cron/tasks/receipts_verify.sh")
-    # Every nightly step is fenced (guard.sh `fenced`): a failed email check is recorded and the
-    # chain carries on to the backup, then fails at the end.
-    assert 'fenced "$step"' in chain
-    assert chain.index("receipts_verify") < chain.index("backup; do")
-    assert task.stat().st_mode & 0o111 and "check_sent('system'" in task.read_text()
-
-
 def test_email_check_searches_the_exact_file_name_from_an_avanti_address():
     assert receipt_queue._FROM_AVANTI == "(from:avantifellowsusa.org OR from:avantifellows.org)"
     import inspect

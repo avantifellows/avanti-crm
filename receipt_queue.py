@@ -25,6 +25,7 @@ from datetime import date
 
 import receipt_recipient
 import webdb
+from apierrors import Forbidden
 
 STATES = ("ready", "not_generated", "waiting", "sent", "skipped", "void")
 # Pre-generation reaches back this far. Every gift from 2020-2024 already has a filed receipt;
@@ -430,7 +431,7 @@ def autogenerate(since=AUTOGEN_SINCE) -> dict:
 
 
 def check_sent(user, since="") -> dict:
-    """Run the check (the job's body: Check email, and nightly as the system). Each filed receipt
+    """Run the check (the job's body: Verify sends). Each filed receipt
     not yet confirmed is looked up; the result goes in receipt_verified ("found <date> in
     <mailbox>" / "missing (checked <date>)"). Found but not marked sent → receipt_sent_at = the
     email's date. Marked sent but found nowhere → reported and marked missing; never un-sent.
@@ -477,12 +478,13 @@ def check_sent(user, since="") -> dict:
 
 
 def startReceiptEmailCheck(user, since=""):
-    """Start check_sent as a background job → {job_id}; poll getReceiptEmailCheck. Editors only."""
+    """Start check_sent as a background job → {job_id}; poll getReceiptEmailCheck. Admins only,
+    and only when pressed: it searches every connected mailbox (see mail_searches.py)."""
     import threading
     import uuid
     import server
-    if not server._is_editor(user):
-        raise PermissionError("Only an editor can check receipt emails")
+    if not server._is_admin(user):
+        raise Forbidden("Only an admin can search mailboxes for sent receipts")
     job_id = "RC-" + uuid.uuid4().hex[:10]
     _CHECKS[job_id] = {"status": "running", "started": webdb.now_iso(), "by": user}
     for k in sorted(_CHECKS, key=lambda j: _CHECKS[j]["started"])[:-_CHECKS_MAX]:

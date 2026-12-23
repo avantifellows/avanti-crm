@@ -70,7 +70,7 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                  "emailing a receipt to the donor, and linking a scanned or uploaded receipt to a gift",
                  frozenset({E, F, A}), frozenset({
                      "setReceiptType", "setReceiptMethod", "setReceiptRecipients", "generateReceipt",
-                     "listReceiptQueue", "skipReceipt", "startReceiptEmailCheck", "getReceiptEmailCheck",
+                     "listReceiptQueue", "skipReceipt",
                      "sendReceipt", "receiptCandidates", "attachReceipt", "uploadReceipt"})),
     "money_admin": ("Imports and adjustments", "Donation imports (Stripe, Razorpay, Chase, Benevity, Bonterra, "
                     "Fidelity, GiveFreely), the bank feed, cheque OCR, deposit fee adjustments, corpus gifts, expense-head "
@@ -105,7 +105,9 @@ GROUPS: dict[str, tuple[str, str, frozenset, frozenset]] = {
                     "syncStudentStories", "addInstruction", "rereadStoryPhotos", "promoteDiscoveries",
                     "reclassifyDonorFiles", "rescreenRejectedContacts", "mergeHighConfidenceDuplicates",
                     "migrateGrantFunnel", "migrateLocationsToGeoname",
-                    "seedDonorFiles", "undoLearntDomains"})),
+                    "seedDonorFiles", "undoLearntDomains",
+                    # searches of staff mailboxes (mail_searches.py, receipt_queue.py)
+                    "listMailSearches", "runMailSearch", "startReceiptEmailCheck", "getReceiptEmailCheck"})),
     "admin_settings": ("Admin settings", "Dropdown lists, the AI-summary switch, sync and token status, "
                        "Discord suggestions, test DMs, the profiler, deploy status, this grid (read)",
                        frozenset({A}), frozenset({

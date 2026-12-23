@@ -105,8 +105,9 @@ function _reconSeg(items,cur,fn){
 function _reconHeader(){
   var usa=CUR_RECON_ENT==='AF USA', admin=!!(window.ME&&ME.can_admin);
   var item=function(fn,label,tip){return '<button onclick="this.closest(\'details\').open=false;'+fn+'()" title="'+esc(tip)+'" class="block w-full text-left px-3 py-2 rounded-md text-sm hover:bg-zinc-100">'+esc(label)+'</button>';};
-  var menu=(admin?item('_refreshBank','Bank, Stripe, Razorpay, Fidelity & Chariot','Pull the latest Chase credits, Stripe gifts (incl. bank transfers on their way), Razorpay payments, Fidelity grant reports (from the AF USA mailbox) and Chariot DAF gifts, then match them. Also runs every six hours.'):'')+
+  var menu=(admin?item('_refreshBank','Bank, Stripe, Razorpay & Chariot','Pull the latest Chase credits, Stripe gifts (incl. bank transfers on their way), Razorpay payments and Chariot DAF gifts, then match them. Also runs every six hours.'):'')+
     (admin&&usa?item('_enrichChecks','Cheque scans','Read the Virtual Office cheque scans and match them to gifts. Also runs twice a day.'):'')+
+    (admin?item('_mailSearches','Search email…','Look in mailboxes for receipts, cheques, Fidelity reports and grant documents. Runs only when you press it.'):'')+
     item('_openImportModal','Import a file…','Upload a platform or bank file (Benevity, Fidelity, a Chase statement…)');
   var pull='<details class="relative"><summary class="list-none cursor-pointer px-3 py-2 rounded-lg bg-teal-700 text-white text-sm hover:bg-teal-800">⟳ Pull latest ▾</summary>'+
     '<div class="absolute right-0 mt-1 z-30 w-60 bg-white border border-zinc-200 rounded-lg shadow-lg p-1">'+menu+'</div></details>';
@@ -454,7 +455,7 @@ function _rqDraw(d){
     '<div class="flex flex-wrap items-center gap-2">'+_reconSeg(_RQ_TABS.map(function(t){return {k:t.k,l:t.l+' · '+(c[t.k]||0),tip:t.tip};}),CUR_RQ_TAB,'_rqSetTab')+
       '<span style="width:170px;display:inline-block">'+tbSelect('rqSinceSel',_rqSince(),CUR_RQ_SINCE,"_rqSetSince(document.getElementById('rqSinceSel').value)")+'</span></div>'+
     '<div class="flex flex-wrap items-center gap-2">'+
-      '<button id="rqCheckBtn" onclick="_rqCheckEmail()" class="px-3 py-2 rounded-lg border border-zinc-300 bg-white text-sm hover:bg-zinc-50" title="Look for each filed receipt\'s email in our mailboxes. Marks receipts sent from Gmail as sent, and flags any marked sent that no mailbox has. Also runs every night.">✓ Verify sends</button>'+
+      (window.ME&&ME.can_admin?'<button id="rqCheckBtn" onclick="_rqCheckEmail()" class="px-3 py-2 rounded-lg border border-zinc-300 bg-white text-sm hover:bg-zinc-50" title="Look for each filed receipt\'s email in our mailboxes. Marks receipts sent from Gmail as sent, and flags any marked sent that no mailbox has. Runs only when an admin presses it.">✓ Verify sends</button>':'')+
       (canSend?'<button onclick="_rqSkipSelected()" title="Don\'t email the ticked receipts. They stay on record and on the donor\'s Giving page; Unskip from the Skipped tab." class="px-3 py-2 rounded-lg border border-zinc-300 bg-white text-sm hover:bg-zinc-50">Skip selected</button>':'')+
       (canSend?'<button id="rqSendBtn" onclick="_rqSendSelected()" title="Emails go from crm@avantifellowsusa.org, to and cc as each row shows (Recipients… to change)" class="px-3 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800">✉ Send selected</button>':'')+
     '</div></div>';

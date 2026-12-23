@@ -9,9 +9,9 @@ dependency order. Ordering is guaranteed by the chain, not by guessing cron time
 
 | Time (UTC) | Chain | Tasks, in order |
 |---|---|---|
-| `01:00`, `07:00`, `13:00`, `19:00` | [`money`](chains/money.sh) | `bank_pull` → `razorpay_pull` → `stripe_pull` → `chariot_pull` → `reconcile` → `receipts_autogen` → `fidelity_pull` |
-| `01:30`, `13:30` | [`checks`](chains/checks.sh) | `checks_archive` → `checks_enrich` → `donor_hints` |
-| `21:30` (03:00 IST) | [`nightly`](chains/nightly.sh) | `pipeline` → `master_photos` → `promote_discoveries` → `media_library` → `last_contact` → `link_orphans` → `signature_enrich` → `renewal_tasks` → `summaries` → `receipts_verify` → `backup` |
+| `01:00`, `07:00`, `13:00`, `19:00` | [`money`](chains/money.sh) | `bank_pull` → `razorpay_pull` → `stripe_pull` → `chariot_pull` → `reconcile` → `receipts_autogen` |
+| `01:30`, `13:30` | [`checks`](chains/checks.sh) | `checks_enrich` → `donor_hints` |
+| `21:30` (03:00 IST) | [`nightly`](chains/nightly.sh) | `pipeline` → `master_photos` → `promote_discoveries` → `media_library` → `last_contact` → `link_orphans` → `signature_enrich` → `renewal_tasks` → `summaries` → `backup` |
 | `:15` hourly | — ([`committed_pickup`](tasks/committed_pickup.sh), standalone) | load the daily Budget connector pull (`grant_utilisation_fy*.txt`, `budget_utilisation.py --pickup`) from `/data/budget_exports/` **if it changed** (md5 in `app_config`); the Mac drops it each morning. Feeds the grant page's Budget section and the Committed line budgets behind Giving's Budget flags. (The hand-exported Committed CSV it also loaded is retired, 18 Dec 2026.) |
 | `:35` hourly | — ([`google_contacts_sync`](tasks/google_contacts_sync.sh), standalone) | pull each connected user's Google Contacts into their private CRM book (full on first run, then incremental via Google's sync token), then push every CRM contact into their "Avanti CRM" group — a dry run (writes nothing) until an admin switches that user `live`. Kill switch: `app_config google_sync_disabled=1`. |
 | Sun `04:00` | — ([`student_roster`](tasks/student_roster.sh), standalone) | refresh the Student stories roster (warehouse grade 11-13 students → `gs://…/student_stories/roster.parquet`) with the CRM's service account. Refuses a short roster. |
@@ -20,6 +20,11 @@ dependency order. Ordering is guaranteed by the chain, not by guessing cron time
 
 Money is 6-hourly and checks 12-hourly (time-sensitive); the heavy pipeline + donor LLM
 enrichment run once nightly. Staggered so no two heavy runs overlap on the 1 GB VM.
+
+**No task searches people's mail for paperwork (Dec 2026).** 80G receipts, cheque scans, Fidelity reports,
+the weekly donation report, grant documents and sent receipts are searched for only when an admin presses it
+([`mail_searches.py`](../../mail_searches.py)). The mail that cron still reads is the nightly `pipeline` (donor
+threads), `last_contact` and `signature_enrich`.
 
 **Cron is the only scheduler (Nov 2026).** The web server used to run its own daily pass at
 05:30 IST. Its jobs are now steps in these chains, called as `python -m housekeeping step <name>`:
@@ -34,8 +39,7 @@ in the last 24 h or has not started within its window (`JOB_WINDOWS_H`).
 
 `bank_pull` (Stripe FC → Chase credits) · `razorpay_pull` (India donations) · `stripe_pull` (Stripe charges, incl. the /give page and bank transfers still clearing) ·
 `chariot_pull` (DAF and workplace gifts held in Chariot → AF USA gifts; needs secret `avanti-crm-chariot`) ·
-`reconcile` (relink deposits + create Individual accounts) · `receipts_autogen` (file receipt PDFs ahead of sending) · `fidelity_pull` (Fidelity Charitable grant reports from the AF USA mailbox → DAF gifts; last, so a break in Microsoft's encrypted-mail page never blocks reconcile) · `checks_archive`
-(inbox → Drive) · `checks_enrich` (OCR + set payer/scan-link) · `donor_hints` (suggest a donor for untagged AF USA credits from the weekly report and cheque scans; writes `tag_hint` only) · `pipeline`
+`reconcile` (relink deposits + create Individual accounts) · `receipts_autogen` (file receipt PDFs ahead of sending) · `checks_enrich` (OCR + set payer/scan-link) · `donor_hints` (suggest a donor for untagged AF USA credits from the cheque scans; writes `tag_hint` only) · `pipeline`
 (Gmail/Cal/Discord → derived, SAFE-FLOW `/tmp` mirror) · `master_photos` (comms photo master folder → Field-stream albums) · `promote_discoveries` ·
 `media_library` · `last_contact` · `link_orphans` · `signature_enrich` ·
 `backup` (DB → Drive, last).

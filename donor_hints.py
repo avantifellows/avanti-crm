@@ -498,6 +498,10 @@ def _mailboxes() -> list[tuple[object, str]]:
             for path, label in email_common.discover_user_tokens("token") if label in wanted]
 
 
+def _from_report(credit: dict) -> bool:
+    return bool(credit.get("tag_hint")) and json.loads(credit["tag_hint"]).get("source") == "weekly_report"
+
+
 def run(apply: bool = False, days: int = LOOKBACK_DAYS, use_gmail: bool = True) -> dict:
     """Suggest a donor for each untagged AF USA credit of the last `days`; with apply, store
     it in tag_hint. Returns {stats, plan}."""
@@ -517,6 +521,8 @@ def run(apply: bool = False, days: int = LOOKBACK_DAYS, use_gmail: bool = True) 
         clues += rows
     plan = []
     for cr in credits:
+        if not use_gmail and _from_report(cr):
+            continue                                     # this run can't see the report: leave its answer
         hint = hint_for(clues_for(cr, clues), idx)
         if hint is None:
             if apply and (cr.get("tag_hint") or ""):     # the evidence moved on: drop a stale hint

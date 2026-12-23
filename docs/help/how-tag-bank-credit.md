@@ -36,12 +36,13 @@ Untagged · Individual · Workplace-Match · Institution · Reimbursement · Rec
 ## "Likely: …" — a suggested donor (AF USA)
 
 An untagged AF USA bank credit may show a blue **Likely: <name>** chip beside it, in both
-Transactions and Bank deposits. Twice a day the CRM looks for who sent it in two places:
+Transactions and Bank deposits. The CRM looks for who sent it in two places:
 
 - **the accountant's weekly donation report** (the Monday "Donation receipt report" email from
-  Numera), which lists each credit with the donor's name, and
+  Numera), which lists each credit with the donor's name. It is read when an admin runs
+  [the search](page:search-email-paperwork), and
 - **the Virtual Office cheque scans**, which give the cheque's payer and, for a DAF cheque, the
-  person who recommended the gift.
+  person who recommended the gift. These are read twice a day.
 
 It needs the same amount, to the cent, and a date close to the credit's. It then looks the name up
 among your accounts, so a fund named "The Meera Shah Family Fund", or a DAF cheque recommended by
