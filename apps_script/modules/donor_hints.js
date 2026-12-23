@@ -1,4 +1,6 @@
-// Bank Recon: "Likely: <donor>" on an untagged AF USA credit.
+// Bank Recon: "Likely: <donor>" on an untagged AF USA credit, and "Same person? <donor>" on a gift
+// held because its name fits a donor but its email is not one of theirs (donor_match.py). The second
+// has no ✕ or ↗: its evidence is the two addresses, shown in the Tag dialog.
 //
 // donor_hints.py reads the accountant's weekly donation report and the Virtual Office cheque
 // scans, and stores its best guess in donations.tag_hint (JSON). This draws it on
@@ -17,7 +19,10 @@
     var h;try{h=JSON.parse(t.tag_hint);}catch(e){return '';}
     if(!h||!(h.account_id||h.name))return '';
     HINTS[t.donation_id]={h:h,ref:t.bank_ref||t.donor_name||t.account_name||'',amount:+t.amount||0,
-                          date:String(t.date||'').slice(0,10)};
+                          date:String(t.date||'').slice(0,10),currency:t.currency||'USD'};
+    if(h.source==='email_differs')return ' <button data-hint="'+aesc(t.donation_id)+'" onclick="event.stopPropagation();_tagFromHint(\''+aesc(t.donation_id)+'\')" title="'+
+      aesc('Given from '+h.gift_email+'. We have '+(h.known_email||'another address')+' for '+(h.account_name||h.name)+'. Click to choose.')+
+      '" class="ml-1 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded font-medium bg-amber-100 text-amber-800 hover:underline">Same person? '+esc(h.account_name||h.name)+'</button>';
     var nm=h.account_name||h.name;
     var others=(h.others||[]).length?' · another source says: '+h.others.join(', '):'';
     var tip=(h.label||'')+(h.how?' · matched on '+h.how:'')+others+' · click to tag, ↗ to see the evidence';
@@ -33,7 +38,11 @@
   window._tagFromHint=function(did){
     var x=HINTS[did];if(!x)return;
     var h=x.h;
-    _openTagModal(did,x.ref,x.amount,x.date);
+    _openTagModal(did,x.ref,x.amount,x.date,'','','',x.currency);
+    if(h.source==='email_differs')document.getElementById('tagAcctWrap').insertAdjacentHTML('beforebegin',
+      '<div class="mb-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900">This gift came from <b>'+esc(h.gift_email)+'</b>. '+
+      'We have '+(h.known_email?'<b>'+esc(h.known_email)+'</b>':'another address')+' for <b>'+esc(h.account_name||h.name)+'</b>.'+
+      '<div class="mt-1">Same person: press <b>Tag</b>. Someone else: type a name that tells them apart, like “'+esc(h.name)+' (Pune)”, and choose <b>Create</b>.</div></div>');
     var s=document.getElementById('tagSearch');
     if(s){s.value=h.account_name||h.name;_tagSearchChanged();}
     if(h.account_id){
@@ -42,7 +51,7 @@
       if(ty&&h.account_type&&h.account_type!=='Individual'){ty.value='Institution';_tagTypeChanged();}
     }
     var r=document.getElementById('tagReason');
-    if(r)r.value='Suggested from '+(h.label||h.source||'a donor hint');
+    if(r)r.value=h.source==='email_differs'?'Checked by hand: gave from '+h.gift_email:'Suggested from '+(h.label||h.source||'a donor hint');
   };
 
   // ---- the never-a-donor list

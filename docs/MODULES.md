@@ -3876,6 +3876,26 @@ finance), `RECEIPTS` per entity + `receipts_target()`, `SHEETS`, `BACKUP_FOLDER`
 `reorg/donor_roots.json` + `reorg/_folder_links.json` (archived to `gs://avantifellows-avanti-crm/local-state/repo-scrub-2026-12/reorg/`) — the folder-link migration and
 reorg tooling now read this single map). Import ids from here — never hardcode a literal.
 
+### Same name, different email: a person confirms (`donor_match.py`, Dec 2026)
+Importers find a gift's donor by email, then by name (alias, contact, account). A name match alone no
+longer credits a person when the gift has an email and the donor has others: `People.differs`. The
+gift stays untagged and the match goes in `donations.tag_hint` with `source: "email_differs"`,
+`gift_email` and `known_email`; Bank Recon draws it as **Same person? <name>**
+(`modules/donor_hints.js`) and the Tag dialog shows both addresses.
+- **Emails known for a donor** = `primary_email` + `other_emails` of the contacts on their Individual
+  account + the email of any gift tagged to them by hand (`tag_source` `manual*` / `tag_ui*`). So one
+  yes or no is remembered, with nothing else to store. `norm_email` folds Gmail dots and `+tags`.
+- **The email's own contact beats the name.** `contact_for` prefers a live contact with an Individual
+  account, so a twin contact on the employer's account does not take the gift.
+- **Never held:** no email on the gift, none known for the donor, or a company's name.
+- **Where:** `donations_ingest.match_donation`, `webdb.ensure_individual_accounts` (returns
+  `held_to_confirm`), and `mapDonation`'s alias propagation, which skips a `held` gift. A tag a person
+  made is never changed. `india_80g_receipts` has no emails to compare and is unaffected.
+- A gift held then tagged keeps its own `donor_name`, so "Asha Rao (Pune)" stays off the receipt, and
+  `receipt_recipient` matches a contact's account by its whole name.
+
+Tests: `tests/test_donor_match.py`. Learn: `docs/help/how-tag-bank-credit.md`.
+
 ### Donor hints on untagged AF USA credits (`donor_hints.py`, Dec 2026)
 A Chase credit arrives as a bank memo ("ONLINE DEPOSIT", "FEDWIRE CREDIT VIA: …") that names no
 donor. `donor_hints.py` proposes one, with its evidence, and stores it in `donations.tag_hint`

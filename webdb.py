@@ -2426,7 +2426,12 @@ def ensure_individual_accounts(created_by: str = "system") -> dict:
 
     This is the "every individual gift becomes an Individual account" rule,
     applied to the canonical SQLite donations (build_model's old ≥50k CSV
-    threshold only ever seeded the first cold start)."""
+    threshold only ever seeded the first cold start).
+
+    A gift whose name fits an existing donor but whose email is not one of theirs is not linked:
+    it stays untagged with that donor as a suggestion to confirm (donor_match.py)."""
+    import donor_match
+    people, held = donor_match.People(), []
     def _norm(s):
         return re.sub(r"[^a-z0-9]", "", (s or "").lower())
     def _inr(amount, currency):
@@ -2435,11 +2440,8 @@ def ensure_individual_accounts(created_by: str = "system") -> dict:
     with _conn() as c:
         name2acc = {(r["account_name"] or "").strip().lower(): r["account_id"]
                     for r in c.execute("SELECT account_id, account_name FROM accounts").fetchall()}
-        email2contact, name2contact = {}, {}
+        name2contact = {}
         for ct in c.execute("SELECT contact_id, full_name, primary_email, account FROM contacts").fetchall():
-            em = (ct["primary_email"] or "").strip().lower()
-            if em:
-                email2contact.setdefault(em, dict(ct))
             nm = _norm(ct["full_name"])
             if nm:
                 name2contact.setdefault(nm, dict(ct))
@@ -2514,9 +2516,23 @@ def ensure_individual_accounts(created_by: str = "system") -> dict:
         for g in groups.values():
             name, email = g["name"], g["email"]
             # 1. reuse an existing account: via a matching contact, then by account name
-            ct = (email2contact.get(email) if email else None) or name2contact.get(_norm(name))
+            hit = people.contact_for(email)
+            ct = people.contacts[hit] if hit else name2contact.get(_norm(name))
             acc_id, acc_name = None, account_names.clean(name)   # "Shah, Ravi" would orphan contacts
-            if ct:
+            own = people.account_for(email)
+            if own:      # the email's own donor, whatever the gift's name says
+                acc_id, acc_name = own, people.accounts[own]["account_name"]
+                if not hit:
+                    ct = None      # a person tagged this address here; the name's contact is someone else
+            else:
+                same = name2acc.get(acc_name.lower(), "")
+                same = same if people.is_person(same) else ""
+                clash = [m for m in ((people.own_account(ct), ct["contact_id"]) if ct else ("", ""), (same, ""))
+                         if any(m) and people.differs(email, *m)]
+                if clash:
+                    held += donor_match.hold(c, g["ids"], people.suggestion(email, *clash[0]))
+                    continue
+            if ct and not acc_id:
                 an = (ct["account"] or "").split(",")[0].strip()
                 cand = name2acc.get(an.lower()) if an else None
                 # Never re-attach a person to a company/employer account — the
@@ -2536,6 +2552,7 @@ def ensure_individual_accounts(created_by: str = "system") -> dict:
                 c.execute("INSERT INTO accounts(account_id, account_name, type, created_by, created_at) "
                           "VALUES(?,?,?,?,?)", (aid, acc_name, "Individual", created_by, now_iso()))
                 name2acc[acc_name.lower()] = aid
+                people.add(aid, acc_name, email)
                 acc_id = aid
                 created.append((aid, acc_name))
             # 3. link this donor's donations
@@ -2562,7 +2579,10 @@ def ensure_individual_accounts(created_by: str = "system") -> dict:
                 contacts_made += 1
     for aid, name in created:  # audit log (own connection — outside the txn above)
         log("accounts", aid, "create", f"individual donor account (auto, from gift) — {name}", created_by)
-    return {"accounts_created": len(created), "contacts_created": contacts_made, "donations_linked": linked}
+    for did in held:
+        log("donations", did, "held", "same name as a donor, different email: confirm on Bank Recon", created_by)
+    return {"accounts_created": len(created), "contacts_created": contacts_made, "donations_linked": linked,
+            "held_to_confirm": len(held)}
 
 
 def ensure_account_for_contact(contact_id: str, created_by: str = "system") -> str:
