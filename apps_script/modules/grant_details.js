@@ -30,7 +30,7 @@ function _gOpts(g){
     GT:L('grant_type',['CSR','Corporate','Individual','Foundation','Award']),CD:L('comms_cadence',['None','Monthly','Quarterly','Half-yearly']),
     ENT:L('entity',['AF India','AF USA']),CURO:L('currency',['INR','USD']),LIA:L('line_item_adherence',['Yes','No']),
     UTL:L('utilisation',['Full utilisation','Carry forward allowed']),MOS:L('mou_status',['Attached','Draft','WIP','No MoU']),
-    SUR:L('surplus_use',['Yes','No']),LKL:L('likelihood',['High','Medium','Low']),FCN:L('fc_nfc',['FC','NFC'])};
+    SUR:L('surplus_use',['Yes','No']),FLX:L('grant_flexibility',['Flexible','Restricted']),LKL:L('likelihood',['High','Medium','Low']),FCN:L('fc_nfc',['FC','NFC'])};
   if((g||{}).entity==='AF USA'&&g.currency!=='INR')o.CURO=o.CURO.filter(function(x){return x.value==='USD';});   // AF USA is USD-only (grant_guards.currency_conflict)
   return o;
 }
@@ -63,7 +63,7 @@ function _gField(f,p,o,view){
     case 'currency':return sel('currency',o.CURO,true);
     case 'entity':return sel('entity',o.ENT,true);
     case 'cost_centre':return _ccDisplay(id,g.cost_centre);
-    case 'grant_flexibility':return txt('grant_flexibility','— set');
+    case 'grant_flexibility':return '<span onchange="_gFlexPicked(event.target)">'+sel('grant_flexibility',o.FLX)+'</span>';
     case 'line_item_adherence':return sel('line_item_adherence',o.LIA);
     case 'utilisation':return sel('utilisation',o.UTL);
     case 'surplus_use':return sel('surplus_use',o.SUR);
@@ -82,9 +82,17 @@ function _gFieldRow(f,p,o){
   if(f.key==='renewal')return _grantRenewalCard(p);
   var label=f.key==='rejection_reason'&&g.status==='Deprioritized'?'Reason we passed':f.label;
   var row=dotChip(label,_gField(f,p,o,f.mode==='view'));
-  if(f.key==='grant_flexibility'&&f.mode!=='view'&&(String(g.grant_flexibility||'').trim()||g.flexibility_description))
-    row+=dotChip('What it can be used for',_inlineText('grant',g.grant_id||'','flexibility_description',g.flexibility_description||''));
+  if(f.key==='grant_flexibility'&&f.mode!=='view'&&_gFlexSaid(g))row+=_gFlexRow(g);
   return row;
+}
+function _gFlexSaid(g){return !!(String(g.grant_flexibility||'').trim()||g.flexibility_description);}
+function _gFlexRow(g){return dotChip('What it can be used for',_inlineText('grant',g.grant_id||'','flexibility_description',g.flexibility_description||''));}
+// Picking an answer on a grant that had none brings that row at once, without a reload. '' when the
+// row is already there, or nothing was picked. The select saves itself (_inlineSave).
+function _gFlexRowOnPick(g,val){return val&&!_gFlexSaid(g)?_gFlexRow(g):'';}
+function _gFlexPicked(el){
+  var g=(window._GP||{}).grant||{},h=_gFlexRowOnPick(g,el.value);
+  if(h){el.closest('div').insertAdjacentHTML('afterend',h);g.grant_flexibility=el.value;}
 }
 
 function _gGroups(fields,p,o){

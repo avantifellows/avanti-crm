@@ -1112,7 +1112,10 @@ dicts, so they are testable without a DB and cannot drift between the write path
    Approved/Signed grant (phase from `server._grant_phase`, never re-derived) with no `budget_lines`
    under its code, unless the GRANT is flexible — `grants.grant_flexibility`, read by
    `grant_guards.is_flexible` (contains "flex" and is not "Not Flexible" / "Non-flexible"; **blank is
-   NOT flexible**). It is deliberately *not* read off `cost_centre`: that string names BUDGET-APP cost
+   NOT flexible**). The field is a dropdown since Dec 2026: `grant_guards.FLEXIBILITY` (Flexible /
+   Restricted), fixed in code rather than in Admin → Lists because a third choice needs `is_flexible`
+   to say which side it is on. `tidy_flexibility` ran once per database to respell "Flexible " and the
+   like; it leaves blanks blank and prints how many values it could not read. It is deliberately *not* read off `cost_centre`: that string names BUDGET-APP cost
    centres, and rule 4 of the CRM/budget contract keeps what a grant is FOR in the CRM. Reading the
    budget app's bucket name to answer a CRM question is how SAM-ORG — 36 named centres, 6 DLIs —
    passed as flexible (changed 2026-09-16; before that the cost-centre tag decided).
