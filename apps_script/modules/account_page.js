@@ -120,9 +120,9 @@ function _drawDonor(){
   window._curAcct=a.account_name||'';
   var LIVE={'Approved':1,'Signed':1};
   var YS=_A_YS;
-  // Funds available = budgeted + carry forward. Both hardcoded to FY27, matching the column
-  // below — when the year rolls they move together, rather than one silently mis-pairing.
-  function _gavail(g){return gnum(g.fy27_amount)+gnum(g.fy27_carry);}
+  // Funds available = budgeted + carry forward, in the grant's own current year (this_year, from
+  // the server: AF USA and AF India roll on different dates).
+  function _gavail(g){var y=g.this_year.nn;return gnum(g['fy'+y+'_amount'])+gnum(g['fy'+y+'_carry']);}
   var totals=(p.donations&&p.donations.totals_by_currency)||[];
   var lifeArr=totals.map(function(t){return t.display;});var lifetimeStr=(lifeArr.join(' · ')||'—')+_pendingSuffix(p.donations);
   var lastGift=donations.filter(function(d){return d.kind!=='pending';})[0];var _lgDate=lastGift?String(lastGift.date||'').slice(0,10):'';
@@ -136,7 +136,9 @@ function _drawDonor(){
   function _toInr(v,cur){return (String(cur||'').toUpperCase()==='USD')?(v*FX_USD_INR):v;}
   function _gcur(g){return isIndia?'INR':(g.currency||'');}
   function _gconv(g,v){return isIndia?_toInr(v,g.currency):v;}
-  var liveAvail=live.reduce(function(s,g){return s+_gconv(g,_gavail(g));},0);
+  // One total per year label, so FY27 and 2027 money are never added under one year's name.
+  var availBy={};live.forEach(function(g){var v=_gconv(g,_gavail(g)),l=g.this_year.label;if(v)availBy[l]=(availBy[l]||0)+v;});
+  var oneYear=gActive.every(function(g){return g.this_year.label===gActive[0].this_year.label;});
   var liveCur=isIndia?'INR':((live[0]&&live[0].currency)||'');
   // Giving summary: gifts received, else what its approved / signed grants commit, else
   // "Not given yet" (modules/account_given.js).
@@ -165,7 +167,7 @@ function _drawDonor(){
   sum.push(G.kind==='none'?jump('giving','<span class="text-zinc-400">Not given yet</span>','No gifts recorded and no approved or signed grant'):
     jump('giving',G.label+' '+G.big+(G.sub?' <span class="text-zinc-400">('+G.sub+')</span>':''),G.note||'Lifetime giving'));
   if(G.kind==='given'&&lastGift)sum.push(jump('giving','Last gift '+G.lastBig+(G.lastSub?' · '+G.lastSub:'')));
-  if(live.length)sum.push(jump('grants',live.length+' live grant'+(live.length===1?'':'s')+(liveAvail?' · '+esc(money(liveAvail,liveCur))+' available in FY27':'')));
+  if(live.length)sum.push(jump('grants',live.length+' live grant'+(live.length===1?'':'s')+Object.keys(availBy).map(function(l){return ' · '+esc(money(availBy[l],liveCur))+' available in '+esc(l);}).join('')));
   var psSum=_psSummary(a,p.ask);   // person_stage.js: a person's ask, which has no grant
   if(psSum)sum.push(psSum);else if(topAsk||_canEdit())sum.push(topAsk?jump('grants','In pipeline '+esc(money(askTot,askCur))+' · '+esc(topAsk.status)):'<a onclick="'+addAsk+'" class="text-teal-700 hover:underline cursor-pointer">+ Add a grant</a>');
   sum.push(nextT?jump('tasks','Next: '+esc((nextT.text||'').slice(0,60))+(nextT.deadline?' <span class="text-zinc-400">due '+esc(String(nextT.deadline).slice(0,10))+'</span>':'')):'<span class="text-zinc-400">No open tasks</span>');
@@ -273,7 +275,7 @@ function _drawDonor(){
     // (cleanup PR). Display only: money is written by the RPCs that own it, never from here.
     {label:'Received',kind:'num',cell:function(g){return _aMoneyCell(g,'received',_gcur,_gconv);}},
     {label:'Pending',kind:'num',cell:function(g){return _aMoneyCell(g,'pending',_gcur,_gconv);}},
-    {label:'FY27 available',kind:'num',cls:'font-semibold',cell:function(g){var v=_gavail(g);return v?esc(money(_gconv(g,v),_gcur(g))):'<span class="text-zinc-300 font-normal">—</span>';}},
+    {label:(oneYear?gActive[0].this_year.label+' available':'Available this year'),kind:'num',cls:'font-semibold',cell:function(g){var v=_gavail(g);return v?esc(money(_gconv(g,v),_gcur(g)))+(oneYear?'':'<div class="text-xs text-zinc-500 font-normal">'+esc(g.this_year.label)+'</div>'):'<span class="text-zinc-300 font-normal">—</span>';}},
     {label:'Flags',cell:function(g){return _acctGrantFlags(iss,g.grant_id);}},   // modules/account_issues.js
     {label:'',kind:'acts',cell:function(g){return '<button onclick="go(\'grant\',\''+esc(g.grant_id||'')+'\')" class="px-2.5 py-1 rounded-lg border border-teal-600 text-teal-700 text-xs font-medium hover:bg-teal-50 whitespace-nowrap">Open grant →</button>';}}
   ],gActive):'';

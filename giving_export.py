@@ -96,6 +96,14 @@ def year_label(entity, nn: int) -> str:
     return str(2000 + nn) if (entity or "AF India") == "AF USA" else "FY%02d" % nn
 
 
+def this_year(entity) -> dict:
+    """{nn, label}: the entity's current year as the grant and account pages use it: which
+    fyNN columns to read and save, and what to call them. Sent with each grant, because the
+    two entities' years differ and the pages must not work the year out again."""
+    nn = year_of(entity)
+    return {"nn": nn, "label": year_label(entity, nn)}
+
+
 def period(entity, back=0):
     """(amount-column, period-label) for a Giving view."""
     nn = year_of(entity, back)

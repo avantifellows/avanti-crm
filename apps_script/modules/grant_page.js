@@ -103,11 +103,11 @@ function _gHeadTotal(g){
     (ys.length>1?' over '+yl(ys[0])+'–'+yl(ys[ys.length-1]):' in '+yl(ys[0]))+'</span>';}
 
 // The Budget box's content; drawn again when a yearly amount changes (_gmBudgetRedraw).
-// AF USA books grants on the CALENDAR year (fyNN_amount column = CY20NN, current = fy26); AF India on
-// the FISCAL year (current = fy27). Display only: the stored columns do not change.
+// The year it shows and saves to comes from the server (this_year, giving_export.this_year): AF USA
+// books grants on the CALENDAR year, AF India on the FISCAL year, and each rolls on its own date.
 function _gBudgetBody(p,g){
-  return _grantBudgetHtml(p.budget,{g:g,id:g.grant_id||'',cur:g.currency||'',curY:g.entity==='AF USA'?26:27,
-    yl:function(y){return _yLabel(g.entity,y);},utilised:p.utilised});}
+  return _grantBudgetHtml(p.budget,{g:g,id:g.grant_id||'',cur:g.currency||'',year:p.this_year,pull:p.pull_year,
+    utilised:p.utilised});}
 
 // The Tasks box (PR 5): task_list.js, told which flags fire, how to switch one off and how to add
 // a task here. A sync error (grant_view.grant_tasks) shows above the list.

@@ -22,7 +22,8 @@ the grant page.
   the location and the last contact.
 - **One line of numbers**, each a link to its section: what the funder has **given** (see
   *What counts as given* below), its **live
-  grants** and what they have available in FY27, the biggest **open ask** (or **+ Add an ask** if
+  grants** and what they have available this year (*FY27* for AF India, *2026* for AF USA; an account with
+  both shows each on its own), the biggest **open ask** (or **+ Add an ask** if
   there is none), and the **next task** with its due date.
 - **📁 Drive** opens the account's folder. **Merge…** is irreversible, so it is quiet. **Archive**
   takes the account out of the active lists after asking you, and an archived account shows
@@ -182,7 +183,7 @@ even if it gave without a grant: its renewals are on its grants.
 
 Every grant on the account, with **+ Add grant**: name it and pick AF India or AF USA. A new ask to an
 organisation is a grant too. A person needs one only for something specific or an agreement. Each grant row shows its code and entity, its status, term, total, what it
-has available in FY27 (budgeted plus carry forward), **Received** and **Pending** (the same figures
+has available this year on its own entity's calendar (budgeted plus carry forward), **Received** and **Pending** (the same figures
 as the grant's [Committed and received](page:committed-and-received) box; ≈ marks a converted
 amount, — means none), and its **Flags**: a red or teal dot with how many are open, which jumps up
 to Needs attention. On a phone each grant is a card. **Click the grant's name,
